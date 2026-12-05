@@ -1,0 +1,25 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Variable files with real values (constitution VII); examples are committed
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+
+# Local environment and keys
+.env
+.env.*
+*.pem
+*.key
+
+# Local Claude Code settings
+.claude/settings.local.json
