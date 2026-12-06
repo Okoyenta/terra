@@ -5,6 +5,7 @@ mock_provider "time" {}
 variables {
   name         = "terraform-ci"
   description  = "Everyday CI identity"
+  email        = "owner+terraform-ci@example.com"
   tenancy_ocid = "ocid1.tenancy.oc1..mock"
   api_public_keys = {
     "terraform-ci-202612.pub.pem" = "-----BEGIN PUBLIC KEY-----\nMOCK\n-----END PUBLIC KEY-----"
@@ -15,6 +16,11 @@ variables {
 
 run "api_key_identity_has_only_api_keys" {
   command = plan
+
+  assert {
+    condition     = oci_identity_user.this.email == "owner+terraform-ci@example.com"
+    error_message = "Identity Domains reject users without an email."
+  }
 
   assert {
     condition = (

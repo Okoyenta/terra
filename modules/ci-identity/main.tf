@@ -6,6 +6,7 @@ resource "oci_identity_user" "this" {
   compartment_id = var.tenancy_ocid
   name           = var.name
   description    = var.description
+  email          = var.email
 
   freeform_tags = local.tags
 }

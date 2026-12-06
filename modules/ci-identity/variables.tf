@@ -18,6 +18,16 @@ variable "description" {
   }
 }
 
+variable "email" {
+  type        = string
+  description = "Contact email for the user. Identity Domains require one even for robot users; use a +tag of the owner's mailbox."
+
+  validation {
+    condition     = can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.email))
+    error_message = "email must be a valid email address."
+  }
+}
+
 variable "tenancy_ocid" {
   type        = string
   description = "Tenancy OCID; users, groups and policies live at tenancy level."

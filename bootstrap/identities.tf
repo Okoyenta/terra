@@ -188,6 +188,7 @@ module "identity" {
 
   name              = each.key
   description       = each.value.description
+  email             = replace(var.alert_email, "@", "+${each.key}@")
   tenancy_ocid      = var.tenancy_ocid
   api_public_keys   = each.value.api ? local.api_keys[each.key] : {}
   policy_statements = each.value.statements

@@ -41,6 +41,7 @@ identity's own group (`Allow group GROUP to …`).
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | description | What this identity is for and who holds its credential. | `string` | n/a | yes |
+| email | Contact email for the user. Identity Domains require one even for robot users; use a +tag of the owner's mailbox. | `string` | n/a | yes |
 | name | Name shared by the user, its group and its policy (data-model.md Identity.name). | `string` | n/a | yes |
 | tags | Freeform tags; must include `env` and `stack`. `managed_by = terra` is added by the module. | `map(string)` | n/a | yes |
 | tenancy\_ocid | Tenancy OCID; users, groups and policies live at tenancy level. | `string` | n/a | yes |
