@@ -201,7 +201,7 @@ consumer keeps working, old key rejected (quickstart.md §9, SC-007).
 
 - [X] T066 [P] Update the stale bootstrap, state and global-stack sections of terra Infrastructure Repository Build Guide.md (three state stores, `terraform` compartment, compartments and vaults now in bootstrap, state no longer kept in a password manager) per constitution Definition of done
 - [X] T067 [P] Update CLAUDE.md "Commands" with `scripts/run-tests.sh` and the scope-proof workflow
-- [ ] T068 Run `terraform providers lock -platform=linux_arm64 -platform=linux_amd64` in bootstrap/ and every module with providers, commit the lock files
+- [X] T068 Run `terraform providers lock -platform=linux_arm64 -platform=linux_amd64` in bootstrap/ and every module with providers, commit the lock files
 - [X] T069 Run `pre-commit run --all-files` and `scripts/run-tests.sh`; confirm trivy shows no new HIGH/CRITICAL and every README is current
 - [ ] T070 Walk quickstart.md end to end against the recorded proofs in docs/proofs/0001-bootstrap-scope.md; confirm SC-001 to SC-008 each has evidence; open the PR titled "Bootstrap: state stores, identities and the approval pipeline (0 USD/month)" stating cost, stacks affected and "no uat test (not server-level)"
 
