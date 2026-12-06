@@ -57,5 +57,15 @@ jobs:
       - name: pre-commit (fmt, validate, tflint, trivy, terraform-docs)
         run: pre-commit run --all-files --show-diff-on-failure
 
+      - name: Custom security checks still catch the known-bad fixture
+        run: |
+          set -uo pipefail
+          out=$(trivy config --quiet --config-check .trivy/checks --check-namespaces user             --raw-config-scanners terraform --severity HIGH,CRITICAL --format json             .trivy/fixtures/public-exposure)
+          found=$(echo "$out" | jq -r '[.Results[]?.Misconfigurations[]?.ID] | unique | join(" ")')
+          echo "Flagged: $found"
+          for id in TERRA-OCI-001 TERRA-OCI-002 TERRA-OCI-003 TERRA-OCI-004; do
+            case " $found " in *" $id "*) ;; *) echo "::error::$id no longer flags the fixture"; exit 1;; esac
+          done
+
       - name: Plan-and-mock tests (tests run behind an unroutable proxy)
         run: scripts/run-tests.sh
