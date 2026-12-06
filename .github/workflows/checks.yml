@@ -54,6 +54,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
+      - name: Download trivy's check bundle once (the parallel hook runs then reuse it)
+        run: trivy config --quiet --exit-code 0 .trivy/fixtures/public-exposure > /dev/null
+
       - name: pre-commit (fmt, validate, tflint, trivy, terraform-docs)
         run: pre-commit run --all-files --show-diff-on-failure
 

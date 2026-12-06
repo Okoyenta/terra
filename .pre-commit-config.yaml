@@ -37,6 +37,9 @@ repos:
           - --args=--config-check=__GIT_WORKING_DIR__/.trivy/checks
           - --args=--check-namespaces=user
           - --args=--raw-config-scanners=terraform
+          # Parallel hook runs must not each refresh the check bundle (they race on the cache);
+          # CI downloads it once first, and locally the cached or embedded bundle is used.
+          - --args=--skip-check-update
       - id: terraform_docs
         args:
           - --hook-config=--path-to-file=README.md
