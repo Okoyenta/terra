@@ -8,9 +8,23 @@ data "cloudflare_account_api_token_permission_groups_list" "all" {
 }
 
 locals {
-  permission_group_ids = var.permission_group_ids != null ? var.permission_group_ids : {
-    for g in data.cloudflare_account_api_token_permission_groups_list.all[0].result : g.name => g.id
+  # Some names exist at two levels (account and zone, e.g. "Access: Apps and Policies Write"), so
+  # groups are grouped by name and each policy picks the one whose scope matches its resources.
+  groups_by_name = var.permission_group_ids != null ? {} : {
+    for g in data.cloudflare_account_api_token_permission_groups_list.all[0].result : g.name => g...
   }
+
+  policy_scopes = [for p in var.policies : (
+    anytrue([for k in keys(p.resources) : startswith(k, "com.cloudflare.api.account.zone.")]) ? "com.cloudflare.api.account.zone" :
+    anytrue([for k in keys(p.resources) : startswith(k, "com.cloudflare.edge.r2.bucket.")]) ? "com.cloudflare.edge.r2.bucket" :
+    "com.cloudflare.api.account"
+  )]
+
+  policy_group_ids = [for i, p in var.policies : [for n in p.permission_groups : (
+    var.permission_group_ids != null ? var.permission_group_ids[n] :
+    length(local.groups_by_name[n]) == 1 ? local.groups_by_name[n][0].id :
+    one([for g in local.groups_by_name[n] : g.id if contains(g.scopes, local.policy_scopes[i])])
+  )]]
 }
 
 # Yearly rotation shows up as a replacement in a reviewed plan (FR-029).
@@ -22,9 +36,9 @@ resource "cloudflare_account_token" "this" {
   account_id = var.account_id
   name       = "terra-${var.name}"
 
-  policies = [for p in var.policies : {
+  policies = [for i, p in var.policies : {
     effect            = "allow"
-    permission_groups = [for n in p.permission_groups : { id = local.permission_group_ids[n] }]
+    permission_groups = [for id in local.policy_group_ids[i] : { id = id }]
     # The v5 provider takes resources as a JSON object string.
     resources = jsonencode(p.resources)
   }]
