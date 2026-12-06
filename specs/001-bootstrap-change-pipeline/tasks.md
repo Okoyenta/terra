@@ -80,7 +80,7 @@ confirm each fails locally and in CI; a clean change passes (quickstart.md §1, 
 - [X] T015 [US1] Generate modules/compartment/README.md with terraform-docs (header paragraph on purpose, then the injected table)
 - [X] T016 [US1] Create scripts/run-tests.sh: for `bootstrap/` (if it exists) and each `modules/*/` containing `tests/`, run `terraform init -backend=false -input=false` then `terraform test`; exit non-zero on the first failure; refuse to run if any `OCI_*`, `CLOUDFLARE_*` or `TF_VAR_*` variable is set
 - [X] T017 [US1] Create .github/workflows/checks.yml per contracts/ci-workflows.md `checks.yml`: triggers push + pull_request; `permissions: contents: read`; actions pinned by commit SHA; install pinned Terraform (from .terraform-version), tflint, trivy, terraform-docs, pre-commit; run `pre-commit run --all-files`, then `scripts/run-tests.sh` with `HTTPS_PROXY`/`HTTP_PROXY` set to an unroutable address (SC-003)
-- [ ] T018 [US1] Planted-defect validation (quickstart.md §1): on a throwaway branch, introduce each of the six defect kinds one at a time, confirm the local hook and `checks.yml` both fail and name the problem, delete the branch; record results in docs/proofs/0000-checks.md
+- [X] T018 [US1] Planted-defect validation (quickstart.md §1): on a throwaway branch, introduce each of the six defect kinds one at a time, confirm the local hook and `checks.yml` both fail and name the problem, delete the branch; record results in docs/proofs/0000-checks.md
 
 **Checkpoint**: US1 complete; every later change is checked
 
