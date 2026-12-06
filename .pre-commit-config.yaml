@@ -1,5 +1,8 @@
 # Same checks locally and in CI (.github/workflows/checks.yml). Tool versions are pinned in CI;
 # bump revs with `pre-commit autoupdate` in a dedicated PR.
+# Spec Kit and Claude Code tool files are vendored; their formatting is not ours to change.
+exclude: ^(\.specify|\.claude)/
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -33,4 +36,4 @@ repos:
           - --hook-config=--path-to-file=README.md
           - --hook-config=--add-to-existing-file=true
           - --hook-config=--create-file-if-not-exist=true
-          - --args=--config=__GIT_WORKING_DIR__/.terraform-docs.yml
+          - --args=--config=.terraform-docs.yml

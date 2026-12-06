@@ -34,6 +34,8 @@ jobs:
       - name: Lock providers for all platforms
         run: |
           rm -f bootstrap/.terraform.lock.hcl
+          # providers lock needs the local modules installed first.
+          terraform -chdir=bootstrap init -backend=false -input=false -no-color >/dev/null
           terraform -chdir=bootstrap providers lock \
             -platform=linux_amd64 -platform=linux_arm64 \
             -platform=windows_amd64 -platform=darwin_arm64
