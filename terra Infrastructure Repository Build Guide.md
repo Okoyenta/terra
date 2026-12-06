@@ -20,7 +20,7 @@ The goals for the first version:
 | The MySQL HeatWave DB system (main database) and its admin user | Databases and users inside MySQL; the small PostgreSQL for AI data |
 | Cloudflare domain registrations, zones, DNS records, Tunnel, R2 buckets, Pages projects | Backup jobs that write to R2 |
 | OCI budget and alert rule | Monitoring and uptime checks |
-| The Terraform state bucket (bootstrapped once) | App secrets and environment variables |
+| The Terraform state stores (created by bootstrap) | App secrets and environment variables |
 
 &#91;embedded content: terra at a glance · repo, workflows, stacks, clouds, handover\]
 
@@ -58,15 +58,15 @@ Use a separate OCI user for CI rather than your own console user, so its key can
 
 ## Repository layout
 
-The repo has three layers: `bootstrap` (run once by hand), `stacks` (one Terraform root per environment, each with its own state), and `modules` (reusable pieces the stacks call).
+The repo has three layers: `bootstrap` (first run from a laptop, then CI with approval), `stacks` (one Terraform root per environment, each with its own state), and `modules` (reusable pieces the stacks call).
 
 ```
 terra/
-├── bootstrap/                 # run once locally: state bucket, CI user, policies
+├── bootstrap/                 # compartments, vaults, 3 state stores, every identity, policy and key
 │   ├── main.tf
 │   └── README.md
 ├── stacks/
-│   ├── global/                # compartments, budget, Cloudflare zone settings, R2, Pages
+│   ├── global/                # budget, Cloudflare zone settings, R2, Pages
 │   │   ├── backend.tf
 │   │   ├── main.tf
 │   │   ├── variables.tf
@@ -108,8 +108,8 @@ State files are a few kilobytes, so they fit easily inside OCI's 20 GB free Obje
 
 **Bootstrap (once, from your laptop)**
 
-1. In `bootstrap/`, with local state, create: the `ai` parent compartment, the `terraform-state` bucket (versioning on, no public access), the `terraform` group, the `terraform-ci` user and its policies.
-2. Run `terraform apply` locally. Commit the code; keep the local `bootstrap` state in the password manager (it rarely changes).
+1. In `bootstrap/`, with local state, create: the `ai`, `ai/prod`, `ai/uat`, `ai/dev` and `terraform` compartments, one vault per environment, three private versioned state stores in `terraform` (`terraform-state` for global/prod/dev, `terraform-state-bootstrap`, `terraform-state-uat`), and every identity, policy and key. See `bootstrap/README.md` and spec 001.
+2. Run `terraform apply` locally once, then move the state into `terraform-state-bootstrap` (`terraform init -migrate-state`) and delete the local copy after a zero-change CI plan. Later bootstrap changes go through CI with approval in `identity-apply`; the state is not kept in a password manager.
 3. Upload the CI user's API public key in the console and copy the fingerprint into GitHub secrets.
 
 Turn on bucket versioning: the backend docs strongly recommend it for recovering from accidental deletes.
@@ -139,7 +139,7 @@ Use four providers, pinned to a minor version, with the lock file committed.
 | --- | --- | --- |
 | OCI | `oracle/oci` | Compartments, network, servers, budgets, state bucket |
 | Cloudflare | `cloudflare/cloudflare` (v5) | DNS records, zone settings, R2 buckets, Pages projects |
-| TLS | `hashicorp/tls` | Only if you generate keys in bootstrap |
+| Time | `hashicorp/time` | Yearly rotation of keys and tokens issued by bootstrap |
 | Random | `hashicorp/random` | Suffixes for unique names (UAT server, buckets) |
 
 Cloudflare's v5 provider is a [ground-up rewrite generated from their API schemas](https://developers.cloudflare.com/changelog/post/2025-02-03-terraform-v5-provider/), and Cloudflare now [calls v5 stable and recommends it](https://developers.cloudflare.com/changelog/product/terraform/). Start on v5 directly; most online examples still use v4 resource names, so check the registry docs rather than copying old snippets.
@@ -163,7 +163,7 @@ Four stacks, applied in order: `global` first, then `prod`, and `uat` only when 
 
 | Stack | Creates | Changes how often | Applied by |
 | --- | --- | --- | --- |
-| **global** | Compartments `ai/prod`, `ai/uat` and `ai/dev`; OCI budget with alert rule; Cloudflare domain registrations and zones for every domain, plus zone settings (always HTTPS, minimum TLS 1.2); R2 buckets `ai-backups-prod` and `ai-backups-staging`; Pages projects for the company site and blogs | Rarely | CI after approval |
+| **global** | OCI budget with alert rule (compartments are created by bootstrap); Cloudflare domain registrations and zones for every domain, plus zone settings (always HTTPS, minimum TLS 1.2); R2 buckets `ai-backups-prod` and `ai-backups-staging`; Pages projects for the company site and blogs | Rarely | CI after approval |
 | **prod** | VCN `prod`, private app and data subnets, NAT and service gateways, security rules; servers `app` and `workers`; MySQL HeatWave DB system (main database); OCI Object Storage buckets ai-media-prod and ai-media-staging; Cloudflare Tunnel with routes and DNS records for `appliedintelligent.com`, `staging.appliedintelligent.com` and app subdomains | When servers are added or resized | CI after approval |
 | **uat** | VCN `uat` (separate from prod), one private subnet with a NAT gateway, one A1 server set up like a prod server; no DNS beyond an optional `uat-<id>.appliedintelligent.com` record | Created and destroyed per test | The UAT workflow |
 | **dev** | VCN dev (10.30.0.0/16, separate from prod, no route to the prod databases), one private subnet with a NAT gateway, one A1 server (1 core, 6 GB, 47 GB) for T3 Code and coding agents, its tunnel, and Access apps for ssh-dev and code.appliedintelligent.com | Rarely; the server can be stopped when idle | CI after approval |
@@ -506,10 +506,10 @@ Eight milestones, each ending with something you can see working. Tick them off 
 - [ ] **1. Accounts.** OCI tenancy in the chosen home region, upgraded to Pay As You Go; Cloudflare zone active; terra repo created with the layout above, `.terraform-version`, pre-commit and `.tflint.hcl`.
 
   Done when: `pre-commit run --all-files` passes on the empty repo.
-- [ ] **2. Bootstrap.** `bootstrap/` creates the `ai` compartment, state bucket (versioned), `terraform` group, `terraform-ci` user and policies, applied locally.
+- [ ] **2. Bootstrap.** `bootstrap/` creates the compartments, vaults, three state stores and every identity (spec 001); first run from the laptop, then state moved and CI with approval. `checks.yml`, `plan.yml` and `apply.yml` are wired up here.
 
   Done when: the bucket exists and the CI user's key works with `oci os ns get`.
-- [ ] **3. Global stack.** Compartments `ai/prod`, `ai/uat` and `ai/dev`, the tenancy budget (20 USD, alerts from 1 USD), Cloudflare zone settings. Wire up `plan.yml` and `apply.yml` here.
+- [ ] **3. Global stack.** The tenancy budget (20 USD, alerts from 1 USD), Cloudflare zone settings.
 
   Done when: a PR shows a plan comment and merging applies after your approval.
 - [ ] **4. Network module and prod network.** VCN, subnets, gateways, NSGs.

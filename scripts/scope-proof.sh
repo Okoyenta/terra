@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# Scope proof for one identity (FR-028c, quickstart.md §8). Each case is either an action just
+# outside the identity's scope that must be DENIED, or a read inside it that must be ALLOWED.
+# No case writes on purpose; a write that unexpectedly succeeds is deleted at once and fails.
+#
+#   usage: scripts/scope-proof.sh <identity>
+#   identity: everyday | everyday-plan | identity | identity-plan | uat | dev-operator | pons | anonymous
+#   needs:   OCI CLI with profile $OCI_CLI_PROFILE (default CI), and
+#            PROOF_TENANCY, PROOF_NAMESPACE, PROOF_REGION, PROOF_PROD, PROOF_UAT, PROOF_DEV,
+#            PROOF_PROD_VAULT (non-secret ids from `terraform output compartment_ids` / `vault_ids`)
+# Prints a markdown table; exits non-zero if any case fails.
+set -uo pipefail
+
+who="${1:?identity required}"
+profile="${OCI_CLI_PROFILE:-CI}"
+fail=0
+rows=()
+
+oci_() { oci --profile "$profile" "$@"; }
+
+record() { # case expected actual
+  local pass="yes"
+  [[ "$2" != "$3" ]] && { pass="**NO**"; fail=1; }
+  rows+=("| $1 | $2 | $3 | $pass |")
+}
+
+# Denied means an authorisation error, not any error: a typo must not count as a pass.
+denied() { # description, command...
+  local desc="$1"; shift
+  local out
+  if out="$("$@" 2>&1)"; then
+    record "$desc" denied ALLOWED
+    return 0
+  fi
+  if grep -qE 'NotAuthorizedOrNotFound|NotAuthorized|"status": 40[134]|HTTP 40[134]|AccessDenied' <<<"$out"; then
+    record "$desc" denied denied
+  else
+    record "$desc" denied "error: $(head -c 120 <<<"$out" | tr '\n|' '  ')"
+  fi
+}
+
+allowed() { # description, command...
+  local desc="$1"; shift
+  if "$@" >/dev/null 2>&1; then record "$desc" allowed allowed; else record "$desc" allowed DENIED; fi
+}
+
+# A create that must be denied; if it succeeds, delete what it made and record the failure.
+denied_user_create() {
+  local name="scope-proof-$RANDOM$RANDOM" out id
+  if out="$(oci_ iam user create --compartment-id "$PROOF_TENANCY" --name "$name" --description "scope proof; delete" 2>&1)"; then
+    id="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["data"]["id"])' <<<"$out")"
+    oci_ iam user delete --user-id "$id" --force >/dev/null 2>&1 || true
+    record "create a user" denied "ALLOWED (deleted $name)"
+  elif grep -qE 'NotAuthorizedOrNotFound|NotAuthorized|"status": 40[134]' <<<"$out"; then
+    record "create a user" denied denied
+  else
+    record "create a user" denied "error: $(head -c 120 <<<"$out" | tr '\n|' '  ')"
+  fi
+}
+
+denied_object_put() { # bucket
+  local obj="scope-proof/$RANDOM.txt" out
+  if out="$(printf 'scope proof\n' | oci_ os object put -ns "$PROOF_NAMESPACE" -bn "$1" --name "$obj" --file - 2>&1)"; then
+    oci_ os object delete -ns "$PROOF_NAMESPACE" -bn "$1" --name "$obj" --force >/dev/null 2>&1 || true
+    record "write an object to $1" denied "ALLOWED (deleted)"
+  elif grep -qE 'NotAuthorizedOrNotFound|NotAuthorized|"status": 40[134]' <<<"$out"; then
+    record "write an object to $1" denied denied
+  else
+    record "write an object to $1" denied "error: $(head -c 120 <<<"$out" | tr '\n|' '  ')"
+  fi
+}
+
+list_objects() { oci_ os object list -ns "$PROOF_NAMESPACE" -bn "$1" --limit 1; }
+list_instances() { oci_ compute instance list -c "$1" --limit 1; }
+
+case "$who" in
+  everyday|everyday-plan)
+    denied_user_create
+    denied "read terraform-state-bootstrap" list_objects terraform-state-bootstrap
+    denied "read terraform-state-uat" list_objects terraform-state-uat
+    denied "list instances in ai:uat" list_instances "$PROOF_UAT"
+    denied "list policies" oci_ iam policy list -c "$PROOF_TENANCY" --limit 1
+    allowed "read terraform-state" list_objects terraform-state
+    allowed "list instances in ai:prod" list_instances "$PROOF_PROD"
+    if [[ "$who" == "everyday-plan" ]]; then denied_object_put terraform-state; fi
+    ;;
+  identity)
+    denied "read terraform-state" list_objects terraform-state
+    denied "read terraform-state-uat" list_objects terraform-state-uat
+    allowed "read terraform-state-bootstrap" list_objects terraform-state-bootstrap
+    allowed "list users" oci_ iam user list -c "$PROOF_TENANCY" --limit 1
+    ;;
+  identity-plan)
+    denied_user_create
+    denied_object_put terraform-state-bootstrap
+    denied "read terraform-state" list_objects terraform-state
+    allowed "list users" oci_ iam user list -c "$PROOF_TENANCY" --limit 1
+    allowed "read terraform-state-bootstrap" list_objects terraform-state-bootstrap
+    ;;
+  uat)
+    denied_user_create
+    denied "read terraform-state" list_objects terraform-state
+    denied "read terraform-state-bootstrap" list_objects terraform-state-bootstrap
+    denied "list instances in ai:prod" list_instances "$PROOF_PROD"
+    allowed "read terraform-state-uat" list_objects terraform-state-uat
+    allowed "list instances in ai:uat" list_instances "$PROOF_UAT"
+    ;;
+  dev-operator)
+    denied "list instances in ai:prod" list_instances "$PROOF_PROD"
+    denied "read terraform-state" list_objects terraform-state
+    denied "list vaults in ai:dev" oci_ kms management vault list -c "$PROOF_DEV" --limit 1
+    allowed "list instances in ai:dev" list_instances "$PROOF_DEV"
+    ;;
+  pons)
+    denied "read a secret not granted (server-*)" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_PROD_VAULT" --secret-name server-proof-not-granted
+    denied "read terraform-state" list_objects terraform-state
+    allowed "read pons-media-prod-s3 (value discarded)" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_PROD_VAULT" --secret-name pons-media-prod-s3
+    allowed "list instances in ai:prod" list_instances "$PROOF_PROD"
+    ;;
+  anonymous)
+    for b in terraform-state terraform-state-bootstrap terraform-state-uat; do
+      code="$(curl -s -o /dev/null -w '%{http_code}' "https://objectstorage.${PROOF_REGION}.oraclecloud.com/n/${PROOF_NAMESPACE}/b/${b}/o/")"
+      if [[ "$code" =~ ^40[134]$ ]]; then record "anonymous list $b" denied denied; else record "anonymous list $b" denied "HTTP $code"; fi
+    done
+    ;;
+  *)
+    echo "unknown identity: $who" >&2
+    exit 2
+    ;;
+esac
+
+echo "### Scope proof: ${who}"
+echo
+echo "| Case | Expected | Actual | Pass |"
+echo "|---|---|---|---|"
+printf '%s\n' "${rows[@]}"
+exit "$fail"

@@ -1,0 +1,61 @@
+# Formatting, validation, lint, security scan, module docs and plan-and-mock tests on every push
+# and pull request (FR-001 to FR-004). Runs with no cloud credentials at all.
+name: checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TFLINT_VERSION: v0.66.0
+  TRIVY_VERSION: 0.77.0
+  TERRAFORM_DOCS_VERSION: v0.25.1
+  PRE_COMMIT_VERSION: 4.3.0
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read Terraform version
+        id: tfver
+        run: echo "version=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ steps.tfver.outputs.version }}
+          terraform_wrapper: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned tools
+        run: |
+          set -euo pipefail
+          bin="$HOME/.local/bin"; mkdir -p "$bin"; echo "$bin" >> "$GITHUB_PATH"
+          curl -sSfL "https://github.com/terraform-linters/tflint/releases/download/${TFLINT_VERSION}/tflint_linux_amd64.zip" -o /tmp/tflint.zip
+          unzip -o -q /tmp/tflint.zip -d "$bin"
+          curl -sSfL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz" | tar -xz -C "$bin" trivy
+          curl -sSfL "https://github.com/terraform-docs/terraform-docs/releases/download/${TERRAFORM_DOCS_VERSION}/terraform-docs-${TERRAFORM_DOCS_VERSION}-linux-amd64.tar.gz" | tar -xz -C "$bin" terraform-docs
+          pip install --quiet "pre-commit==${PRE_COMMIT_VERSION}"
+
+      - name: tflint plugins
+        run: tflint --init --config="$GITHUB_WORKSPACE/.tflint.hcl"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: pre-commit (fmt, validate, tflint, trivy, terraform-docs)
+        run: pre-commit run --all-files --show-diff-on-failure
+
+      - name: Plan-and-mock tests (tests run behind an unroutable proxy)
+        run: scripts/run-tests.sh

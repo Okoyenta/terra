@@ -1,0 +1,6 @@
+# Accepted trivy findings (FR-002). Every entry MUST have:
+#   id:         the trivy check id (for example AVD-XXX-0000)
+#   paths:      the narrowest file scope it applies to
+#   statement:  why it is accepted, and when the exception ends
+# An entry without a statement is rejected in review.
+misconfigurations: []

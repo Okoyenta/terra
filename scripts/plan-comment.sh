@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Build the pull-request comment for one root from `terraform show -no-color <planfile>` text on
+# stdin (contracts/ci-workflows.md, plan.yml output). Writes markdown to stdout and the counts line
+# to $GITHUB_OUTPUT (as `counts`) when that variable is set.
+#   usage: terraform show -no-color tfplan | scripts/plan-comment.sh <root>
+set -euo pipefail
+
+root="${1:?root required}"
+max_chars="${PLAN_COMMENT_MAX_CHARS:-60000}"
+
+plan="$(cat)"
+
+# Defence in depth: Terraform already hides sensitive values; also redact anything that looks like
+# a credential attribute, so no secret reaches a comment even if a provider forgets to mark it.
+redacted="$(sed -E \
+  -e 's/((key|secret|token|password|passphrase|content|private_key|value)[a-z_]*"?[[:space:]]*=[[:space:]]*)"[^"]*"/\1"(redacted)"/I' \
+  <<<"$plan")"
+
+if grep -q "No changes." <<<"$redacted"; then
+  counts="0 to add, 0 to change, 0 to destroy"
+else
+  counts="$(grep -oE '[0-9]+ to add, [0-9]+ to change, [0-9]+ to destroy' <<<"$redacted" | tail -1 || true)"
+  counts="${counts:-unknown}"
+fi
+
+risky="$(grep -E '^[[:space:]]*# .* (must be replaced|will be destroyed)' <<<"$redacted" | sed -E 's/^[[:space:]]*# /- /' || true)"
+
+[[ -n "${GITHUB_OUTPUT:-}" ]] && echo "counts=${counts}" >> "$GITHUB_OUTPUT"
+
+body="$redacted"
+note=""
+if (( ${#body} > max_chars )); then
+  body="${body:0:max_chars}"
+  note=$'\n_Plan truncated; the full text is attached to the workflow run as an artifact (7 days)._'
+fi
+
+cat <<MD
+### plan: ${root}
+
+**${counts}**
+
+MD
+
+if [[ -n "$risky" ]]; then
+  printf '**Destroyed or replaced:**\n\n%s\n\n' "$risky"
+fi
+
+cat <<MD
+<details><summary>Full plan</summary>
+
+\`\`\`
+${body}
+\`\`\`
+${note}
+</details>
+MD

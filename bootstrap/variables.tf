@@ -1,0 +1,105 @@
+variable "tenancy_ocid" {
+  type        = string
+  description = "OCID of the tenancy (the root compartment)."
+
+  validation {
+    condition     = can(regex("^ocid1\\.tenancy\\.", var.tenancy_ocid))
+    error_message = "tenancy_ocid must be a tenancy OCID."
+  }
+}
+
+variable "region" {
+  type        = string
+  description = "Home region identifier, for example eu-frankfurt-1. Chosen once, before the first run; it cannot change."
+
+  validation {
+    condition     = can(regex("^[a-z]{2}-[a-z]+-[0-9]$", var.region))
+    error_message = "region must look like eu-frankfurt-1."
+  }
+}
+
+variable "oci_profile" {
+  type        = string
+  description = "Profile in ~/.oci/config used to authenticate: the owner's profile on the first run, the CI profile afterwards."
+  default     = "DEFAULT"
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_-]+$", var.oci_profile))
+    error_message = "oci_profile must be a profile name."
+  }
+}
+
+variable "cloudflare_account_id" {
+  type        = string
+  description = "Cloudflare account id that owns the issued tokens."
+
+  validation {
+    condition     = can(regex("^[0-9a-f]{32}$", var.cloudflare_account_id))
+    error_message = "cloudflare_account_id must be a 32-character hex id."
+  }
+}
+
+variable "everyday_zone_ids" {
+  type        = list(string)
+  description = "Cloudflare zone ids the everyday token may manage (DNS, zone settings)."
+
+  validation {
+    condition     = length(var.everyday_zone_ids) > 0 && alltrue([for z in var.everyday_zone_ids : can(regex("^[0-9a-f]{32}$", z))])
+    error_message = "everyday_zone_ids must list at least one 32-character hex zone id."
+  }
+}
+
+variable "everyday_account_permissions" {
+  type        = list(string)
+  description = "Account-level permission groups for the everyday token; extended by PR as each brief needs more."
+  default = [
+    "Cloudflare Tunnel Write",
+    "Access: Apps and Policies Write",
+    "Access: Service Tokens Write",
+    "Workers R2 Storage Write",
+    "Pages Write",
+  ]
+}
+
+variable "everyday_zone_permissions" {
+  type        = list(string)
+  description = "Zone-level permission groups for the everyday token, applied to everyday_zone_ids."
+  default = [
+    "DNS Write",
+    "Zone Settings Write",
+    "Zone Write",
+  ]
+}
+
+variable "cloudflare_permission_group_ids" {
+  type        = map(string)
+  description = "Optional map of Cloudflare permission group name to id. Leave null (normal use) to look ids up by name."
+  default     = null
+}
+
+variable "alert_email" {
+  type        = string
+  description = "Address that receives bootstrap's alarms (confirm the subscription from the email)."
+  sensitive   = true
+
+  validation {
+    condition     = can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.alert_email))
+    error_message = "alert_email must be a valid email address."
+  }
+}
+
+variable "pons_secret_names" {
+  type        = list(string)
+  description = "Secrets in the prod vault that pons may read. Every pons-* secret a brief adds is listed here in the same PR."
+  default = [
+    "pons-media-prod-s3",
+    "pons-media-staging-s3",
+    "pons-r2-backup-prod",
+    "pons-r2-backup-staging",
+  ]
+
+  validation {
+    condition     = length(var.pons_secret_names) > 0 && alltrue([for n in var.pons_secret_names : can(regex("^pons-[a-z0-9-]+$", n))])
+    error_message = "pons may only be granted secrets named pons-*."
+  }
+}

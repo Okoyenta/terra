@@ -1,0 +1,22 @@
+# Copy to terraform.tfvars (gitignored) and fill in. Never commit real values.
+
+# Tenancy root OCID (OCI console > Tenancy details).
+tenancy_ocid = "ocid1.tenancy.oc1..aaaaexample"
+
+# Home region, chosen once before the first run. It cannot change.
+region = "eu-frankfurt-1"
+
+# ~/.oci/config profile: the owner's own profile for the first run; CI writes a "CI" profile.
+oci_profile = "DEFAULT"
+
+# Cloudflare account that owns every issued token.
+cloudflare_account_id = "0123456789abcdef0123456789abcdef"
+
+# Zones the everyday token may manage.
+everyday_zone_ids = ["0123456789abcdef0123456789abcdef"]
+
+# Who receives bootstrap's alarms.
+alert_email = "owner@example.com"
+
+# Defaults are usually right; extend in the same PR that adds a pons-* secret.
+# pons_secret_names = ["pons-media-prod-s3", "pons-media-staging-s3", "pons-r2-backup-prod", "pons-r2-backup-staging"]

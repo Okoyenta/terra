@@ -1,0 +1,47 @@
+# Terra
+
+Terraform for everything Applied Intelligent rents from Oracle Cloud (OCI) and Cloudflare, plus
+Better Stack monitors, for prod, uat and dev. It stops at the operating system: software on the
+servers is `pons`, application code is `fabrica`. Rules: [constitution](.specify/memory/constitution.md).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `bootstrap/` | Compartments, vaults, state stores, every identity, policy and key ([README](bootstrap/README.md)) |
+| `stacks/` | `global`, `prod`, `uat`, `dev` (later briefs) |
+| `modules/` | Single-purpose modules, each with a generated README and plan-only tests |
+| `.github/workflows/` | `checks`, `plan`, `apply`, `scope-proof` |
+| `scripts/` | Test runner, CI helpers, scope proof |
+| `docs/` | [Runbook](docs/runbook.md), [GitHub settings](docs/github-settings.md), proofs, ADRs |
+
+## How a change happens
+
+1. Open a pull request. `checks` runs fmt, validate, tflint, trivy, terraform-docs and the
+   plan-and-mock tests; `plan` posts a plan for every affected root with read-only credentials.
+2. Merge. `apply` plans again, waits for the owner's approval in the root's environment, checks
+   the plan matches the reviewed one, and applies it. Nothing is applied from a laptop after the
+   first bootstrap run.
+
+## Checks and tests locally
+
+```bash
+pre-commit run --all-files     # fmt, validate, tflint, trivy, terraform-docs
+scripts/run-tests.sh           # terraform test on every root and module; no credentials allowed
+```
+
+## Rotating keys
+
+Yearly, and **immediately** on suspected exposure: rotate first, before anything else
+([runbook](docs/runbook.md#key-exposure)). Rotation needs no code change beyond what is listed.
+
+| Key | Holder | How |
+|---|---|---|
+| OCI API key (`terraform-*`, `dev-operator`, `pons`) | GitHub environment / pons repo | Generate a new pair (bootstrap README "Keys"); PR adding `bootstrap/keys/<id>-<yyyymm>.pub.pem`; apply; replace `OCI_PRIVATE_KEY` and `OCI_FINGERPRINT` in the holder; PR removing the old `.pub.pem`; apply. A user holds at most 3 keys. |
+| Media-storage S3 keys (`app-storage-*`) | prod vault, read by pons | Run `apply` (workflow_dispatch, root `bootstrap`) with `replace` = `module.identity["app-storage-prod"].oci_identity_customer_secret_key.this[0]`; the vault secret updates in the same apply; re-run pons. At most 2 keys per user. |
+| Cloudflare tokens (`everyday`, `bootstrap-plan`, `r2-backup-*`, `pages-deploy`) | GitHub env / prod vault / fabrica | Run `apply` with `replace` = `module.cloudflare_token["<name>"].cloudflare_account_token.this`; R2 keys update in the vault; copy `everyday` / `bootstrap-plan` / `pages-deploy` from `terraform output -raw` into their holder. |
+| Token-creator | `identity-apply` | Roll it in the Cloudflare dashboard; update `CLOUDFLARE_API_TOKEN` in `identity-apply`. |
+
+Issued keys and tokens also rotate on their own after 365 days: the yearly replacement appears in
+a reviewed bootstrap plan. `terraform output key_inventory` lists every key with its created and
+rotate-by dates.
