@@ -1,35 +1,3 @@
-<!--
-Sync Impact Report
-- Version: 0.0.0 → 1.0.0 (initial ratification)
-- Principles added: I–XI (all new)
-- Sections added: Technical Constraints, Development Workflow (incl. Agent Working Agreements),
-  Governance
-- Sources: owner-supplied draft (authoritative), reconciled with the shared rules in
-  oci-infra/rules (infra.md, principles.md, README.md). Rules adopted from there:
-  - I: `terraform state` subcommands not used; refactors via `moved` / `import` / `removed` blocks
-  - II: monthly cost review; free-tier ceiling written down; no synthetic keep-alive load
-  - III: NSGs preferred over security lists; no 0.0.0.0/0 on any port
-  - VI: no applies from a laptop to global/prod/dev; no -auto-approve on prod, no -lock=false,
-    no -target; data-bearing replacement needs explicit agreement and a migration plan;
-    rollback path in PR
-  - VII: never read/print/commit secrets, state or tfvars; rotate on exposure first
-  - X: every alarm names a severity and a runbook entry
-  - Workflow: ADRs in docs/adr/; one coherent capability per PR; runbook in DoD;
-    state locking proven before first apply; agent working agreements
-- Rules deliberately NOT adopted (this constitution overrides them for terra):
-  s3 backend + use_lockfile (→ native `oci` backend); public load balancer (→ Tunnel, no LB);
-  Bastion as primary admin path (→ Tunnel + Access, Bastion break-glass only);
-  `<project>-<env>-<component>` names and Project/Owner/CostCenter tags (→ `<env>-<role>`,
-  env/role/stack/managed_by); "one PR never changes prod and uat together" (→ uat is an
-  ephemeral test of the same modules); Ansible/Compose/observability stack (→ pons)
-- Templates to check: .specify/templates/plan-template.md (Constitution Check gates below),
-  .specify/templates/spec-template.md, .specify/templates/tasks-template.md
-- Follow-up TODOs:
-  - TODO(TUNNEL_TOKEN_IN_USER_DATA): infra.md forbids credentials in cloud-init; this constitution
-    places the cloudflared tunnel token there. Recorded below as an accepted exception (VII);
-    owner to confirm or move the token to OCI Vault read via instance principal.
--->
-
 # terra Constitution
 
 terra is the Terraform repository of Applied Intelligent. It provisions everything rented from
@@ -49,6 +17,8 @@ system boundary: software on the servers belongs to `pons`, application code to 
   in a plan.
 - A weekly drift check (scheduled `plan` of `global` and `prod`) MUST stay enabled; a non-empty
   plan is treated as an incident.
+- The dev server's running or stopped state, changed only by the dev start/stop workflow and its
+  nightly stop, is not drift. The configuration MUST ignore it so it never appears in a plan.
 
 Rationale: one source of truth is the only way a solo team can rebuild, review and trust its
 infrastructure.
@@ -131,6 +101,9 @@ same.
 - Every change MUST arrive by pull request with a `terraform plan` posted for each affected stack.
 - Applies to `global`, `prod` and `dev` MUST run in CI inside a GitHub Environment that requires the
   owner's approval. No apply to these stacks runs from a laptop.
+- uat applies and destroys run from the uat workflow without an approval click: triggering the
+  workflow is the approval. They MUST use a credential confined to the uat compartment and uat's
+  own state store, so an unmerged branch can never change or read prod.
 - `-auto-approve` MUST NOT be used against prod outside the approved CI job; `-lock=false` and
   `-target` MUST NOT be used to work around a plan problem.
 - A plan that destroys or replaces anything in `prod` MUST be blocked unless the PR carries the
@@ -156,8 +129,9 @@ Rationale: production is changed only on purpose, with a preview, a test and an 
 - Every credential MUST have the narrowest scope that works: a dedicated `terraform-ci` OCI user,
   a Cloudflare API token limited to the needed zones and products, an `app-storage` user limited
   to the media buckets, a Cloudflare Access service token for CI only.
-- No credential MAY be placed in cloud-init or `user_data` except the server's own Cloudflare
-  Tunnel token, which is scoped to one tunnel and revocable (see TODO in the Sync Impact Report).
+- No credential MAY be placed in cloud-init or `user_data`. Servers read the secrets they need,
+  such as their tunnel token, from their own environment's OCI Vault at boot using their instance
+  identity; a server MUST NOT be able to read another environment's Vault.
 - The state bucket MUST be private and readable only by the CI user and the owner, because state
   contains secrets.
 - Credentials MUST be rotatable without code changes; rotation is documented in the README. A
@@ -170,12 +144,15 @@ Rationale: a leaked key should open as little as possible, and be easy to replac
 
 - terra owns what is rented: servers, networks, firewalls, managed databases, buckets, DNS,
   tunnels, Access apps, budgets, alarms, outside monitors.
-- terra MUST NOT install or configure software beyond cloud-init's single job: installing
-  `cloudflared` with the server's tunnel token.
+- terra MUST NOT install or configure software beyond cloud-init's single job: fetching the
+  server's tunnel token from its environment's OCI Vault, then installing and starting
+  `cloudflared` with it.
 - terra MUST NOT hold app configuration or create databases and users inside MySQL or PostgreSQL;
   that is `pons`.
 - Handover to pons happens only through resource tags (`env`, `role`, `stack`,
-  `managed_by=terra`) and outputs. pons MUST NOT read terra's state.
+  `managed_by=terra`), outputs, and OCI Vault secrets. For a secret, terra outputs the secret's id,
+  never its value, and pons reads the value with its own credential, scoped to the secrets it
+  needs. pons MUST NOT read terra's state.
 
 Rationale: if it is a resource you rent, it goes in terra; if it is software that runs on it, it
 goes in pons.
@@ -290,4 +267,10 @@ Complexity Tracking section.
 - Exceptions are allowed only when recorded with their reason and an end date or trigger for
   removal.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-05
+### Active Exceptions
+
+| Rule | Exception | Reason | Ends when |
+|---|---|---|---|
+| VI: uat test for server-level changes | The first prod network and prod server changes merge without a uat run | prod runs nothing yet, and the uat stack that runs the test does not exist yet | the uat stack and its workflow are merged; every later server-level change needs a uat run |
+
+**Version**: 1.1.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-06
