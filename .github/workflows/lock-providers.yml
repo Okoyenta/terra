@@ -50,4 +50,5 @@ jobs:
         with:
           name: bootstrap-lock-file
           path: bootstrap/.terraform.lock.hcl
+          include-hidden-files: true # the lock file name starts with a dot
           retention-days: 7
