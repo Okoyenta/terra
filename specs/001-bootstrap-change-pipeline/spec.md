@@ -23,6 +23,10 @@
   R2 backup keys) are written into the consuming environment's vault and only the secret id is
   output. The site-deploy token, used by fabrica's CI which has no cloud identity, is a sensitive
   output the owner copies into fabrica's CI secrets, following the README.
+- Q: Approve the three spec deltas found in planning (plan.md D1–D3)? → A: Approved by the owner.
+  D1: two read-only plan identities and `*-plan` environments (FR-011, FR-012, FR-025). D2: pons
+  may also read instances and VNICs in the environment compartments (FR-017). D3: bucket-to-bucket
+  denial for the media-storage and R2 keys is proven in briefs 7 and 8 (US4 scenario 5, FR-028).
 
 ## Scope & Impact *(required by the constitution)*
 
@@ -147,7 +151,8 @@ allowed. Record the results.
 4. **Given** the dev operator credential, **When** it tries anything other than starting or
    stopping the dev server, **Then** the request is denied.
 5. **Given** the prod media-storage key, **When** it tries to read the staging media bucket,
-   **Then** the request is denied, and vice versa.
+   **Then** the request is denied, and vice versa. *(Proven in briefs 7 and 8, when the buckets
+   exist; here those keys are proven unable to reach any state store.)*
 6. **Given** anyone without credentials, **When** they try to list or read any state store,
    **Then** the request is denied.
 
@@ -242,13 +247,16 @@ old key is rejected.
 
 - **FR-010**: Bootstrap MUST be the only place in the repository that creates users, groups,
   permission rules and keys. No other stack's credential MAY have rights to do so.
-- **FR-011**: An **everyday CI identity** MUST be able to manage resources inside the `ai`
-  compartment tree and the tenancy budget, and read/write the stacks state store; it MUST NOT have
-  any rights over identity (users, groups, permission rules, keys) and MUST NOT read the bootstrap
-  or uat state store.
+- **FR-011**: An **everyday CI identity** MUST be able to manage resources in the `ai/prod` and
+  `ai/dev` compartments and the tenancy budget, and read/write the stacks state store; it MUST NOT
+  have any rights over identity (users, groups, permission rules, keys), MUST NOT act in `ai/uat`
+  and MUST NOT read the bootstrap or uat state store. A separate **everyday plan identity** MUST
+  have the same scope read-only, plus writing lock objects only in the stacks state store, so pull
+  requests can be planned without a credential that can change anything.
 - **FR-012**: A separate **identity CI identity**, used only by bootstrap in CI, MUST have the
   rights bootstrap needs (identity management and the bootstrap state store) and nothing used by
-  everyday stacks.
+  everyday stacks. A separate **identity plan identity** MUST have the same scope read-only, plus
+  writing lock objects only in the bootstrap state store.
 - **FR-013**: A **uat identity** MUST be confined to the uat compartment and the uat state store,
   with no read access to any other compartment's resources or to any other state store.
 - **FR-014**: A **dev operator identity** MUST be able only to start and stop the dev server and
@@ -258,7 +266,9 @@ old key is rejected.
 - **FR-016**: **Per-environment server rules** MUST let the servers of prod, uat and dev read only
   the secrets of their own environment, never another environment's.
 - **FR-017**: The **configuration tool (pons)** MUST get its own identity with read access to only
-  the specific named secrets it needs, and no other rights.
+  the specific named secrets it needs, plus the read-only inventory access its tag-based server
+  discovery needs (instances and VNICs in `ai/prod`, `ai/uat`, `ai/dev`, and listing
+  compartments), and no other rights.
 - **FR-018**: A **token-creating Cloudflare credential**, used only by bootstrap and held only in
   the identity approval environment, MUST issue: one backup key per R2 backup bucket (each limited
   to its bucket); one site-deploy token limited to the Pages projects; and the **everyday
@@ -288,8 +298,10 @@ old key is rejected.
 - **FR-024**: Applies to `bootstrap`, `global`, `prod` and `dev` MUST run only in CI, only from the
   main branch, and only after the owner approves in the approval environment that holds that
   stack's credential.
-- **FR-025**: There MUST be separate approval environments per credential: identity (bootstrap
-  only), everyday (global, prod, dev) and uat. Each holds only its own credential. The uat
+- **FR-025**: There MUST be separate approval environments per credential: identity apply and
+  identity plan (bootstrap only), everyday apply and everyday plan (global, prod, dev), uat and dev
+  operator. Each holds only its own credential. Plan environments hold read-only credentials and
+  may be used by pull-request branches; apply environments accept `main` only. The uat
   environment requires no approval click, because triggering the uat workflow is the approval
   (constitution VI); it still holds only the uat credential.
 - **FR-026**: Pull requests from forks or unmerged branches MUST NOT reach any approval
@@ -302,7 +314,8 @@ old key is rejected.
 - **FR-028**: Before the first real apply of any other stack, the owner MUST record proof that:
   (a) a second concurrent plan on the same state waits for or is refused by the lock; (b) each
   state store denies anonymous access and keeps previous versions; (c) each credential is denied
-  one action just outside its scope and allowed one inside it (User Story 4).
+  one action just outside its scope and allowed one inside it (User Story 4). Bucket-to-bucket
+  denial for the media-storage and R2 keys is proven in briefs 7 and 8, when those buckets exist.
 - **FR-029**: The README MUST document rotating each kind of key: yearly, and immediately on
   suspected exposure, rotation first before anything else. Rotation MUST need no code change
   other than what the procedure states.

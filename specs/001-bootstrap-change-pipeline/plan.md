@@ -65,9 +65,9 @@ Environments
 | 11 | Smallest solution; problem named (XI) | PASS | Each identity and module maps to one FR; OIDC federation and policy-as-code deferred. |
 
 **Post-design re-check (after Phase 1)**: unchanged, all PASS. Three spec deltas need the
-owner's confirmation before `/speckit-tasks` (see below); none breaks a gate.
+owner's confirmation (given 2026-12-06, see below); none breaks a gate.
 
-### Spec deltas found during design (owner to confirm)
+### Spec deltas found during design (approved by the owner 2026-12-06; spec amended)
 
 | ID | Delta | Why |
 |---|---|---|
