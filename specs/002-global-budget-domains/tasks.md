@@ -161,7 +161,7 @@ T016 has put its secrets in place, and fail. PR 1 is Phase 2 only.
 - [X] T049 [P] Write stacks/global/README.md: what the stack owns, the four-PR order, how to adopt a new domain (inventory → domain file → import → zero-change plan), how to record an exception, outputs for other stacks
 - [X] T050 [P] Update "terra Infrastructure Repository Build Guide.md": `cloudflare_registrar_domain` is v4-only; registration settings are verified, not written (E1); `global` no longer lists compartments
 - [X] T051 [P] Update CLAUDE.md "Current state" and "Non-obvious rules" with: global stack exists; registration settings verified only; unmanaged records fail global plans; drift check covers global (prod to be added by its brief)
-- [ ] T052 Run `pre-commit run --all-files`, `scripts/run-tests.sh`, `trivy config .` (no new HIGH/CRITICAL) and confirm every module README is current
+- [X] T052 Run `pre-commit run --all-files`, `scripts/run-tests.sh`, `trivy config .` (no new HIGH/CRITICAL) and confirm every module README is current
 - [X] T053 Walk spec.md Success Criteria SC-001–SC-007 against the proofs and record the result in docs/proofs/0002-global-adoption/README.md
 
 ---
