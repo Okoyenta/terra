@@ -87,7 +87,9 @@ resource "oci_identity_policy" "this" {
   compartment_id = var.tenancy_ocid
   name           = "${var.name}-policy"
   description    = "Rights of ${var.name}; changed only through bootstrap."
-  statements     = [for s in var.policy_statements : replace(s, "GROUP", var.name)]
+  # Only the validated prefix is replaced: permission names such as
+  # NETWORK_SECURITY_GROUP_LIST_SECURITY_RULES contain GROUP too.
+  statements = [for s in var.policy_statements : replace(s, "/^Allow group GROUP /", "Allow group ${var.name} ")]
 
   freeform_tags = local.tags
 }

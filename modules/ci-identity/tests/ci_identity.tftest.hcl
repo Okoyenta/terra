@@ -111,6 +111,19 @@ run "rejects_private_key_material" {
   expect_failures = [var.api_public_keys]
 }
 
+run "replaces_only_the_group_prefix" {
+  command = plan
+
+  variables {
+    policy_statements = ["Allow group GROUP to use network-security-groups in compartment ai:prod where request.permission = 'NETWORK_SECURITY_GROUP_LIST_SECURITY_RULES'"]
+  }
+
+  assert {
+    condition     = oci_identity_policy.this[0].statements[0] == "Allow group terraform-ci to use network-security-groups in compartment ai:prod where request.permission = 'NETWORK_SECURITY_GROUP_LIST_SECURITY_RULES'"
+    error_message = "Only the leading 'Allow group GROUP' may be replaced; permission names keep their GROUP."
+  }
+}
+
 run "rejects_statement_for_another_group" {
   command = plan
 
