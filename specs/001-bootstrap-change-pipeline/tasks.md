@@ -128,7 +128,7 @@ plan showing only that change (quickstart.md §2, §3, §5).
 - [X] T045 [US2] ⚠ OWNER: generate one key pair per API-key identity locally, commit only the public halves to bootstrap/keys/ (data-model.md Identity.api_public_keys), keep private halves out of the repo
 - [X] T046 [US2] ⚠ OWNER: first apply from the laptop per quickstart.md §2 (plan reviewed, then apply of the saved plan); confirm the ONS email subscription; record resource counts in docs/proofs/0001-bootstrap-scope.md under "First run"
 - [X] T047 [US2] Create bootstrap/backend.tf (`backend "oci"`, bucket `terraform-state-bootstrap`, key `bootstrap/terraform.tfstate`, credentials as partial config only) and ⚠ OWNER: run `terraform init -migrate-state` per quickstart.md §3; confirm a local `plan` shows no changes; keep the local state until T054
-- [ ] T048 [US2] ⚠ OWNER: store proof per quickstart.md §7 (anonymous access denied on all three stores; versioning shows two versions of a scratch object in `terraform-state-uat`, then cleaned up); record in docs/proofs/0001-bootstrap-scope.md under "Stores" (FR-028b, SC-006)
+- [X] T048 [US2] ⚠ OWNER: store proof per quickstart.md §7 (anonymous access denied on all three stores; versioning shows two versions of a scratch object in `terraform-state-uat`, then cleaned up); record in docs/proofs/0001-bootstrap-scope.md under "Stores" (FR-028b, SC-006)
 
 **Checkpoint**: foundation exists in the cloud; bootstrap state lives in its store
 

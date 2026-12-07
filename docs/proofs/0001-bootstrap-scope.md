@@ -60,7 +60,23 @@ Always Free still caps A1 at 4 OCPU / 24 GB and volumes at 200 GB in total; usag
 
 ## Stores private and versioned (T048)
 
-_To do._
+Date 2026-12-07, read-only checks (FR-006, FR-028b).
+
+| Store | Anonymous list (`GET /n/<ns>/b/<bucket>/o/`) | Anonymous read of a state key | `public-access-type` | `versioning` |
+|---|---|---|---|---|
+| `terraform-state` | 404 | 404 | `NoPublicAccess` | `Enabled` |
+| `terraform-state-bootstrap` | 404 | 404 | `NoPublicAccess` | `Enabled` |
+| `terraform-state-uat` | 404 | 404 | `NoPublicAccess` | `Enabled` |
+
+OCI answers unauthenticated requests to private buckets with 404, so it does not even confirm the
+bucket exists.
+
+**Previous versions are kept:** in `terraform-state-bootstrap`, the lock object
+`bootstrap/terraform.tfstate.lock` has two put versions (216 and 225 bytes) and two delete markers
+from the two plans of T047. The 216-byte version was read back after its deletion and holds the
+lock record (`ID`, `Operation = OperationTypePlan`, `Who`, `Created`, ...). The state object
+itself has one version so far, because no-change plans do not rewrite it; restoring a state version
+follows `docs/runbook.md#state-restore`.
 
 ## Lock (T056)
 
