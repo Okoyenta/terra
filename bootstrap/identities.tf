@@ -131,7 +131,7 @@ locals {
 
     # --- dev operator: start and stop the dev server only (FR-014) ---
     "dev-operator" = {
-      description = "Starts and stops the dev server; held in GitHub environment dev-operator."
+      description = "Starts and stops the dev server only; held in GitHub environment dev-operator."
       api         = true
       statements = [
         "Allow group GROUP to read instances in compartment ai:dev",
