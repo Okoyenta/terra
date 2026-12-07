@@ -282,7 +282,7 @@ run "bastion_closed" {
 
   assert {
     condition = (
-      oci_bastion_bastion.this.bastion_type == "standard" &&
+      oci_bastion_bastion.this.bastion_type == "STANDARD" &&
       oci_bastion_bastion.this.name == "testbastion" &&
       oci_bastion_bastion.this.max_session_ttl_in_seconds == 10800 &&
       oci_bastion_bastion.this.target_subnet_id == oci_core_subnet.this["app"].id

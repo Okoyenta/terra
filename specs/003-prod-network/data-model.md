@@ -100,7 +100,7 @@ brief (`mysql`).
 | Field | Value / rule |
 |---|---|
 | name | `<env>bastion` (`prodbastion`); letters and digits only (confirmed, research R5) |
-| type | `standard` |
+| type | `STANDARD` (as OCI stores it; lower-case forces replacement) |
 | target subnet | the `app` subnet (input `bastion_subnet_key`, default `app`) |
 | client_cidr_block_allow_list | input; prod `["192.0.2.1/32"]`; ≥1 entry, each valid IPv4, prefix ≥ /24, never `/0` |
 | max_session_ttl_in_seconds | 10800 |
