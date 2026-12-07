@@ -95,6 +95,8 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   `drift.yml` run, which also fails. Severity **CRITICAL**: drift is an incident (constitution I).
 - **Means**: a plan of the named stack is not empty, or a zone or DNS record exists in Cloudflare
   without being in code, or the plan itself errored (for example an expired credential).
+  The check covers `global` and `prod`. Bastion sessions are never drift: they are opened by hand
+  and are not in code.
 - **Do**:
   1. Read the newest comment on the issue: root, run link, counts or the error.
   2. Find who changed what: OCI Audit for OCI resources, Cloudflare's audit log for zones, records
@@ -125,3 +127,44 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   update that domain's `registration` in code in the same PR, and check that the PR's plan is
   clean. If the plan failed because someone changed it by hand, decide which value is right and
   make code and dashboard agree; record it on the drift issue.
+
+## allow-destroy
+
+- **Alert**: the `plan` check on a pull request fails at "allow-destroy guard (prod)". Severity
+  **WARNING**: nothing has changed yet, but merging would destroy or replace something in prod.
+- **Means**: the prod plan has a resource that "will be destroyed" or "must be replaced"
+  (constitution VI). The failure lists the addresses.
+- **Do**:
+  1. Read why. A replacement often comes from a change to an attribute that forces a new resource
+     (a subnet range, a VCN range); prefer a new resource plus a migration over replacing
+     something that holds data.
+  2. If the destroy or replacement is intended, write in the PR description why, and the rollback
+     path. Replacing or deleting data-bearing resources (database, bucket, subnet range) needs the
+     owner's explicit agreement first.
+  3. Only then add the `allow-destroy` label; the plan re-runs and passes with a warning.
+  4. Apply as usual through `apply.yml`, typing the reviewed counts.
+
+## bastion-break-glass
+
+- **When**: Cloudflare Tunnel or Access is down and a prod server must be reached. This is the only
+  break-glass path (constitution III). Severity of the situation: **CRITICAL**.
+- **Do**:
+  1. Find your public address (`curl -s https://checkip.amazonaws.com`).
+  2. Open a PR that sets `bastion_client_cidrs = ["<your address>/32"]` in `stacks/prod/main.tf`.
+     Do not use a wider range; the plan refuses anything wider than /24 and never allows
+     `0.0.0.0/0`. Merge after `checks`, then start `apply.yml` with root `prod` and the counts
+     (expect 0 to add, 1 to change, 0 to destroy). GitHub and OCI do not depend on Cloudflare.
+  3. Open a **port-forwarding** session (it needs no agent plugin on the server), at most 3 hours:
+     `oci bastion session create-port-forwarding --bastion-id <prod bastion_id output>
+     --target-private-ip <server private IP> --target-port 22 --ssh-public-key-file <your key>.pub
+     --session-ttl 10800`, then run the SSH command the session shows.
+  4. Do the work. Changes to the server itself belong to pons; record anything done by hand.
+  5. Delete the session if it is still open (`oci bastion session delete`); it ends on its own
+     after its TTL anyway.
+  6. Revert the allow-list to `["192.0.2.1/32"]` by PR and apply it the same day.
+  7. Record the incident: why the bastion was needed, who opened which session, and when the
+     allow-list was closed again.
+- **Note**: if the session connects to the bastion but not to the server, the empty default
+  security list may be blocking the bastion's outbound traffic (spec 003 research R5, task T048).
+  The fallback is an outbound-only security list on the bastion's subnet (TCP 22 to the network's
+  range), added by PR.

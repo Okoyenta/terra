@@ -4,6 +4,8 @@ name: plan
 
 on:
   pull_request:
+    # labeled/unlabeled re-run the plan when `allow-destroy` is added or removed (constitution VI).
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -95,6 +97,25 @@ jobs:
         with:
           header: plan-${{ matrix.root }}
           path: ${{ runner.temp }}/comment.md
+
+      # Constitution VI: a plan that destroys or replaces anything in prod is blocked unless the PR
+      # carries the allow-destroy label and states why and the rollback path (runbook allow-destroy).
+      - name: allow-destroy guard (prod)
+        if: matrix.root == 'prod'
+        env:
+          ALLOW_DESTROY: ${{ contains(github.event.pull_request.labels.*.name, 'allow-destroy') }}
+        run: |
+          risky="$(grep -E '^[[:space:]]*# .* (will be destroyed|must be replaced)' "$RUNNER_TEMP/plan.txt" | sed -E 's/^[[:space:]]*# /- /' || true)"
+          if [[ -z "$risky" ]]; then
+            echo "Nothing in prod is destroyed or replaced."
+          elif [[ "$ALLOW_DESTROY" == "true" ]]; then
+            echo "::warning::prod destroys or replaces resources; allowed by the allow-destroy label:"
+            echo "$risky"
+          else
+            echo "::error::This plan destroys or replaces prod resources. Add the allow-destroy label only after the PR states why and the rollback path (constitution VI):"
+            echo "$risky"
+            exit 1
+          fi
 
       - name: Remove credentials and plan
         if: always()

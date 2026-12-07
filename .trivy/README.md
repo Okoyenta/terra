@@ -1,7 +1,7 @@
 # Custom trivy checks
 
 Trivy's built-in checks cover almost nothing for OCI, so these enforce constitution III
-(Zero Public Exposure) on raw Terraform:
+(Zero Public Exposure) and IV (Environment Isolation) on raw Terraform:
 
 | Id | Fails on |
 |---|---|
@@ -9,11 +9,16 @@ Trivy's built-in checks cover almost nothing for OCI, so these enforce constitut
 | TERRA-OCI-002 | any `oci_core_public_ip` |
 | TERRA-OCI-003 | any `oci_core_internet_gateway` |
 | TERRA-OCI-004 | an NSG rule with `direction = INGRESS` from `0.0.0.0/0` or `::/0` |
+| TERRA-OCI-005 | an `oci_core_subnet` without `prohibit_public_ip_on_vnic = true` |
+| TERRA-OCI-006 | any `oci_core_drg`, `oci_core_drg_attachment`, `oci_core_local_peering_gateway` or `oci_core_remote_peering_connection` |
+| TERRA-OCI-007 | any `oci_bastion_session` |
 
 Trivy's raw input has no nested blocks, so rules inside nested blocks (instance
 `create_vnic_details.assign_public_ip = false`, `instance_options.are_legacy_imds_endpoints_disabled
 = true`, security-list `ingress_security_rules`) are asserted by the `server` and `network` module
-tests instead.
+tests instead (`modules/network/tests`: `default_security_list_empty`, `no_inbound_from_outside`).
+NSG rules built with `for_each` from a map are also invisible here (their values are
+expressions), so the network module's rule values are proved by the same tests.
 
 `fixtures/public-exposure/` is a known-bad configuration; `checks.yml` fails if trivy stops flagging
 every resource in it.
