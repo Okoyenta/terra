@@ -161,3 +161,30 @@ case; none succeeded.
 
 **41 of 41 cases as expected.** The media-storage and R2 keys' bucket-to-bucket denial is proven in
 briefs 7 and 8 (spec delta D3), when those buckets exist.
+
+## Rotation (T065)
+
+Date 2026-12-07 (US5, SC-007; README "Rotating keys"). Target: under 30 minutes each.
+
+### A. `terraform-ci-plan` API key: 18 min 37 s (02:19:48 to 02:38:25 UTC)
+
+| Step | Evidence |
+|---|---|
+| New pair generated on the laptop; PR #5 adds `terraform-ci-plan-202612-2.pub.pem` (and allows a `-<n>` suffix for a second key in a month) | plan `1 to add, 0 to change, 0 to destroy` |
+| Merge; `apply` with those counts | run 47735306823: `1 added`; the user held both keys (`7a:7d:…`, `11:08:…`) |
+| `OCI_PRIVATE_KEY` / `OCI_FINGERPRINT` swapped in `everyday-plan`; laptop copy deleted | `gh secret list` update times |
+| Consumer keeps working | `scope-proof.yml` run 47735521569: `everyday-plan` job passed with the new key |
+| PR #6 removes the old `.pub.pem`; merge; `apply` with `0 to add, 0 to change, 1 to destroy` | run 47736845287: `1 destroyed` |
+| Old key rejected | OCI lists only `11:08:3b:68:…` for the user; the old key is no longer registered |
+
+### B. `r2-backup-staging` token: 6 min 34 s (02:38:35 to 02:45:09 UTC), including a fix
+
+| Step | Evidence |
+|---|---|
+| First `replace` run refused the address | run 47736982270: `xargs` in `apply.yml` had stripped the quotes from `module.cloudflare_token["r2-backup-staging"]…`; nothing applied |
+| Fix: trim in bash (PR #7, workflow only) | tested locally with both README addresses and a malicious input (still refused) |
+| Preview with `0 to add, 0 to change, 0 to destroy` | run 47737469654 refused and showed `1 to add, 1 to change, 1 to destroy` |
+| `apply` with those counts | run 47737583858: `1 added, 1 changed, 1 destroyed` |
+| Old token rejected | Cloudflare no longer lists `75398498…`; `terra-r2-backup-staging` is now `ba6f2c90…`, issued 02:44:47 UTC |
+| Consumer keeps working | vault secret `pons-r2-backup-staging` version 2 is `CURRENT`, version 1 `PREVIOUS`; pons reads `CURRENT` |
+

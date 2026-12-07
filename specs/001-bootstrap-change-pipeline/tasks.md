@@ -191,7 +191,7 @@ consumer keeps working, old key rejected (quickstart.md §9, SC-007).
 - [X] T062 [US5] Add the `replace` input to .github/workflows/apply.yml (bootstrap only; each line validated as a resource address by regex; passed as `-replace=<addr>` to the saved plan) per contracts/ci-workflows.md `apply.yml`
 - [X] T063 [US5] Write the rotation section of README.md and bootstrap/README.md: a table per key kind (API key: new `.pub.pem` PR → apply → swap secret → removal PR, 3-key limit; customer secret key / Cloudflare tokens: `replace` run, 2-key limit; token-creator: by hand in Cloudflare then update `identity-apply`); "exposure: rotate first, before anything else"; yearly reminder from `key_inventory` (data-model.md Key lifecycle)
 - [X] T064 [P] [US5] Add `#key-exposure` to docs/runbook.md (severity CRITICAL: which key, rotate per README, check OCI Audit for use of the old key, record the incident)
-- [ ] T065 [US5] ⚠ OWNER: rotation drill per quickstart.md §9 (`terraform-ci-plan` API key and `r2-backup-staging` token); record durations and results in docs/proofs/0001-bootstrap-scope.md under "Rotation"
+- [X] T065 [US5] ⚠ OWNER: rotation drill per quickstart.md §9 (`terraform-ci-plan` API key and `r2-backup-staging` token); record durations and results in docs/proofs/0001-bootstrap-scope.md under "Rotation"
 
 **Checkpoint**: all user stories complete
 
