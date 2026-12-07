@@ -150,7 +150,7 @@ approval; rejecting it changes nothing; two concurrent plans never run together 
 - [X] T052 [US3] Create .github/workflows/apply.yml per contracts/ci-workflows.md `apply.yml` (without the `replace` input, added in T060): push to `main` + `workflow_dispatch` with `root`; plan to file, show in job summary, apply job in `identity-apply` / `everyday-apply` (data-model.md Approval environment.reviewers / branches) applies the saved plan only; shared concurrency group
 - [X] T053 [US3] Write docs/github-settings.md (linked from README.md): branch protection on `main`, the six environments with secrets, reviewers and deployment-branch rules (data-model.md Approval environment.name, Approval environment.secrets, Approval environment.reviewers / branches; research.md R7), fork-workflow approval, default `GITHUB_TOKEN` read-only
 - [X] T054 [US3] ⚠ OWNER: apply docs/github-settings.md by hand and place credentials per quickstart.md §4; open the PR containing bootstrap/backend.tf, approve the `identity-plan` run, confirm `No changes.`, then delete the local `bootstrap/terraform.tfstate*` and plan files (FR-008)
-- [ ] T055 [US3] ⚠ OWNER: pipeline proof per quickstart.md §5 (description-only PR → plan comment shows 1 to change → merge → apply waits → reject leaves it unapplied → re-run and approve); record in docs/proofs/0001-bootstrap-scope.md under "Pipeline"
+- [X] T055 [US3] ⚠ OWNER: pipeline proof per quickstart.md §5 (description-only PR → plan comment shows 1 to change → merge → apply waits → reject leaves it unapplied → re-run and approve); record in docs/proofs/0001-bootstrap-scope.md under "Pipeline"
 - [X] T056 [US3] ⚠ OWNER: lock proof per quickstart.md §6 (two concurrent plans with `-lock-timeout=0s`, then `2m`); record in docs/proofs/0001-bootstrap-scope.md under "Lock" (FR-028a, SC-005)
 
 **Checkpoint**: every change now goes PR → plan → approval → apply
@@ -167,7 +167,7 @@ approval; rejecting it changes nothing; two concurrent plans never run together 
 
 - [X] T057 [P] [US4] Create scripts/scope-proof.sh `<identity>`: the denied/allowed cases of quickstart.md §8 using the OCI CLI (and `curl` for anonymous); only reads or creates that must be denied; any unexpectedly successful create is deleted immediately and fails the run; prints a `case | expected | actual | pass` markdown table
 - [X] T058 [US4] Create .github/workflows/scope-proof.yml per contracts/ci-workflows.md `scope-proof.yml`: `workflow_dispatch` only, one job per environment, table to job summary, non-zero exit on any failed case
-- [ ] T059 [US4] ⚠ OWNER: run scope-proof.yml (approving gated jobs); commit the summary to docs/proofs/0001-bootstrap-scope.md under "Scopes"; any failure is fixed in bootstrap/identities.tf through a PR and the proof re-run
+- [X] T059 [US4] ⚠ OWNER: run scope-proof.yml (approving gated jobs); commit the summary to docs/proofs/0001-bootstrap-scope.md under "Scopes"; any failure is fixed in bootstrap/identities.tf through a PR and the proof re-run
 
 **Checkpoint**: FR-028 complete; other stacks may now have their first real apply
 
@@ -191,7 +191,7 @@ consumer keeps working, old key rejected (quickstart.md §9, SC-007).
 - [X] T062 [US5] Add the `replace` input to .github/workflows/apply.yml (bootstrap only; each line validated as a resource address by regex; passed as `-replace=<addr>` to the saved plan) per contracts/ci-workflows.md `apply.yml`
 - [X] T063 [US5] Write the rotation section of README.md and bootstrap/README.md: a table per key kind (API key: new `.pub.pem` PR → apply → swap secret → removal PR, 3-key limit; customer secret key / Cloudflare tokens: `replace` run, 2-key limit; token-creator: by hand in Cloudflare then update `identity-apply`); "exposure: rotate first, before anything else"; yearly reminder from `key_inventory` (data-model.md Key lifecycle)
 - [X] T064 [P] [US5] Add `#key-exposure` to docs/runbook.md (severity CRITICAL: which key, rotate per README, check OCI Audit for use of the old key, record the incident)
-- [ ] T065 [US5] ⚠ OWNER: rotation drill per quickstart.md §9 (`terraform-ci-plan` API key and `r2-backup-staging` token); record durations and results in docs/proofs/0001-bootstrap-scope.md under "Rotation"
+- [X] T065 [US5] ⚠ OWNER: rotation drill per quickstart.md §9 (`terraform-ci-plan` API key and `r2-backup-staging` token); record durations and results in docs/proofs/0001-bootstrap-scope.md under "Rotation"
 
 **Checkpoint**: all user stories complete
 
@@ -203,7 +203,7 @@ consumer keeps working, old key rejected (quickstart.md §9, SC-007).
 - [X] T067 [P] Update CLAUDE.md "Commands" with `scripts/run-tests.sh` and the scope-proof workflow
 - [X] T068 Run `terraform providers lock -platform=linux_arm64 -platform=linux_amd64` in bootstrap/ and every module with providers, commit the lock files
 - [X] T069 Run `pre-commit run --all-files` and `scripts/run-tests.sh`; confirm trivy shows no new HIGH/CRITICAL and every README is current
-- [ ] T070 Walk quickstart.md end to end against the recorded proofs in docs/proofs/0001-bootstrap-scope.md; confirm SC-001 to SC-008 each has evidence; open the PR titled "Bootstrap: state stores, identities and the approval pipeline (0 USD/month)" stating cost, stacks affected and "no uat test (not server-level)"
+- [X] T070 Walk quickstart.md end to end against the recorded proofs in docs/proofs/0001-bootstrap-scope.md; confirm SC-001 to SC-008 each has evidence; open the PR titled "Bootstrap: state stores, identities and the approval pipeline (0 USD/month)" stating cost, stacks affected and "no uat test (not server-level)"
 
 ---
 

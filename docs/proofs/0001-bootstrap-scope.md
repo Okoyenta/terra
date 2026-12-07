@@ -70,6 +70,33 @@ Always Free still caps A1 at 4 OCPU / 24 GB and volumes at 200 GB in total; usag
 - Then deleted: local `bootstrap/terraform.tfstate` and `.backup`, and the laptop copies of the six
   CI private keys. pons's key is kept until it is placed in the pons repository.
 
+## Pipeline (T055)
+
+Date 2026-12-07 (SC-001 to SC-003, FR-023, FR-024).
+
+| Step | Evidence | Result |
+|---|---|---|
+| PR #2 rewords `dev-operator`'s description | `plan (bootstrap)` comment: `0 to add, 2 to change, 0 to destroy` | as expected |
+| Merge #2 | only `checks` ran on `main`; a laptop plan still showed `2 to change` | nothing applied on merge |
+| `apply` started with wrong counts (`0 to add, 1 to change, 0 to destroy`) | run 47732462005: "Plan differs from the one you reviewed ... Nothing applied." | refused |
+| PR #4 fixes `terraform-identity-plan`'s description | plan comment `0 to add, 2 to change, 0 to destroy`; merge applied nothing (laptop plan `2 to change`) | as expected |
+| `apply` started with `0 to add, 2 to change, 0 to destroy` | run 47733871082: `Apply complete! Resources: 0 added, 2 changed, 0 destroyed.` | applied |
+| Afterwards | laptop plan: `No changes.` | in sync |
+
+### Finding and break-glass apply
+
+The refused run showed CI's `terraform-identity` planning `9 to add`: it refreshed all nine group
+memberships as deleted. Its `manage groups ... where target.group.name != 'Administrators'` rule
+never matches membership reads (they carry no `target.group.name`), so OCI answered 404. PR #3
+added `read groups in tenancy` (read-only; the Administrators protection on writes is unchanged) and
+a test that guards it.
+
+CI could not apply that fix itself (its plan still saw the memberships as missing), so the owner
+approved a **break-glass apply from the laptop** with the owner profile: a saved plan from `main`
+at `01da9bc` with exactly the PR's counts (`0 to add, 3 to change, 0 to destroy`), applied as
+saved. A no-change `apply` run as `terraform-identity` then reported `No changes.`
+(run 47733116925).
+
 ## Stores private and versioned (T048)
 
 Date 2026-12-07, read-only checks (FR-006, FR-028b).
@@ -116,4 +143,72 @@ After both rounds no lock object was left in the bucket.
 
 ## Scope proof (T059)
 
-_To do._
+Date 2026-12-07 (FR-028c, SC-004). The six CI credentials were proved in `scope-proof.yml` on `main`
+(run 47734287716, all jobs passed); pons was proved from the owner's laptop with pons's key and a
+temporary config. Denied writes that had succeeded would have been deleted at once and failed the
+case; none succeeded.
+
+| Identity | Denied (just outside its scope) | Allowed (inside) | Result |
+|---|---|---|---|
+| `terraform-ci` (everyday) | create a user; read `terraform-state-bootstrap`; read `terraform-state-uat`; list instances in `ai:uat`; list policies | read `terraform-state`; list instances in `ai:prod` | 7/7 |
+| `terraform-ci-plan` | the same five, plus write an object to `terraform-state` | read `terraform-state`; list instances in `ai:prod` | 8/8 |
+| `terraform-identity` | read `terraform-state`; read `terraform-state-uat` | read `terraform-state-bootstrap`; list users | 4/4 |
+| `terraform-identity-plan` | create a user; write an object to `terraform-state-bootstrap`; read `terraform-state` | list users; read `terraform-state-bootstrap` | 5/5 |
+| `terraform-uat` | create a user; read `terraform-state`; read `terraform-state-bootstrap`; list instances in `ai:prod` | read `terraform-state-uat`; list instances in `ai:uat` | 6/6 |
+| `dev-operator` | list instances in `ai:prod`; read `terraform-state`; list vaults in `ai:dev` | list instances in `ai:dev` | 4/4 |
+| `pons` | read a secret not granted (`server-*`); read `terraform-state` | read `pons-media-prod-s3` (value discarded); list instances in `ai:prod` | 4/4 |
+| anonymous | list each of the three state stores | none | 3/3 |
+
+**41 of 41 cases as expected.** The media-storage and R2 keys' bucket-to-bucket denial is proven in
+briefs 7 and 8 (spec delta D3), when those buckets exist.
+
+## Rotation (T065)
+
+Date 2026-12-07 (US5, SC-007; README "Rotating keys"). Target: under 30 minutes each.
+
+### A. `terraform-ci-plan` API key: 18 min 37 s (02:19:48 to 02:38:25 UTC)
+
+| Step | Evidence |
+|---|---|
+| New pair generated on the laptop; PR #5 adds `terraform-ci-plan-202612-2.pub.pem` (and allows a `-<n>` suffix for a second key in a month) | plan `1 to add, 0 to change, 0 to destroy` |
+| Merge; `apply` with those counts | run 47735306823: `1 added`; the user held both keys (`7a:7d:…`, `11:08:…`) |
+| `OCI_PRIVATE_KEY` / `OCI_FINGERPRINT` swapped in `everyday-plan`; laptop copy deleted | `gh secret list` update times |
+| Consumer keeps working | `scope-proof.yml` run 47735521569: `everyday-plan` job passed with the new key |
+| PR #6 removes the old `.pub.pem`; merge; `apply` with `0 to add, 0 to change, 1 to destroy` | run 47736845287: `1 destroyed` |
+| Old key rejected | OCI lists only `11:08:3b:68:…` for the user; the old key is no longer registered |
+
+### B. `r2-backup-staging` token: 6 min 34 s (02:38:35 to 02:45:09 UTC), including a fix
+
+| Step | Evidence |
+|---|---|
+| First `replace` run refused the address | run 47736982270: `xargs` in `apply.yml` had stripped the quotes from `module.cloudflare_token["r2-backup-staging"]…`; nothing applied |
+| Fix: trim in bash (PR #7, workflow only) | tested locally with both README addresses and a malicious input (still refused) |
+| Preview with `0 to add, 0 to change, 0 to destroy` | run 47737469654 refused and showed `1 to add, 1 to change, 1 to destroy` |
+| `apply` with those counts | run 47737583858: `1 added, 1 changed, 1 destroyed` |
+| Old token rejected | Cloudflare no longer lists `75398498…`; `terra-r2-backup-staging` is now `ba6f2c90…`, issued 02:44:47 UTC |
+| Consumer keeps working | vault secret `pons-r2-backup-staging` version 2 is `CURRENT`, version 1 `PREVIOUS`; pons reads `CURRENT` |
+
+## Success criteria walkthrough (T070)
+
+Date 2026-12-07. Each criterion against the evidence above.
+
+| Criterion | Verdict | Evidence |
+|---|---|---|
+| SC-001: every change after the first run arrives by PR with a posted plan and an owner approval; none from a laptop or console | **Met, with two recorded exceptions** | PRs #2–#7 each posted a plan and were applied only by owner dispatch with matching counts. Exceptions: (1) the owner-approved **break-glass** laptop apply of PR #3, which CI could not apply itself (see "Pipeline"); (2) **rotation `replace` runs** have no PR by design: they are approved by owner dispatch after a refused preview showed the plan (README "Rotating keys"). Approval is by dispatch, not a reviewer click (constitution VI, Active Exception). Account-level setup outside terra (Pay As You Go upgrade, token-creator, laptop API key) was done in the consoles, as the spec's prerequisites. |
+| SC-002: each of six check kinds catches its planted defect, locally and on the PR | Met | `docs/proofs/0000-checks.md` |
+| SC-003: tests run with no credentials and no cloud calls | Met | `checks.yml` has no credentials; `scripts/run-tests.sh` refuses cloud variables and runs behind an unroutable proxy; 8 suites pass in CI |
+| SC-004: 100% of out-of-scope attempts denied, 100% in-scope allowed | Met (bucket-to-bucket for media/R2 keys deferred to briefs 7 and 8, delta D3) | "Scope proof": 41 of 41 |
+| SC-005: a second concurrent plan never runs alongside the first | Met | "Lock": refused at `0s`, waited 29 s at `2m` |
+| SC-006: stores deny anonymous access and keep previous versions | Met | "Stores private and versioned"; on 2026-12-07 `terraform-state-bootstrap` held 7 versions of `bootstrap/terraform.tfstate` |
+| SC-007: a key rotated by the README in under 30 minutes, no consumer outage | Met | "Rotation": API key 18 min 37 s, token 6 min 34 s |
+| SC-008: 0 USD a month | Met so far | OCI usage API for 2026-12-01 to 2026-12-08 returned no cost rows (computed cost 0; usage data can lag up to a day); Cloudflare tokens and R2 tokens are free. Recheck on the first invoice after the Pay As You Go upgrade. |
+
+### Defects the real runs found (all fixed, each with a test or proof)
+
+1. Cloudflare permission names repeat across account and zone scopes (`b17fa59`).
+2. Identity Domains require an email on every user; policies raced their compartments (`afcb1b7`).
+3. Free Tier allowed one vault; resolved by the owner's Pay As You Go upgrade.
+4. `terraform-identity` could not read memberships under its conditional rule (PR #3, test added).
+5. `apply.yml` stripped quotes from `replace` addresses (PR #7).
+6. GitHub's free plan has no reviewers or branch protection on private repositories (approval by dispatch, constitution 1.1.1).
+
