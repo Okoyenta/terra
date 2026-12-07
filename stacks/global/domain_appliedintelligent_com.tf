@@ -5,10 +5,10 @@ locals {
   domain_appliedintelligent_com = {
     zone_id   = "03ae8100378edd2e7c4174de49984350"
     zone_type = "full"
-    # Current values; switched on only in the secure-transport change (spec 002 US3, research.md R3).
+    # Switched on in the secure-transport change (spec 002 US3); adopted as off / 1.0.
     settings = {
-      always_use_https = "off"
-      min_tls_version  = "1.0"
+      always_use_https = "on"
+      min_tls_version  = "1.2"
     }
     # Registered at Spaceship, not Cloudflare Registrar: not verified here (plan.md exception E3).
     registration = null
