@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Milestone 1 (bootstrap and the change pipeline, `specs/001-bootstrap-change-pipeline`) is in
-code: `bootstrap/`, seven modules, `checks`/`plan`/`apply`/`scope-proof` workflows. Its first run
-and proofs are owner steps still to do. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
+Milestone 1 (bootstrap and the change pipeline, `specs/001-bootstrap-change-pipeline`) is done:
+applied, in CI, and proved (`docs/proofs/`). Applies are started by the owner on `main` with the
+reviewed plan's counts (constitution VI, Active Exception). The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the
 guide's "Build order" section, each milestone through Spec Kit:
@@ -72,7 +72,7 @@ creates databases/users inside MySQL or PostgreSQL and never holds app config or
   MySQL ignores `mysql_version` and `configuration_id`. Never set `mysql_version` (a change forces
   recreation).
 - `prevent_destroy` cannot take a variable — prod is protected by the `allow-destroy` label guard
-  in `plan.yml` and the approval on `apply.yml`.
+  in `plan.yml` and the owner-started, count-checked `apply.yml`.
 - Cloudflare provider is **v5** (a rewrite): most online examples use v4 resource names — check the
   registry docs.
 - No hard-coded OCIDs; look up images, availability domains and the namespace with data sources.
@@ -103,8 +103,10 @@ Spec Kit scripts are bash (`.specify/scripts/bash/`); run them through the Bash 
 ## Working agreements
 
 - `plan` is safe. **Never run `apply`, `destroy`, or a real-backend `import` without the owner's
-  explicit approval for that specific change.** Applies to global/prod/dev happen in CI behind the
-  `infra-prod` GitHub Environment, never from a laptop. Never use `-auto-approve` on prod,
+  explicit approval for that specific change.** Applies run in CI only: `apply.yml`, started by
+  hand on `main` with the counts of the plan reviewed on the PR (`everyday-apply` for
+  global/prod/dev, `identity-apply` for bootstrap), never from a laptop except a recorded,
+  owner-approved break-glass. Never use `-auto-approve` on prod,
   `-lock=false` or `-target`.
 - Never read or print `*.tfvars`, state files, `.env*` or keys.
 - Server-level changes (network, firewall, image, cloud-init, server module) need a uat run from the

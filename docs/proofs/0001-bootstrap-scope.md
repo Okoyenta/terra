@@ -188,3 +188,27 @@ Date 2026-12-07 (US5, SC-007; README "Rotating keys"). Target: under 30 minutes 
 | Old token rejected | Cloudflare no longer lists `75398498…`; `terra-r2-backup-staging` is now `ba6f2c90…`, issued 02:44:47 UTC |
 | Consumer keeps working | vault secret `pons-r2-backup-staging` version 2 is `CURRENT`, version 1 `PREVIOUS`; pons reads `CURRENT` |
 
+## Success criteria walkthrough (T070)
+
+Date 2026-12-07. Each criterion against the evidence above.
+
+| Criterion | Verdict | Evidence |
+|---|---|---|
+| SC-001: every change after the first run arrives by PR with a posted plan and an owner approval; none from a laptop or console | **Met, with two recorded exceptions** | PRs #2–#7 each posted a plan and were applied only by owner dispatch with matching counts. Exceptions: (1) the owner-approved **break-glass** laptop apply of PR #3, which CI could not apply itself (see "Pipeline"); (2) **rotation `replace` runs** have no PR by design: they are approved by owner dispatch after a refused preview showed the plan (README "Rotating keys"). Approval is by dispatch, not a reviewer click (constitution VI, Active Exception). Account-level setup outside terra (Pay As You Go upgrade, token-creator, laptop API key) was done in the consoles, as the spec's prerequisites. |
+| SC-002: each of six check kinds catches its planted defect, locally and on the PR | Met | `docs/proofs/0000-checks.md` |
+| SC-003: tests run with no credentials and no cloud calls | Met | `checks.yml` has no credentials; `scripts/run-tests.sh` refuses cloud variables and runs behind an unroutable proxy; 8 suites pass in CI |
+| SC-004: 100% of out-of-scope attempts denied, 100% in-scope allowed | Met (bucket-to-bucket for media/R2 keys deferred to briefs 7 and 8, delta D3) | "Scope proof": 41 of 41 |
+| SC-005: a second concurrent plan never runs alongside the first | Met | "Lock": refused at `0s`, waited 29 s at `2m` |
+| SC-006: stores deny anonymous access and keep previous versions | Met | "Stores private and versioned"; on 2026-12-07 `terraform-state-bootstrap` held 7 versions of `bootstrap/terraform.tfstate` |
+| SC-007: a key rotated by the README in under 30 minutes, no consumer outage | Met | "Rotation": API key 18 min 37 s, token 6 min 34 s |
+| SC-008: 0 USD a month | Met so far | OCI usage API for 2026-12-01 to 2026-12-08 returned no cost rows (computed cost 0; usage data can lag up to a day); Cloudflare tokens and R2 tokens are free. Recheck on the first invoice after the Pay As You Go upgrade. |
+
+### Defects the real runs found (all fixed, each with a test or proof)
+
+1. Cloudflare permission names repeat across account and zone scopes (`b17fa59`).
+2. Identity Domains require an email on every user; policies raced their compartments (`afcb1b7`).
+3. Free Tier allowed one vault; resolved by the owner's Pay As You Go upgrade.
+4. `terraform-identity` could not read memberships under its conditional rule (PR #3, test added).
+5. `apply.yml` stripped quotes from `replace` addresses (PR #7).
+6. GitHub's free plan has no reviewers or branch protection on private repositories (approval by dispatch, constitution 1.1.1).
+
