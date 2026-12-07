@@ -39,7 +39,7 @@ openssl genrsa -out "$HOME/oci-keys/$id-$ym.pem" 2048
 openssl rsa -pubout -in "$HOME/oci-keys/$id-$ym.pem" -out "bootstrap/keys/$id-$ym.pub.pem"
 ```
 
-The file name must be `<identity>-<yyyymm>.pub.pem`. The private half goes straight into the
+The file name must be `<identity>-<yyyymm>.pub.pem`, or `<identity>-<yyyymm>-<n>.pub.pem` for a second key in the same month. The private half goes straight into the
 identity's GitHub environment (or the pons repository) after the apply, and is then deleted from
 the laptop.
 
