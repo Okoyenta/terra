@@ -92,7 +92,27 @@ follows `docs/runbook.md#state-restore`.
 
 ## Lock (T056)
 
-_To do._
+Date 2026-12-07, owner's laptop and profile, against `terraform-state-bootstrap` (FR-028a, SC-005).
+Plan A was started first; plan B started only once A's lock object existed in the bucket, so the
+two always overlapped.
+
+| Round | Plan A | Plan B |
+|---|---|---|
+| both `-lock-timeout=0s` | `No changes.` | refused after 5 s: `Error acquiring the state lock`, naming the holder (below) |
+| B with `-lock-timeout=2m` | `No changes.` | waited 29 s for A to release the lock, then `No changes.` |
+
+Lock holder shown to plan B in round 1:
+
+```
+ID:        4d8c2c00-48cb-1315-27b5-37d5a926c221
+Path:      bootstrap/terraform.tfstate
+Operation: OperationTypePlan
+Who:       <owner>@<laptop>
+Version:   1.15.5
+Created:   2026-12-07 01:50:14 UTC
+```
+
+After both rounds no lock object was left in the bucket.
 
 ## Scope proof (T059)
 

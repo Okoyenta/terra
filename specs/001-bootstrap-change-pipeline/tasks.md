@@ -151,7 +151,7 @@ approval; rejecting it changes nothing; two concurrent plans never run together 
 - [X] T053 [US3] Write docs/github-settings.md (linked from README.md): branch protection on `main`, the six environments with secrets, reviewers and deployment-branch rules (data-model.md Approval environment.name, Approval environment.secrets, Approval environment.reviewers / branches; research.md R7), fork-workflow approval, default `GITHUB_TOKEN` read-only
 - [X] T054 [US3] ⚠ OWNER: apply docs/github-settings.md by hand and place credentials per quickstart.md §4; open the PR containing bootstrap/backend.tf, approve the `identity-plan` run, confirm `No changes.`, then delete the local `bootstrap/terraform.tfstate*` and plan files (FR-008)
 - [ ] T055 [US3] ⚠ OWNER: pipeline proof per quickstart.md §5 (description-only PR → plan comment shows 1 to change → merge → apply waits → reject leaves it unapplied → re-run and approve); record in docs/proofs/0001-bootstrap-scope.md under "Pipeline"
-- [ ] T056 [US3] ⚠ OWNER: lock proof per quickstart.md §6 (two concurrent plans with `-lock-timeout=0s`, then `2m`); record in docs/proofs/0001-bootstrap-scope.md under "Lock" (FR-028a, SC-005)
+- [X] T056 [US3] ⚠ OWNER: lock proof per quickstart.md §6 (two concurrent plans with `-lock-timeout=0s`, then `2m`); record in docs/proofs/0001-bootstrap-scope.md under "Lock" (FR-028a, SC-005)
 
 **Checkpoint**: every change now goes PR → plan → approval → apply
 
