@@ -98,7 +98,7 @@ locals {
     }
 
     "terraform-identity-plan" = {
-      description = "Bootstrap read-only plan credential; held in GitHub environment identity-plan, which needs the owner's approval (spec delta D1)."
+      description = "Bootstrap read-only plan credential; held in GitHub environment identity-plan (spec delta D1)."
       api         = true
       statements = [
         "Allow group GROUP to read users in tenancy",
