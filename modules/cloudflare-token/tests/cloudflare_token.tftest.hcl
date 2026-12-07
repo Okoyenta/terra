@@ -91,3 +91,43 @@ run "rejects_user_wide_scope" {
 
   expect_failures = [var.policies]
 }
+
+run "all_zones_nests_under_the_account" {
+  command = plan
+
+  variables {
+    name = "global-plan"
+    permission_group_ids = {
+      "Zone Read" = "33333333333333333333333333333333"
+    }
+    policies = [{
+      permission_groups = ["Zone Read"]
+      all_zones         = true
+    }]
+    vault_secret = null
+  }
+
+  assert {
+    # Cloudflare rejects a bare zone.* on an account-owned token (error 1001).
+    condition = jsondecode(cloudflare_account_token.this.policies[0].resources) == {
+      "com.cloudflare.api.account.0123456789abcdef0123456789abcdef" = { "com.cloudflare.api.account.zone.*" = "*" }
+    }
+    error_message = "all_zones must nest zone.* under the token's account."
+  }
+}
+
+run "rejects_all_zones_with_resources" {
+  command = plan
+
+  variables {
+    name = "global-plan"
+    policies = [{
+      permission_groups = ["Pages Write"]
+      resources         = { "com.cloudflare.api.account.0123456789abcdef0123456789abcdef" = "*" }
+      all_zones         = true
+    }]
+    vault_secret = null
+  }
+
+  expect_failures = [var.policies]
+}

@@ -33,7 +33,7 @@ locals {
         },
         {
           permission_groups = var.global_plan_zone_permissions
-          resources         = { "com.cloudflare.api.account.zone.*" = "*" }
+          all_zones         = true
         },
       ]
       # Lets the identity-plan job refresh issued tokens without ever holding the token-creator.
