@@ -36,3 +36,26 @@ resource "oci_core_network_security_group_security_rule" "this" {
     }
   }
 }
+
+# Each rule above is its own resource, so Terraform never sees a rule added by hand. Read every
+# group's live rules and fail the plan (and so the drift check) unless they are exactly the rules in
+# code (spec 003 US6; found by the T046 drift proof). Listing rules needs the plan credential's
+# NETWORK_SECURITY_GROUP_LIST_SECURITY_RULES permission (bootstrap).
+data "oci_core_network_security_group_security_rules" "live" {
+  for_each = oci_core_network_security_group.this
+
+  network_security_group_id = each.value.id
+
+  # Read after the rules exist, so a first apply compares against the finished set.
+  depends_on = [oci_core_network_security_group_security_rule.this]
+
+  lifecycle {
+    postcondition {
+      condition = (
+        toset([for r in self.security_rules : r.id]) ==
+        toset([for k, r in oci_core_network_security_group_security_rule.this : r.id if local.nsg_rules[k].nsg == each.key])
+      )
+      error_message = "NSG ${each.value.display_name} has rules that are not in code (added or changed by hand). Remove them in OCI, or add them to modules/network; see docs/runbook.md#drift."
+    }
+  }
+}
