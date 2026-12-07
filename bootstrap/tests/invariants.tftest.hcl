@@ -165,3 +165,14 @@ run "rejects_pons_secret_outside_its_prefix" {
 
   expect_failures = [var.pons_secret_names]
 }
+
+# A conditional "manage groups ... where target.group.name" never matches membership reads, so the
+# identity that refreshes memberships must also read groups unconditionally (T055 finding).
+run "identity_can_read_the_memberships_it_manages" {
+  command = plan
+
+  assert {
+    condition     = contains(module.identity["terraform-identity"].policy_statements, "Allow group terraform-identity to read groups in tenancy")
+    error_message = "terraform-identity must read groups unconditionally, or every membership refreshes as deleted."
+  }
+}

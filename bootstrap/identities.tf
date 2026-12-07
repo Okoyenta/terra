@@ -79,6 +79,9 @@ locals {
       statements = [
         "Allow group GROUP to manage users in tenancy",
         "Allow group GROUP to manage groups in tenancy where target.group.name != 'Administrators'",
+        # Membership reads carry no target.group.name, so the conditional rule above never matches
+        # them; without this, refresh sees every membership as gone (found in the T055 proof).
+        "Allow group GROUP to read groups in tenancy",
         "Allow group GROUP to manage dynamic-groups in tenancy",
         "Allow group GROUP to manage policies in tenancy where target.policy.name != 'Tenant Admin Policy'",
         "Allow group GROUP to manage compartments in tenancy",
