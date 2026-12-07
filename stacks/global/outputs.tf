@@ -5,3 +5,13 @@ output "budget_id" {
   description = "OCID of the tenancy budget."
   value       = module.budget.budget_id
 }
+
+output "zone_ids" {
+  description = "Map of managed domain name to Cloudflare zone id."
+  value       = { for d, m in module.dns : d => m.zone_id }
+}
+
+output "domain_names" {
+  description = "Sorted list of managed domain names."
+  value       = module.domains.domain_names
+}

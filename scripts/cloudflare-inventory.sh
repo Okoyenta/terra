@@ -66,7 +66,7 @@ while IFS= read -r zone; do
       id, name, type,
       content: (.content // null),
       data: (.data // null),
-      ttl, proxied: (.proxied // null),
+      ttl, proxied,
       priority: (.priority // null),
       comment: (.comment // null),
       tags: (.tags // []),

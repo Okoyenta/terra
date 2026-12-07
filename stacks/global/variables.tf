@@ -39,3 +39,19 @@ variable "alert_email" {
     error_message = "alert_email must be a valid email address."
   }
 }
+
+variable "cloudflare_account_id" {
+  type        = string
+  description = "Cloudflare account that owns the zones."
+
+  validation {
+    condition     = can(regex("^[0-9a-f]{32}$", var.cloudflare_account_id))
+    error_message = "cloudflare_account_id must be a 32-character hex Cloudflare account id."
+  }
+}
+
+variable "cloudflare_read_token" {
+  type        = string
+  description = "Read-only global-plan token, used only to read registration settings (spec 002 research.md R6)."
+  sensitive   = true
+}

@@ -31,3 +31,16 @@ Findings acted on:
 - `TF_VAR_EVERYDAY_ZONE_IDS` in `identity-plan` and `identity-apply` set to
   `["03ae8100378edd2e7c4174de49984350"]`. PR #9's bootstrap plan with it:
   `0 to import, 2 to add, 0 to change, 0 to destroy`.
+
+## PR 3: adoption
+
+- **Reference inventory**: [`inventory-t015.json`](inventory-t015.json), taken the same day. In place
+  of a separate re-run (T034), the PR plan itself runs the unmanaged-zone and unmanaged-record
+  guards against the live account with the `global-plan` token: a zone or record added since the
+  inventory fails that plan.
+- **Inventory fix**: the T015 inventory wrote `proxied: false` as `null` (`.proxied // null`);
+  the script now keeps `false`. The code uses `proxied = false` for the three unproxied A records.
+- **expected_imports**: 1 zone + 21 records + 2 settings = **24**. The plan must read
+  `24 to import, 0 to add, 0 to change, 0 to destroy`.
+- **Registration**: not checked, exception E3 (Spaceship).
+- **After apply** (T039, owner): fresh plan `No changes.`, `dig` per record, sites load, test email.

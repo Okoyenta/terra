@@ -33,6 +33,7 @@ Creates: one `oci_budget_budget` in the tenancy, one `oci_budget_alert_rule` per
 | `records` | map(object({ name, type, content = optional(string), data = optional(any), ttl, proxied = optional(bool), priority = optional(number), comment = optional(string), tags = optional(set(string), []) })) | ttl 1 or 30–86400; priority set for MX/SRV/URI |
 | `unmanaged_record_exceptions` | list(string) | each is a key `"<type> <name> <content>"` |
 | `max_live_records` | number | default 1000 |
+| `live_record_keys` | list(string) | default null (read live); tests only, since the data source's nested list cannot be mocked |
 
 | Output | Description |
 |---|---|
@@ -42,9 +43,10 @@ Creates: one `oci_budget_budget` in the tenancy, one `oci_budget_alert_rule` per
 
 Creates: `cloudflare_zone.this` (`prevent_destroy = true`), `cloudflare_dns_record.this[key]`,
 `cloudflare_zone_setting.this["always_use_https"|"min_tls_version"]`. Reads
-`cloudflare_dns_records` for the zone. A `terraform_data.unmanaged_guard` precondition fails when a
-live record key is not in `records` or `unmanaged_record_exceptions`, and its error lists the
-offending keys.
+`cloudflare_dns_records` for the zone. A precondition on output `record_ids` fails when a live
+record key is not in `records` or `unmanaged_record_exceptions`, and its error lists the offending
+keys. (Implementation note: an output precondition replaces the planned `terraform_data` guard,
+which would have added an object to every plan, including the zero-change adoption.)
 
 Import blocks are **not** in the module. They sit in `stacks/global/imports.tf` and target
 `module.dns["<domain>"].cloudflare_zone.this`, `…cloudflare_dns_record.this["<key>"]` and
@@ -58,12 +60,15 @@ Import blocks are **not** in the module. They sit in `stacks/global/imports.tf` 
 | `domains` | map(object({ registration = optional(object({ auto_renew = bool, locked = bool, privacy_mode = string })) })) | keys lower-case FQDN |
 | `registration_exceptions` | list(string) | domain names whose registration is not checked (recorded exception) |
 | `cloudflare_read_token` | string, sensitive | non-empty |
+| `live_zone_names` | list(string) | default null (read live); tests only |
 
 | Output | Description |
 |---|---|
 | `domain_names` | sorted list of managed domain names |
+| `verified_registrations` | sorted list of domains whose registration was read and matched |
 
-Reads: `cloudflare_zones` (account filter); `http` GET
+Reads: `cloudflare_zones` (account filter; the unmanaged-zone guard is a precondition on output
+`domain_names`); `http` GET
 `https://api.cloudflare.com/client/v4/accounts/<account_id>/registrar/registrations/<name>` per domain
 with a registration, `Authorization: Bearer <read token>`. Preconditions fail when:
 
