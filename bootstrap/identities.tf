@@ -43,6 +43,13 @@ locals {
       statements = concat(
         [for pair in setproduct(local.everyday_families, local.everyday_compartments) :
         "Allow group GROUP to manage ${pair[0]} in compartment ${pair[1]}"],
+        # Creating a bastion also needs these (Oracle's Bastion policy reference: "Read compute
+        # instance agent plugins; Inspect work requests"); without them CreateBastion returns
+        # 404-NotAuthorizedOrNotFound (spec 003, prod apply 2026-12-07).
+        flatten([for c in local.everyday_compartments : [
+          "Allow group GROUP to read instance-agent-plugins in compartment ${c}",
+          "Allow group GROUP to inspect work-requests in compartment ${c}",
+        ]]),
         [
           "Allow group GROUP to manage usage-budgets in tenancy",
           "Allow group GROUP to inspect compartments in tenancy",

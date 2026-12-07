@@ -73,6 +73,22 @@ run "everyday_has_no_identity_rights_and_no_other_state" {
   }
 }
 
+run "everyday_apply_can_create_bastions" {
+  command = plan
+
+  # Oracle's Bastion policy reference: creating a bastion needs "read instance-agent-plugins" and
+  # "inspect work-requests" beyond bastion-family (spec 003; CreateBastion returned 404 without them).
+  assert {
+    condition = alltrue(flatten([
+      for c in ["ai:prod", "ai:dev"] : [
+        anytrue([for st in module.identity["terraform-ci"].policy_statements : endswith(st, " to read instance-agent-plugins in compartment ${c}")]),
+        anytrue([for st in module.identity["terraform-ci"].policy_statements : endswith(st, " to inspect work-requests in compartment ${c}")]),
+      ]
+    ]))
+    error_message = "The everyday apply credential must hold the bastion prerequisites in ai:prod and ai:dev."
+  }
+}
+
 run "plan_identities_are_read_only_except_lock_objects" {
   command = plan
 
