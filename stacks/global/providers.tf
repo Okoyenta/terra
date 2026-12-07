@@ -8,3 +8,6 @@ provider "oci" {
 # Token from CLOUDFLARE_API_TOKEN: the read-only global-plan token in plan and drift jobs, the
 # everyday token in apply (spec 002 research.md R6).
 provider "cloudflare" {}
+
+# No settings; used by modules/domains to read registration settings.
+provider "http" {}

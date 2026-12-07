@@ -17,6 +17,8 @@ modules. Other stacks read its outputs through `terraform_remote_state`; it read
 | Name | Version |
 | ---- | ------- |
 | terraform | ~> 1.15.0 |
+| cloudflare | ~> 5.30 |
+| http | ~> 3.5 |
 | oci | ~> 9.15 |
 
 ## Modules
@@ -24,12 +26,16 @@ modules. Other stacks read its outputs through `terraform_remote_state`; it read
 | Name | Source | Version |
 | ---- | ------ | ------- |
 | budget | ../../modules/budget | n/a |
+| dns | ../../modules/dns | n/a |
+| domains | ../../modules/domains | n/a |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | alert\_email | Address that receives the budget alerts (spec 002 FR-002, FR-003). | `string` | n/a | yes |
+| cloudflare\_account\_id | Cloudflare account that owns the zones. | `string` | n/a | yes |
+| cloudflare\_read\_token | Read-only global-plan token, used only to read registration settings (spec 002 research.md R6). | `string` | n/a | yes |
 | region | Home region identifier, for example eu-frankfurt-1. | `string` | n/a | yes |
 | tenancy\_ocid | OCID of the tenancy (the root compartment); the budget covers all of it. | `string` | n/a | yes |
 | oci\_profile | Profile in ~/.oci/config used to authenticate; CI writes the CI profile. | `string` | `"DEFAULT"` | no |
@@ -39,4 +45,6 @@ modules. Other stacks read its outputs through `terraform_remote_state`; it read
 | Name | Description |
 | ---- | ----------- |
 | budget\_id | OCID of the tenancy budget. |
+| domain\_names | Sorted list of managed domain names. |
+| zone\_ids | Map of managed domain name to Cloudflare zone id. |
 <!-- END_TF_DOCS -->
