@@ -23,4 +23,17 @@ stay broken in the same way (521/522), which is an origin problem outside this c
 
 ## After the change
 
-_To fill in after the apply (T048)._
+PR #14, apply run 47854313100 (2026-12-07): `0 added, 2 changed, 0 destroyed`, only the two
+`cloudflare_zone_setting` addresses. Drift check run 47855125602 afterwards: exit 0, no changes.
+
+| Host | `http://` | TLS 1.1 | TLS 1.2 | TLS 1.3 | Result |
+|---|---|---|---|---|---|
+| customer | 301 → https | refused (curl 35) | 200 | 200 | as expected |
+| admin | 301 → https | refused | 521 | 521 | redirect and TLS floor work; origin still broken (as before) |
+| auth | 301 → https | refused | 522 (timed out) | 522 | same; origin still broken (as before) |
+| dash | 301 → https | refused | 522 (timed out) | 522 | same; origin still broken (as before) |
+
+MX after the change: unchanged (route1/2/3.mx.cloudflare.net). No breakage attributable to this
+change; no rollback needed.
+
+**Owner check still to do**: send and receive one test email to an @appliedintelligent.com address.

@@ -148,8 +148,8 @@ T016 has put its secrets in place, and fail. PR 1 is Phase 2 only.
 
 ### Implementation for User Story 3
 
-- [ ] T046 [US3] Only after T039 (adoption applied, plan clean): in every stacks/global/domain_*.tf set `settings.always_use_https = "on"` and `settings.min_tls_version = "1.2"` (data-model.md Domain.settings.always_use_https, Domain.settings.min_tls_version); change nothing else
-- [ ] T047 [US3] Open PR 4 ("Turn on always-HTTPS and minimum TLS 1.2 on all domains"); confirm the plan reads `0 to import, 0 to add, <k> to change, 0 to destroy` with only `cloudflare_zone_setting` addresses; the PR states the rollback: revert this PR and apply
+- [X] T046 [US3] Only after T039 (adoption applied, plan clean): in every stacks/global/domain_*.tf set `settings.always_use_https = "on"` and `settings.min_tls_version = "1.2"` (data-model.md Domain.settings.always_use_https, Domain.settings.min_tls_version); change nothing else
+- [X] T047 [US3] Open PR 4 ("Turn on always-HTTPS and minimum TLS 1.2 on all domains"); confirm the plan reads `0 to import, 0 to add, <k> to change, 0 to destroy` with only `cloudflare_zone_setting` addresses; the PR states the rollback: revert this PR and apply
 - [ ] T048 **(owner)** [US3] Merge, apply with the reviewed counts; run the pre-apply TLS 1.1 control on one host, then per site the HTTP-redirect `curl` and the `openssl s_client` checks of quickstart.md §6 and send/receive a test email per domain with email; record in docs/proofs/0002-global-secure-transport.md (FR-014, SC-004). On any breakage revert PR 4 alone
 
 **Checkpoint**: Every adopted site HTTPS-only with TLS ≥ 1.2
