@@ -6,7 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Milestone 1 (bootstrap and the change pipeline, `specs/001-bootstrap-change-pipeline`) is in
 code: `bootstrap/`, seven modules, `checks`/`plan`/`apply`/`scope-proof` workflows. Its first run
-and proofs are owner steps still to do. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
+and proofs are owner steps still to do. Spec 002 (`specs/002-global-budget-domains`) is live:
+`stacks/global` holds the 20 USD tenancy budget, the adopted zone appliedintelligent.com with all
+records, always-HTTPS and TLS 1.2, and `drift.yml` plans it weekly. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the
 guide's "Build order" section, each milestone through Spec Kit:
@@ -59,6 +61,12 @@ creates databases/users inside MySQL or PostgreSQL and never holds app config or
   Changing an output pons depends on requires a linked pons change.
 
 ## Non-obvious rules and traps
+
+- **Global stack:** a DNS record or zone created by hand fails every global plan, apply and drift
+  check until it is in code (or listed as an exception). Registration settings are verified, not
+  written: there is no registrar resource in Cloudflare v5. appliedintelligent.com is registered at
+  Spaceship, so its registration is not checked (exception E3). The drift check covers `global`
+  only; prod is added by its own brief.
 
 - **Free-tier guard:** prod must fail the plan (a `validation` on `servers` or a `precondition`,
   not a `check` block — `check` only warns) when totals exceed `free_ocpus` (2) / `free_memory_gb`

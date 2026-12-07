@@ -1,15 +1,56 @@
 # global
 
-Account-wide resources (spec 002): the tenancy budget now; the adopted Cloudflare zones, records,
-zone settings and the registration check come next (PR 3 of spec 002). This stack only calls
-modules. Other stacks read its outputs through `terraform_remote_state`; it reads no other stack.
+Account-wide resources (spec 002). This stack only calls modules. Other stacks read its outputs
+through `terraform_remote_state`; it reads no other stack.
+
+## What it owns
+
+- **Budget** (`modules/budget`): 20 USD a month over the whole tenancy. Alerts go to
+  `TF_VAR_ALERT_EMAIL` at 1 USD actual, 50 % and 100 % actual, and 100 % forecast
+  (docs/runbook.md#budget-any-spend and the three entries after it).
+- **Cloudflare zones** (`modules/dns`, one call per domain): the zone (`prevent_destroy`), every
+  record, and two settings only, `always_use_https` and `min_tls_version`. Any live record not in
+  code fails the plan (docs/runbook.md#unmanaged-dns).
+- **Domain checks** (`modules/domains`): any zone in the account that is not in code fails the
+  plan. Registration settings (auto-renew, lock, privacy) are verified, not written (exception E1):
+  a change to them is made in the Cloudflare dashboard, then in code. Domains registered elsewhere
+  are in `registration_exceptions` (E3: appliedintelligent.com, at Spaceship).
+
+## How it changes
 
 - **Applies** run only through `apply.yml` on `main` with the four-number counts of the plan
   reviewed on the pull request (root `global`).
-- **Drift**: `drift.yml` plans this stack every Monday with read-only credentials; a non-empty or
+- **Drift**: `drift.yml` plans this stack every Monday with read-only credentials. A non-empty or
   failed plan comments on the single `drift` issue and fails (docs/runbook.md#drift).
-- **Budget**: 20 USD a month; alerts at 1 USD actual, 50 % and 100 % actual, and 100 % forecast,
-  emailed to `TF_VAR_ALERT_EMAIL` (docs/runbook.md#budget-any-spend and the three entries after it).
+- **Built in four PRs** (spec 002): read-only plan token (bootstrap), budget and drift check,
+  zero-change adoption, then secure transport on its own.
+
+## Adopting a new domain
+
+1. Run `scripts/cloudflare-inventory.sh` with a read-only token; save the output under
+   `docs/proofs/`.
+2. If the zone is new to the account, add its id to `TF_VAR_EVERYDAY_ZONE_IDS` and apply bootstrap
+   first, so the everyday token can write it.
+3. Write `domain_<name_with_underscores>.tf` from the inventory, exactly as live (copy
+   `domain_appliedintelligent_com.tf`). Add it to `local.domains` in `domains.tf`. Set
+   `registration`, or add the domain to `registration_exceptions` with a row in plan.md Complexity
+   Tracking.
+4. `imports.tf` picks the new zone, records and settings up by itself. The PR plan must read
+   `<1 + records + 2> to import, 0 to add, 0 to change, 0 to destroy`.
+5. Change settings (HTTPS, TLS) in a separate, later PR.
+
+## Recording an exception
+
+- **A live record that cannot stay in code**: add its key `"<type> <name> <content>"` to
+  `unmanaged_record_exceptions` in that domain's `domain_*.tf` locals, with a row in plan.md Complexity
+  Tracking.
+- **A registration that cannot be read**: add the domain to `registration_exceptions`, with a row
+  in Complexity Tracking.
+
+## Outputs for other stacks
+
+`zone_ids` (domain → zone id), `domain_names`, `budget_id`
+(specs/002-global-budget-domains/contracts/global-outputs.md).
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements

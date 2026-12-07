@@ -20,6 +20,8 @@ module "dns" {
   settings   = each.value.settings
   # The extra `id` attribute (used by imports.tf) is dropped by the module's object type.
   records = each.value.records
+  # A live record deliberately left out of code; each needs a plan.md Complexity Tracking row.
+  unmanaged_record_exceptions = try(each.value.unmanaged_record_exceptions, [])
 }
 
 module "domains" {
