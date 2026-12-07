@@ -24,7 +24,7 @@ variables {
     "Zone Write"                           = "00000000000000000000000000000008"
     "Account API Tokens Read"              = "00000000000000000000000000000009"
     "Workers R2 Storage Bucket Item Write" = "00000000000000000000000000000010"
-    "Registrar: Domains Read"              = "00000000000000000000000000000011"
+    "Registrar Domains Read"               = "00000000000000000000000000000011"
     "Zone Read"                            = "00000000000000000000000000000012"
     "DNS Read"                             = "00000000000000000000000000000013"
     "Zone Settings Read"                   = "00000000000000000000000000000014"
@@ -206,7 +206,7 @@ run "rejects_write_account_group_on_global_plan_token" {
   command = plan
 
   variables {
-    global_plan_account_permissions = ["Registrar: Domains Write"]
+    global_plan_account_permissions = ["Registrar Domains Admin"]
   }
 
   expect_failures = [var.global_plan_account_permissions]
@@ -216,7 +216,7 @@ run "rejects_registrar_on_everyday_token" {
   command = plan
 
   variables {
-    everyday_account_permissions = ["Cloudflare Tunnel Write", "Registrar: Domains Write"]
+    everyday_account_permissions = ["Cloudflare Tunnel Write", "Registrar Domains Admin"]
   }
 
   expect_failures = [var.everyday_account_permissions]

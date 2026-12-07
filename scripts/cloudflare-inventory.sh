@@ -94,8 +94,13 @@ done < <(jq -c '.[]' <<<"$zones_json")
 
 budgets='null'
 if [[ -n "$tenancy" ]]; then
-  budgets="$(oci budgets budget list --compartment-id "$tenancy" --all 2>/dev/null \
-    | jq -c '[.data[]? | {id, display_name: ."display-name"}]' || echo null)"
+  # The CLI nests the command (budgets budget budget) and prints nothing at all for an empty list.
+  if raw="$(oci budgets budget budget list --compartment-id "$tenancy" --all --target-type ALL)"; then
+    [[ -n "$raw" ]] || raw='{"data":[]}'
+    budgets="$(jq -c '[.data[]? | {id, display_name: ."display-name"}]' <<<"$raw")"
+  else
+    echo "OCI budget listing failed; budgets not checked." >&2
+  fi
 fi
 
 jq -n --arg taken_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg account_id "$account_id" \

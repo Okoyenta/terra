@@ -79,7 +79,7 @@ variable "everyday_zone_permissions" {
 variable "global_plan_account_permissions" {
   type        = list(string)
   description = "Account-level permission groups for the read-only global-plan token (spec 002 FR-020). Read groups only."
-  default     = ["Registrar: Domains Read"]
+  default     = ["Registrar Domains Read"]
 
   validation {
     condition     = length(var.global_plan_account_permissions) > 0 && alltrue([for p in var.global_plan_account_permissions : endswith(p, " Read")])
