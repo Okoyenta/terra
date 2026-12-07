@@ -48,7 +48,15 @@ Always Free still caps A1 at 4 OCPU / 24 GB and volumes at 200 GB in total; usag
 
 ## State moved to its store (T047)
 
-_To do._
+- **Date:** 2026-12-07. `bootstrap/backend.tf` added (bucket `terraform-state-bootstrap`, key
+  `bootstrap/terraform.tfstate`; namespace, region and profile as partial config at init).
+- Owner ran `terraform -chdir=bootstrap init -migrate-state -force-copy` with the owner profile.
+- The bucket then held `bootstrap/terraform.tfstate` (960,528 bytes); a plan against it showed
+  `No changes.` (exit 0 with `-detailed-exitcode`).
+- That plan created and then removed `bootstrap/terraform.tfstate.lock`; versioning keeps both lock
+  versions as a record, and no current lock object remains.
+- The local `bootstrap/terraform.tfstate` is kept as a backup until CI's plan shows `No changes.`
+  (T054), then deleted.
 
 ## Stores private and versioned (T048)
 
