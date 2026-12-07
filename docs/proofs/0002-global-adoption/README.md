@@ -19,7 +19,7 @@ Spec 002 (`specs/002-global-budget-domains/`). This file collects the evidence f
 | DNS records | 21: 7 A, 3 MX, 8 NS, 3 TXT; 4 proxied; none with a comment or tags |
 | Zone settings | `always_use_https = off`, `min_tls_version = 1.0` |
 | Expected imports for PR 3 | 24 (1 zone + 21 records + 2 settings) |
-| Registration | Registrar `registrations` API returned 404 for the domain: not at Cloudflare Registrar (to be confirmed by the owner in the dashboard) |
+| Registration | Not at Cloudflare Registrar: registered at Spaceship (owner, 2026-12-07); DNS only on Cloudflare. Registrar `registrations` list empty, single-domain read 404. Recorded as exception E3 (plan.md) |
 | OCI budgets | 0: PR 2 creates the budget, nothing to import |
 
 Findings acted on:

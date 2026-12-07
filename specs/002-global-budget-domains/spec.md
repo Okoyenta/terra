@@ -324,8 +324,12 @@ hand changes.
 
 - "Our existing Cloudflare domains" means every zone in the Cloudflare account at the time of the
   inventory; the inventory is the authoritative list.
-- All domains are registered at, or have been transferred to, Cloudflare Registrar (build guide
-  prerequisite). Buying or transferring a domain stays a manual dashboard step.
+- The build guide assumes every domain is at Cloudflare Registrar. The T015 inventory (2026-12-07)
+  found otherwise: the only domain, `appliedintelligent.com`, is registered at Spaceship, with
+  only its DNS on Cloudflare. Its zone and records are adopted in full. Its registration settings
+  (auto-renew, transfer lock, privacy) live at Spaceship, so FR-007 does not apply to it until it
+  is transferred; this is recorded exception E3 in plan.md. Buying or transferring a domain stays
+  a manual dashboard step.
 - The owner's alert address is the same one used by bootstrap for alerts, supplied as an input,
   not committed in a module.
 - Thresholds: "50%" and "100%" are of the 20 USD budget, on actual spend; "on forecast" is a
