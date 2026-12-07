@@ -70,6 +70,33 @@ Always Free still caps A1 at 4 OCPU / 24 GB and volumes at 200 GB in total; usag
 - Then deleted: local `bootstrap/terraform.tfstate` and `.backup`, and the laptop copies of the six
   CI private keys. pons's key is kept until it is placed in the pons repository.
 
+## Pipeline (T055)
+
+Date 2026-12-07 (SC-001 to SC-003, FR-023, FR-024).
+
+| Step | Evidence | Result |
+|---|---|---|
+| PR #2 rewords `dev-operator`'s description | `plan (bootstrap)` comment: `0 to add, 2 to change, 0 to destroy` | as expected |
+| Merge #2 | only `checks` ran on `main`; a laptop plan still showed `2 to change` | nothing applied on merge |
+| `apply` started with wrong counts (`0 to add, 1 to change, 0 to destroy`) | run 47732462005: "Plan differs from the one you reviewed ... Nothing applied." | refused |
+| PR #4 fixes `terraform-identity-plan`'s description | plan comment `0 to add, 2 to change, 0 to destroy`; merge applied nothing (laptop plan `2 to change`) | as expected |
+| `apply` started with `0 to add, 2 to change, 0 to destroy` | run 47733871082: `Apply complete! Resources: 0 added, 2 changed, 0 destroyed.` | applied |
+| Afterwards | laptop plan: `No changes.` | in sync |
+
+### Finding and break-glass apply
+
+The refused run showed CI's `terraform-identity` planning `9 to add`: it refreshed all nine group
+memberships as deleted. Its `manage groups ... where target.group.name != 'Administrators'` rule
+never matches membership reads (they carry no `target.group.name`), so OCI answered 404. PR #3
+added `read groups in tenancy` (read-only; the Administrators protection on writes is unchanged) and
+a test that guards it.
+
+CI could not apply that fix itself (its plan still saw the memberships as missing), so the owner
+approved a **break-glass apply from the laptop** with the owner profile: a saved plan from `main`
+at `01da9bc` with exactly the PR's counts (`0 to add, 3 to change, 0 to destroy`), applied as
+saved. A no-change `apply` run as `terraform-identity` then reported `No changes.`
+(run 47733116925).
+
 ## Stores private and versioned (T048)
 
 Date 2026-12-07, read-only checks (FR-006, FR-028b).
