@@ -58,6 +58,18 @@ Always Free still caps A1 at 4 OCPU / 24 GB and volumes at 200 GB in total; usag
 - The local `bootstrap/terraform.tfstate` is kept as a backup until CI's plan shows `No changes.`
   (T054), then deleted.
 
+## CI takes over (T054)
+
+- **Date:** 2026-12-07. Six environments created (`gh api`); no required reviewers (constitution VI,
+  Active Exception: GitHub free plan, private repository); `everyday-apply`, `identity-apply` and
+  `dev-operator` accept `main` only.
+- Secrets loaded by a one-off script straight from their sources (nothing printed); every
+  environment holds exactly its own credential set (`gh secret list`, names only).
+- Draft PR #1: `checks` passed; `plan (bootstrap)` with the `identity-plan` credentials read the
+  remote state and posted `0 to add, 0 to change, 0 to destroy` (run 47729964566).
+- Then deleted: local `bootstrap/terraform.tfstate` and `.backup`, and the laptop copies of the six
+  CI private keys. pons's key is kept until it is placed in the pons repository.
+
 ## Stores private and versioned (T048)
 
 Date 2026-12-07, read-only checks (FR-006, FR-028b).
