@@ -143,4 +143,21 @@ After both rounds no lock object was left in the bucket.
 
 ## Scope proof (T059)
 
-_To do._
+Date 2026-12-07 (FR-028c, SC-004). The six CI credentials were proved in `scope-proof.yml` on `main`
+(run 47734287716, all jobs passed); pons was proved from the owner's laptop with pons's key and a
+temporary config. Denied writes that had succeeded would have been deleted at once and failed the
+case; none succeeded.
+
+| Identity | Denied (just outside its scope) | Allowed (inside) | Result |
+|---|---|---|---|
+| `terraform-ci` (everyday) | create a user; read `terraform-state-bootstrap`; read `terraform-state-uat`; list instances in `ai:uat`; list policies | read `terraform-state`; list instances in `ai:prod` | 7/7 |
+| `terraform-ci-plan` | the same five, plus write an object to `terraform-state` | read `terraform-state`; list instances in `ai:prod` | 8/8 |
+| `terraform-identity` | read `terraform-state`; read `terraform-state-uat` | read `terraform-state-bootstrap`; list users | 4/4 |
+| `terraform-identity-plan` | create a user; write an object to `terraform-state-bootstrap`; read `terraform-state` | list users; read `terraform-state-bootstrap` | 5/5 |
+| `terraform-uat` | create a user; read `terraform-state`; read `terraform-state-bootstrap`; list instances in `ai:prod` | read `terraform-state-uat`; list instances in `ai:uat` | 6/6 |
+| `dev-operator` | list instances in `ai:prod`; read `terraform-state`; list vaults in `ai:dev` | list instances in `ai:dev` | 4/4 |
+| `pons` | read a secret not granted (`server-*`); read `terraform-state` | read `pons-media-prod-s3` (value discarded); list instances in `ai:prod` | 4/4 |
+| anonymous | list each of the three state stores | none | 3/3 |
+
+**41 of 41 cases as expected.** The media-storage and R2 keys' bucket-to-bucket denial is proven in
+briefs 7 and 8 (spec delta D3), when those buckets exist.

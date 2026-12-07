@@ -167,7 +167,7 @@ approval; rejecting it changes nothing; two concurrent plans never run together 
 
 - [X] T057 [P] [US4] Create scripts/scope-proof.sh `<identity>`: the denied/allowed cases of quickstart.md §8 using the OCI CLI (and `curl` for anonymous); only reads or creates that must be denied; any unexpectedly successful create is deleted immediately and fails the run; prints a `case | expected | actual | pass` markdown table
 - [X] T058 [US4] Create .github/workflows/scope-proof.yml per contracts/ci-workflows.md `scope-proof.yml`: `workflow_dispatch` only, one job per environment, table to job summary, non-zero exit on any failed case
-- [ ] T059 [US4] ⚠ OWNER: run scope-proof.yml (approving gated jobs); commit the summary to docs/proofs/0001-bootstrap-scope.md under "Scopes"; any failure is fixed in bootstrap/identities.tf through a PR and the proof re-run
+- [X] T059 [US4] ⚠ OWNER: run scope-proof.yml (approving gated jobs); commit the summary to docs/proofs/0001-bootstrap-scope.md under "Scopes"; any failure is fixed in bootstrap/identities.tf through a PR and the proof re-run
 
 **Checkpoint**: FR-028 complete; other stacks may now have their first real apply
 
