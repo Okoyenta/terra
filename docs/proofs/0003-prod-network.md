@@ -30,5 +30,52 @@ Drift run 47923483454: `global` clean; `prod` planned 1 replace and 4 creates. N
 
 Issue #17 closed.
 
-T044 is done (FR-020). Still open: T045 (read-back, quickstart §5), T046 (hand-added rule
-drift proof), T047 (guard proof on a scratch branch), T048 (bastion session, with the first server).
+T044 is done (FR-020).
+
+## Read-back (T045, quickstart §5)
+
+Read with the owner's laptop profile through the OCI Python SDK (read-only calls), 2026-12-07:
+
+| Check | Result |
+|---|---|
+| VCN | `prod-vcn` 10.10.0.0/16, DNS label `prod` |
+| Internet gateways / DRGs / LPGs | 0 / 0 / 0 |
+| Subnets | `prod-app` 10.10.1.0/24, `prod-data` 10.10.2.0/24; both no public IP, no internet ingress, default security list only |
+| Route tables `prod-rt-app`, `prod-rt-data` | exactly 2 rules each: 0.0.0.0/0 → `prod-nat`; Oracle services → `prod-sgw` |
+| NAT / SGW | `prod-nat` not blocking; `prod-sgw` for "All FRA Services In Oracle Services Network" |
+| Default security list `prod-default-sl` | 0 ingress, 0 egress; the only security list in the VCN |
+| Default route table `prod-default-rt` | 0 rules |
+| Default DHCP `prod-default-dhcp` | VcnLocalPlusInternet, search domain `prod.oraclevcn.com` |
+| `prod-nsg-internal` | internal-self (all, from itself); internal-ssh-bastion (TCP 22 from the bastion endpoint /32); internal-egress (all, to 0.0.0.0/0) |
+| `prod-nsg-db-client` | no rules |
+| `prod-nsg-mysql` | mysql-from-db-client (TCP 3306 from `prod-nsg-db-client`) |
+| No ingress from 0.0.0.0/0 anywhere | confirmed |
+| Bastion `prodbastion` | STANDARD, ACTIVE, allow-list `192.0.2.1/32`, max TTL 10800, endpoint in the app subnet, 0 sessions |
+
+## Drift proof (T046, quickstart §6)
+
+The first attempt found a gap: a rule added by hand to `prod-nsg-internal` (TCP 9 from
+10.10.0.0/16, internal only) left drift run 47932334847 **clean**, because each NSG rule is its own
+resource and Terraform never sees rules it did not create. PR #22 makes the network module read
+each group's live rules and fail the plan unless they are exactly the rules in code.
+
+| Step | Run | Result |
+|---|---|---|
+| PR #22 prod plan, probe rule present | 47933246815 | failed: "NSG prod-nsg-internal has rules that are not in code" |
+| same plan after removing the probe | 47933246815 (rerun) | No changes |
+| probe added again; drift on main | 47934942605 | `global` clean; `prod` failed, issue #23 opened with the error |
+| probe removed; drift on main | 47935158258 | `global` and `prod` clean; issue #23 closed |
+
+## Guard proof (T047, quickstart §2)
+
+Scratch branch with all five violations, draft PR #21, closed unmerged.
+
+| Change | What failed |
+|---|---|
+| `oci_core_internet_gateway` in the module | trivy TERRA-OCI-003 (CI `checks`, run 47929406083) |
+| NSG ingress rule from 0.0.0.0/0 | trivy TERRA-OCI-004 (literal resource); test `no_inbound_from_outside` (rule in the module's map) |
+| ingress rule on the default security list | test `default_security_list_empty`. Trivy cannot see nested blocks in raw input (spec 003 T021 note), so tests are the guard here |
+| prod subnet `10.11.1.0/24` | `stacks/prod` plan and test: invalid value for `subnets` (main.tf line 29), outside the network |
+| `bastion_client_cidrs = ["0.0.0.0/0"]` | `stacks/prod` plan and test: invalid value for `bastion_client_cidrs` (line 36); also the real prod plan (run 47929405795) |
+
+Still open: T048 (bastion session, with the first server).

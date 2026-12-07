@@ -228,9 +228,9 @@ prod leg and updates the single `drift` issue (quickstart §6).
   - the constitution exception "VI: uat test for server-level changes";
   - the R1 outcome: uat and dev egress is open.
 - [X] T044 (owner) Merge after `checks` passes; start `apply.yml` with root `prod` and the reviewed counts; then run a fresh plan, expecting no changes (FR-020)
-- [ ] T045 (owner) Read the network back per quickstart §5 and record it (IDs redacted) in `docs/proofs/0003-prod-network.md`, with the no-change plan
-- [ ] T046 (owner) Prove drift per quickstart §6: a clean manual run for both roots, then a hand-added NSG rule fails `prod` and updates the `drift` issue. Revert it, rerun clean, close the issue, and record the result in `docs/proofs/0003-prod-network.md`
-- [ ] T047 (owner) Prove the guards per quickstart §2 on a scratch branch that is never merged. Record which check failed for each change in `docs/proofs/0003-prod-network.md`
+- [X] T045 (owner) Read the network back per quickstart §5 and record it (IDs redacted) in `docs/proofs/0003-prod-network.md`, with the no-change plan
+- [X] T046 (owner) Prove drift per quickstart §6: a clean manual run for both roots, then a hand-added NSG rule fails `prod` and updates the `drift` issue. Revert it, rerun clean, close the issue, and record the result in `docs/proofs/0003-prod-network.md`
+- [X] T047 (owner) Prove the guards per quickstart §2 on a scratch branch that is never merged. Record which check failed for each change in `docs/proofs/0003-prod-network.md`
 - [ ] T048 (owner, deferred to the server brief) Once `app` and `workers` exist, widen the bastion allow-list per runbook `bastion-break-glass`, open a port-forwarding session to each, and record the result in that brief's proof. If either fails, add the fallback list of research R5 (`<env>-sl-bastion`: egress TCP 22 to the network's range only, no ingress) to `modules/network/main.tf`, with a test and a uat run. Then revert the allow-list.
 
 ---

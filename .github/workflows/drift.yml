@@ -94,7 +94,7 @@ jobs:
               echo
               terraform -chdir="$ROOT_DIR" show -no-color tfplan | scripts/plan-comment.sh "${{ matrix.root }}"
             else
-              echo "The plan failed (exit $CODE): an unmanaged zone or record, or an error such as an expired credential."
+              echo "The plan failed (exit $CODE): an unmanaged zone, record or security group rule, or an error such as an expired credential."
               echo
               echo '```'
               tail -c 20000 "$RUNNER_TEMP/plan.log" | scripts/plan-comment.sh --redact-only
