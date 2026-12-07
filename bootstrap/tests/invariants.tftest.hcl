@@ -96,10 +96,27 @@ run "plan_identities_are_read_only_except_lock_objects" {
     condition = alltrue(flatten([
       for name in ["terraform-ci-plan", "terraform-identity-plan"] : [
         for st in module.identity[name].policy_statements :
-        can(regex("^Allow group [a-z-]+ to (read|inspect) ", st)) || strcontains(st, "target.object.name = '*.lock'")
+        can(regex("^Allow group [a-z-]+ to (read|inspect) ", st)) ||
+        strcontains(st, "target.object.name = '*.lock'") ||
+        can(regex("^Allow group [a-z-]+ to use network-security-groups in compartment [a-z:]+ where request.permission = 'NETWORK_SECURITY_GROUP_LIST_SECURITY_RULES'$", st))
       ]
     ]))
-    error_message = "Plan credentials may only read, plus write lock objects (spec delta D1)."
+    error_message = "Plan credentials may only read, plus write lock objects and list NSG rules (spec delta D1)."
+  }
+}
+
+run "everyday_plan_can_list_nsg_rules" {
+  command = plan
+
+  # OCI puts ListNetworkSecurityGroupSecurityRules under "use network-security-groups"; without it the
+  # read-only drift plan of prod saw all four rules as deleted (spec 003, drift issue #17).
+  assert {
+    condition = alltrue([
+      for c in ["ai:prod", "ai:dev"] :
+      anytrue([for st in module.identity["terraform-ci-plan"].policy_statements :
+      endswith(st, " to use network-security-groups in compartment ${c} where request.permission = 'NETWORK_SECURITY_GROUP_LIST_SECURITY_RULES'")])
+    ])
+    error_message = "The everyday plan credential must be able to list NSG rules in ai:prod and ai:dev."
   }
 }
 

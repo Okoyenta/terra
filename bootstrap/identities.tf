@@ -66,6 +66,10 @@ locals {
       statements = concat(
         [for pair in setproduct(local.everyday_families, local.everyday_compartments) :
         "Allow group GROUP to read ${pair[0]} in compartment ${pair[1]}"],
+        # Listing an NSG's rules is a "use" permission in OCI; without it a read-only refresh sees
+        # every rule as deleted and plans to recreate it. Narrowed to that one list permission.
+        [for c in local.everyday_compartments :
+        "Allow group GROUP to use network-security-groups in compartment ${c} where request.permission = 'NETWORK_SECURITY_GROUP_LIST_SECURITY_RULES'"],
         [
           "Allow group GROUP to read usage-budgets in tenancy",
           "Allow group GROUP to inspect compartments in tenancy",
