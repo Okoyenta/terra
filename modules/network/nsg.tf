@@ -41,6 +41,7 @@ resource "oci_core_network_security_group_security_rule" "this" {
 # group's live rules and fail the plan (and so the drift check) unless they are exactly the rules in
 # code (spec 003 US6; found by the T046 drift proof). Listing rules needs the plan credential's
 # NETWORK_SECURITY_GROUP_LIST_SECURITY_RULES permission (bootstrap).
+# tflint-ignore: terraform_unused_declarations # read only for its postcondition
 data "oci_core_network_security_group_security_rules" "live" {
   for_each = oci_core_network_security_group.this
 
