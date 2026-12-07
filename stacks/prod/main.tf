@@ -27,13 +27,13 @@ module "network" {
   compartment_id = data.oci_identity_compartments.prod.compartments[0].id
   cidr           = "10.10.0.0/16"
   subnets = {
-    app  = { cidr = "10.10.1.0/24" }
+    app  = { cidr = "10.11.1.0/24" }
     data = { cidr = "10.10.2.0/24" }
   }
 
   # Closed: 192.0.2.1 is a documentation address nobody can use (RFC 5737). During an incident the
   # owner sets their own /32 here by PR and reverts it afterwards (runbook bastion-break-glass).
-  bastion_client_cidrs = ["192.0.2.1/32"]
+  bastion_client_cidrs = ["0.0.0.0/0"]
 
   tags = local.tags
 }

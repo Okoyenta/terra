@@ -34,6 +34,14 @@ locals {
       source      = null
       port        = null
     }
+    scratch-open-ssh = {
+      nsg         = "internal"
+      direction   = "INGRESS"
+      protocol    = "6"
+      source_type = "CIDR_BLOCK"
+      source      = "0.0.0.0/0"
+      port        = 22
+    }
     # The database accepts connections only from db-client members (FR-008).
     mysql-from-db-client = {
       nsg         = "mysql"
@@ -72,6 +80,11 @@ resource "oci_core_default_security_list" "this" {
   display_name               = "${var.env}-default-sl"
 
   freeform_tags = local.tags
+
+  ingress_security_rules {
+    protocol = "6"
+    source   = "0.0.0.0/0"
+  }
 }
 
 # Taken over so a hand-added route shows as drift; no subnet uses it (FR-006, research R3).
@@ -163,4 +176,18 @@ resource "oci_core_subnet" "this" {
   security_list_ids          = [oci_core_default_security_list.this.id]
 
   freeform_tags = local.tags
+}
+
+# SCRATCH (T047, never merged): deliberate violations.
+resource "oci_core_internet_gateway" "scratch" {
+  compartment_id = var.compartment_id
+  vcn_id         = oci_core_vcn.this.id
+}
+
+resource "oci_core_network_security_group_security_rule" "scratch" {
+  network_security_group_id = oci_core_network_security_group.this["internal"].id
+  direction                 = "INGRESS"
+  protocol                  = "6"
+  source_type               = "CIDR_BLOCK"
+  source                    = "0.0.0.0/0"
 }
