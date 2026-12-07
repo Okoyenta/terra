@@ -43,4 +43,21 @@ Findings acted on:
 - **expected_imports**: 1 zone + 21 records + 2 settings = **24**. The plan must read
   `24 to import, 0 to add, 0 to change, 0 to destroy`.
 - **Registration**: not checked, exception E3 (Spaceship).
-- **After apply** (T039, owner): fresh plan `No changes.`, `dig` per record, sites load, test email.
+- **PR plan** (#12): `24 to import, 0 to add, 0 to change, 0 to destroy`, first run. Both guards
+  read the live account during the plan (zones and records) and found nothing unmanaged.
+- **Apply** (2026-12-07, run 47850311266): `24 imported, 0 added, 0 changed, 0 destroyed`.
+- **Fresh plan after apply** (FR-009): drift check run 47850547034, `-detailed-exitcode` = 0
+  (no changes), no drift issue opened. The drift workflow keeps the plan text in its artifact only
+  when it finds drift, so the exit code is the record here.
+- **Public DNS after apply** (DNS-over-HTTPS via 1.1.1.1, 2026-12-07):
+
+  | Query | Answer | As inventoried |
+  |---|---|---|
+  | A appliedintelligent.com, www, lab | 204.168.176.4 | yes (unproxied) |
+  | A admin | 172.67.156.240, 104.21.89.70 | yes (proxied: Cloudflare edge) |
+  | MX appliedintelligent.com | 6 route1, 61 route2, 69 route3 .mx.cloudflare.net | yes |
+  | TXT appliedintelligent.com | google-site-verification, SPF | yes |
+  | NS main., stage. | no answer | delegations to AWS Route 53; the result depends on AWS, unchanged by this adoption |
+
+- **Owner checks still to do** (T039): load each site (www, admin, auth, customer, dash, lab) and
+  send and receive one test email through the MX routes; record the results here.
