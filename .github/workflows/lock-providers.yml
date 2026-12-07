@@ -1,5 +1,6 @@
-# Generates bootstrap/.terraform.lock.hcl with provider hashes for every platform that runs
-# Terraform (CI linux, laptops), and offers it as an artifact to commit. Needs no credentials.
+# Generates the .terraform.lock.hcl of every root (bootstrap, stacks/*) with provider hashes for
+# every platform that runs Terraform (CI linux, laptops), and offers them as an artifact to commit.
+# Needs no credentials.
 # Run after any provider version change (constitution: lock file committed with linux_arm64 and
 # linux_amd64 hashes).
 name: lock-providers
@@ -9,6 +10,7 @@ on:
   push:
     paths:
       - bootstrap/versions.tf
+      - stacks/*/versions.tf
       - modules/*/versions.tf
       - .github/workflows/lock-providers.yml
 
@@ -33,22 +35,29 @@ jobs:
 
       - name: Lock providers for all platforms
         run: |
-          rm -f bootstrap/.terraform.lock.hcl
-          # providers lock needs the local modules installed first.
-          terraform -chdir=bootstrap init -backend=false -input=false -no-color >/dev/null
-          terraform -chdir=bootstrap providers lock \
-            -platform=linux_amd64 -platform=linux_arm64 \
-            -platform=windows_amd64 -platform=darwin_arm64
-          {
-            echo '### bootstrap/.terraform.lock.hcl'
-            echo '```hcl'
-            cat bootstrap/.terraform.lock.hcl
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          # Every root commits a lock file: bootstrap and each stack (spec 002 adds stacks/global).
+          for root in bootstrap stacks/*/; do
+            root="${root%/}"
+            [[ -f "$root/versions.tf" ]] || continue
+            rm -f "$root/.terraform.lock.hcl"
+            # providers lock needs the local modules installed first.
+            terraform -chdir="$root" init -backend=false -input=false -no-color >/dev/null
+            terraform -chdir="$root" providers lock \
+              -platform=linux_amd64 -platform=linux_arm64 \
+              -platform=windows_amd64 -platform=darwin_arm64
+            {
+              echo "### $root/.terraform.lock.hcl"
+              echo '```hcl'
+              cat "$root/.terraform.lock.hcl"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: bootstrap-lock-file
-          path: bootstrap/.terraform.lock.hcl
+          name: lock-files
+          path: |
+            bootstrap/.terraform.lock.hcl
+            stacks/*/.terraform.lock.hcl
           include-hidden-files: true # the lock file name starts with a dot
           retention-days: 7
