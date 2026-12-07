@@ -6,11 +6,12 @@
 locals {
   key_files = fileset(path.module, "keys/*.pub.pem")
 
-  # Public keys per identity: keys/<identity>-<yyyymm>.pub.pem (data-model.md Identity.api_public_keys).
+  # Public keys per identity: keys/<identity>-<yyyymm>.pub.pem, or <identity>-<yyyymm>-<n>.pub.pem for
+  # a second key in the same month (data-model.md Identity.api_public_keys).
   api_keys = {
     for name in keys(local.identities) : name => {
       for f in local.key_files : basename(f) => file("${path.module}/${f}")
-      if can(regex("^${name}-[0-9]{6}\\.pub\\.pem$", basename(f)))
+      if can(regex("^${name}-[0-9]{6}(-[0-9]+)?\\.pub\\.pem$", basename(f)))
     }
   }
 

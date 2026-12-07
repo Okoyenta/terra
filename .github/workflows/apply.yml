@@ -83,7 +83,9 @@ jobs:
         run: |
           args=()
           while IFS= read -r addr; do
-            addr="$(echo "$addr" | xargs)"
+            # Trim whitespace in bash; xargs would also strip the quotes in ["key"] addresses.
+            addr="${addr#"${addr%%[![:space:]]*}"}"
+            addr="${addr%"${addr##*[![:space:]]}"}"
             [[ -z "$addr" ]] && continue
             # Only resource addresses inside bootstrap's modules, nothing else.
             if [[ "$ROOT_DIR" != "bootstrap" || ! "$addr" =~ ^module\.[a-z_]+(\[\"[a-z0-9-]+\"\])?(\.module\.[a-z_]+)?\.[a-z_]+\.[a-z_]+(\[[0-9]+\])?$ ]]; then
