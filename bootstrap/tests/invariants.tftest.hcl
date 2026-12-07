@@ -1,0 +1,167 @@
+# Security invariants of bootstrap, checked on a plan with mocked providers (FR-003, FR-022;
+# data-model.md Permission rule). A failure here means a credential would reach beyond its scope.
+
+mock_provider "oci" {
+  mock_data "oci_objectstorage_namespace" {
+    defaults = { namespace = "mockns" }
+  }
+}
+
+mock_provider "time" {}
+
+mock_provider "cloudflare" {}
+
+variables {
+  # Terraform cannot mock the permission-group list (nested list); pin the ids instead.
+  cloudflare_permission_group_ids = {
+    "Cloudflare Tunnel Write"              = "00000000000000000000000000000001"
+    "Access: Apps and Policies Write"      = "00000000000000000000000000000002"
+    "Access: Service Tokens Write"         = "00000000000000000000000000000003"
+    "Workers R2 Storage Write"             = "00000000000000000000000000000004"
+    "Pages Write"                          = "00000000000000000000000000000005"
+    "DNS Write"                            = "00000000000000000000000000000006"
+    "Zone Settings Write"                  = "00000000000000000000000000000007"
+    "Zone Write"                           = "00000000000000000000000000000008"
+    "Account API Tokens Read"              = "00000000000000000000000000000009"
+    "Workers R2 Storage Bucket Item Write" = "00000000000000000000000000000010"
+  }
+  tenancy_ocid          = "ocid1.tenancy.oc1..mock"
+  region                = "eu-frankfurt-1"
+  cloudflare_account_id = "0123456789abcdef0123456789abcdef"
+  everyday_zone_ids     = ["fedcba9876543210fedcba9876543210"]
+  alert_email           = "owner@example.com"
+}
+
+run "no_tenancy_or_ai_wide_all_resources" {
+  command = plan
+
+  assert {
+    condition = alltrue(flatten([
+      for name, i in module.identity : [
+        for st in i.policy_statements : !can(regex("all-resources in (tenancy|compartment ai)($| )", st))
+      ]
+    ]))
+    error_message = "No identity may hold all-resources in the tenancy or the whole ai tree (FR-022)."
+  }
+}
+
+run "everyday_has_no_identity_rights_and_no_other_state" {
+  command = plan
+
+  assert {
+    condition = alltrue(flatten([
+      for name in ["terraform-ci", "terraform-ci-plan"] : [
+        for st in module.identity[name].policy_statements :
+        !can(regex("to (manage|use|read) (users|groups|dynamic-groups|policies|compartments|tag-namespaces|api-keys|identity-family|all-resources) ", st))
+      ]
+    ]))
+    error_message = "The everyday credentials must have no rights over identity (FR-011)."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for name in ["terraform-ci", "terraform-ci-plan"] : [
+        for st in module.identity[name].policy_statements :
+        !strcontains(st, "ai:uat") && !strcontains(st, "terraform-state-")
+      ]
+    ]))
+    error_message = "The everyday credentials must not reach uat or the bootstrap/uat state stores (FR-007, FR-011)."
+  }
+}
+
+run "plan_identities_are_read_only_except_lock_objects" {
+  command = plan
+
+  assert {
+    condition = alltrue(flatten([
+      for name in ["terraform-ci-plan", "terraform-identity-plan"] : [
+        for st in module.identity[name].policy_statements :
+        can(regex("^Allow group [a-z-]+ to (read|inspect) ", st)) || strcontains(st, "target.object.name = '*.lock'")
+      ]
+    ]))
+    error_message = "Plan credentials may only read, plus write lock objects (spec delta D1)."
+  }
+}
+
+run "uat_is_confined_to_its_compartment_and_store" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for st in module.identity["terraform-uat"].policy_statements :
+      endswith(st, "in compartment ai:uat") ||
+      contains([
+        "Allow group terraform-uat to inspect compartments in tenancy",
+        "Allow group terraform-uat to read objectstorage-namespaces in tenancy",
+      ], st) ||
+      endswith(st, "in compartment terraform where target.bucket.name = 'terraform-state-uat'")
+    ])
+    error_message = "The uat credential may act only in ai:uat and on terraform-state-uat (FR-013)."
+  }
+}
+
+run "state_store_object_rules_name_their_bucket" {
+  command = plan
+
+  assert {
+    condition = alltrue(flatten([
+      for name, i in module.identity : [
+        for st in i.policy_statements :
+        !strcontains(st, "objects in compartment terraform") || strcontains(st, "target.bucket.name = 'terraform-state")
+      ]
+    ]))
+    error_message = "Every object rule on the terraform compartment must name its state store (FR-007)."
+  }
+
+  assert {
+    condition     = length(module.state_store) == 3 && toset([for s in module.state_store : s.name]) == toset(["terraform-state", "terraform-state-bootstrap", "terraform-state-uat"])
+    error_message = "Exactly the three state stores must exist (FR-006)."
+  }
+}
+
+run "narrow_identities_stay_narrow" {
+  command = plan
+
+  assert {
+    condition = (
+      length(module.identity["dev-operator"].policy_statements) == 2 &&
+      alltrue([for st in module.identity["dev-operator"].policy_statements : endswith(st, "in compartment ai:dev") || strcontains(st, "INSTANCE_POWER_ACTIONS")])
+    )
+    error_message = "The dev operator may only read and power-cycle dev instances (FR-014)."
+  }
+
+  assert {
+    condition = alltrue([
+      for st in module.identity["pons"].policy_statements : can(regex("^Allow group pons to (read|inspect) ", st))
+    ])
+    error_message = "pons may only read (FR-017)."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for name, bucket in { "app-storage-prod" = "ai-media-prod", "app-storage-staging" = "ai-media-staging" } : [
+        for st in module.identity[name].policy_statements : endswith(st, "target.bucket.name = '${bucket}'")
+      ]
+    ]))
+    error_message = "Each media-storage identity reaches only its own bucket (FR-015)."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for env, s in module.server_identity : [
+        for st in s.policy_statements : endswith(st, "in compartment ai:${env}")
+      ]
+    ]))
+    error_message = "Servers read only their own environment's secrets (FR-016)."
+  }
+}
+
+run "rejects_pons_secret_outside_its_prefix" {
+  command = plan
+
+  variables {
+    pons_secret_names = ["server-app-tunnel-token"]
+  }
+
+  expect_failures = [var.pons_secret_names]
+}

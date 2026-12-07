@@ -1,0 +1,210 @@
+# Every non-human OCI identity and its rights (research.md R5, data-model.md Identity and
+# Permission rule). Statements use the token GROUP for the identity's own group; the ci-identity
+# module refuses any statement that names another principal.
+# bootstrap/tests/invariants.tftest.hcl asserts the security properties of these statements.
+
+locals {
+  key_files = fileset(path.module, "keys/*.pub.pem")
+
+  # Public keys per identity: keys/<identity>-<yyyymm>.pub.pem (data-model.md Identity.api_public_keys).
+  api_keys = {
+    for name in keys(local.identities) : name => {
+      for f in local.key_files : basename(f) => file("${path.module}/${f}")
+      if can(regex("^${name}-[0-9]{6}\\.pub\\.pem$", basename(f)))
+    }
+  }
+
+  # Resource families the everyday credential manages in prod and dev. No identity family, ever.
+  everyday_families = [
+    "virtual-network-family",
+    "instance-family",
+    "volume-family",
+    "object-family",
+    "mysql-family",
+    "vaults",
+    "keys",
+    "secret-family",
+    "alarms",
+    "metrics",
+    "ons-family",
+    "bastion-family",
+  ]
+  everyday_compartments = ["ai:prod", "ai:dev"]
+
+  # A credential that can plan must also take the state lock: it may write lock objects only.
+  plan_lock_rule = "Allow group GROUP to manage objects in compartment terraform where all {target.bucket.name = '%s', target.object.name = '*.lock'}"
+
+  identities = {
+    # --- Everyday CI (global, prod, dev): no rights over identity (FR-011) ---
+    "terraform-ci" = {
+      description = "Everyday CI apply credential for global, prod and dev; held in GitHub environment everyday-apply."
+      api         = true
+      statements = concat(
+        [for pair in setproduct(local.everyday_families, local.everyday_compartments) :
+        "Allow group GROUP to manage ${pair[0]} in compartment ${pair[1]}"],
+        [
+          "Allow group GROUP to manage usage-budgets in tenancy",
+          "Allow group GROUP to inspect compartments in tenancy",
+          "Allow group GROUP to read objectstorage-namespaces in tenancy",
+          "Allow group GROUP to read buckets in compartment terraform where target.bucket.name = 'terraform-state'",
+          "Allow group GROUP to manage objects in compartment terraform where target.bucket.name = 'terraform-state'",
+        ],
+      )
+    }
+
+    "terraform-ci-plan" = {
+      description = "Everyday CI read-only plan credential; held in GitHub environment everyday-plan (spec delta D1)."
+      api         = true
+      statements = concat(
+        [for pair in setproduct(local.everyday_families, local.everyday_compartments) :
+        "Allow group GROUP to read ${pair[0]} in compartment ${pair[1]}"],
+        [
+          "Allow group GROUP to read usage-budgets in tenancy",
+          "Allow group GROUP to inspect compartments in tenancy",
+          "Allow group GROUP to read objectstorage-namespaces in tenancy",
+          "Allow group GROUP to read buckets in compartment terraform where target.bucket.name = 'terraform-state'",
+          "Allow group GROUP to read objects in compartment terraform where target.bucket.name = 'terraform-state'",
+          format(local.plan_lock_rule, "terraform-state"),
+        ],
+      )
+    }
+
+    # --- Identity CI (bootstrap only): the root of trust (FR-012) ---
+    # It can manage policies in the tenancy, so it is admin-equivalent (plan.md Complexity
+    # Tracking). The name guards stop accidents against the admin group and policy; they are not
+    # a security boundary.
+    "terraform-identity" = {
+      description = "Bootstrap apply credential; held only in GitHub environment identity-apply."
+      api         = true
+      statements = [
+        "Allow group GROUP to manage users in tenancy",
+        "Allow group GROUP to manage groups in tenancy where target.group.name != 'Administrators'",
+        "Allow group GROUP to manage dynamic-groups in tenancy",
+        "Allow group GROUP to manage policies in tenancy where target.policy.name != 'Tenant Admin Policy'",
+        "Allow group GROUP to manage compartments in tenancy",
+        "Allow group GROUP to read objectstorage-namespaces in tenancy",
+        "Allow group GROUP to manage vaults in compartment ai",
+        "Allow group GROUP to manage keys in compartment ai",
+        "Allow group GROUP to manage secret-family in compartment ai",
+        "Allow group GROUP to manage buckets in compartment terraform",
+        "Allow group GROUP to manage objects in compartment terraform where target.bucket.name = 'terraform-state-bootstrap'",
+        "Allow group GROUP to manage alarms in compartment terraform",
+        "Allow group GROUP to read metrics in compartment terraform",
+        "Allow group GROUP to manage ons-family in compartment terraform",
+      ]
+    }
+
+    "terraform-identity-plan" = {
+      description = "Bootstrap read-only plan credential; held in GitHub environment identity-plan, which needs the owner's approval (spec delta D1)."
+      api         = true
+      statements = [
+        "Allow group GROUP to read users in tenancy",
+        "Allow group GROUP to read groups in tenancy",
+        "Allow group GROUP to read dynamic-groups in tenancy",
+        "Allow group GROUP to read policies in tenancy",
+        "Allow group GROUP to read compartments in tenancy",
+        "Allow group GROUP to read objectstorage-namespaces in tenancy",
+        "Allow group GROUP to read vaults in compartment ai",
+        "Allow group GROUP to read keys in compartment ai",
+        "Allow group GROUP to read secret-family in compartment ai",
+        "Allow group GROUP to read buckets in compartment terraform",
+        "Allow group GROUP to read objects in compartment terraform where target.bucket.name = 'terraform-state-bootstrap'",
+        format(local.plan_lock_rule, "terraform-state-bootstrap"),
+        "Allow group GROUP to read alarms in compartment terraform",
+        "Allow group GROUP to read metrics in compartment terraform",
+        "Allow group GROUP to read ons-family in compartment terraform",
+      ]
+    }
+
+    # --- uat: confined to its compartment and its own store (FR-013) ---
+    "terraform-uat" = {
+      description = "uat create/destroy credential; held in GitHub environment uat."
+      api         = true
+      statements = [
+        "Allow group GROUP to manage all-resources in compartment ai:uat",
+        "Allow group GROUP to inspect compartments in tenancy",
+        "Allow group GROUP to read objectstorage-namespaces in tenancy",
+        "Allow group GROUP to read buckets in compartment terraform where target.bucket.name = 'terraform-state-uat'",
+        "Allow group GROUP to manage objects in compartment terraform where target.bucket.name = 'terraform-state-uat'",
+      ]
+    }
+
+    # --- dev operator: start and stop the dev server only (FR-014) ---
+    "dev-operator" = {
+      description = "Starts and stops the dev server; held in GitHub environment dev-operator."
+      api         = true
+      statements = [
+        "Allow group GROUP to read instances in compartment ai:dev",
+        "Allow group GROUP to use instances in compartment ai:dev where request.permission = 'INSTANCE_POWER_ACTIONS'",
+      ]
+    }
+
+    # --- pons: named secrets, plus inventory reads for its tag-based dynamic inventory (FR-017, D2) ---
+    "pons" = {
+      description = "pons (Ansible) reads its named secrets and the server inventory; key held in the pons repository."
+      api         = true
+      statements = concat(
+        [
+          "Allow group GROUP to read secret-bundles in compartment ai:prod where any {${join(", ", [for n in var.pons_secret_names : "target.secret.name = '${n}'"])}}",
+          "Allow group GROUP to inspect compartments in tenancy",
+        ],
+        flatten([for env in ["prod", "uat", "dev"] : [
+          "Allow group GROUP to read instance-family in compartment ai:${env}",
+          "Allow group GROUP to read virtual-network-family in compartment ai:${env}",
+        ]]),
+      )
+    }
+
+    # --- Media storage: one bucket each (FR-015) ---
+    "app-storage-prod" = {
+      description = "S3-compatible access to ai-media-prod only; key stored in the prod vault for pons."
+      api         = false
+      statements = [
+        "Allow group GROUP to read buckets in compartment ai:prod where target.bucket.name = 'ai-media-prod'",
+        "Allow group GROUP to manage objects in compartment ai:prod where target.bucket.name = 'ai-media-prod'",
+      ]
+    }
+
+    "app-storage-staging" = {
+      description = "S3-compatible access to ai-media-staging only; key stored in the prod vault for pons."
+      api         = false
+      statements = [
+        "Allow group GROUP to read buckets in compartment ai:prod where target.bucket.name = 'ai-media-staging'",
+        "Allow group GROUP to manage objects in compartment ai:prod where target.bucket.name = 'ai-media-staging'",
+      ]
+    }
+  }
+
+  # Where each media-storage identity's S3 key is delivered (contracts/vault-secrets.md).
+  storage_secrets = {
+    "app-storage-prod"    = { secret_name = "pons-media-prod-s3", bucket = "ai-media-prod" }
+    "app-storage-staging" = { secret_name = "pons-media-staging-s3", bucket = "ai-media-staging" }
+  }
+}
+
+module "identity" {
+  source   = "../modules/ci-identity"
+  for_each = local.identities
+
+  name              = each.key
+  description       = each.value.description
+  email             = replace(var.alert_email, "@", "+${each.key}@")
+  tenancy_ocid      = var.tenancy_ocid
+  api_public_keys   = each.value.api ? local.api_keys[each.key] : {}
+  policy_statements = each.value.statements
+
+  customer_secret_key = contains(keys(local.storage_secrets), each.key)
+  vault_secret = contains(keys(local.storage_secrets), each.key) ? {
+    compartment_id = module.compartment_env["prod"].id
+    vault_id       = module.vault["prod"].vault_id
+    key_id         = module.vault["prod"].key_id
+    secret_name    = local.storage_secrets[each.key].secret_name
+    endpoint       = local.s3_endpoint
+    bucket         = local.storage_secrets[each.key].bucket
+  } : null
+
+  tags = local.tags
+
+  # Policies name compartments by path (ai:prod), so they must exist first.
+  depends_on = [module.compartment_env, module.compartment_terraform]
+}

@@ -1,0 +1,63 @@
+# One-off proof that every CI credential is denied just outside its scope and allowed inside it
+# (FR-028c). Run from main (starting it is the approval). Commit the summaries to
+# docs/proofs/0001-bootstrap-scope.md. pons is proved from the owner's laptop with pons's key.
+name: scope-proof
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prove:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { environment: everyday-plan, identity: everyday-plan }
+          - { environment: everyday-apply, identity: everyday }
+          - { environment: identity-plan, identity: identity-plan }
+          - { environment: identity-apply, identity: identity }
+          - { environment: uat, identity: uat }
+          - { environment: dev-operator, identity: dev-operator }
+    environment: ${{ matrix.environment }}
+    env:
+      PROOF_TENANCY: ${{ secrets.OCI_TENANCY_OCID }}
+      PROOF_NAMESPACE: ${{ secrets.OCI_NAMESPACE }}
+      PROOF_REGION: ${{ secrets.OCI_REGION }}
+      PROOF_PROD: ${{ vars.PROOF_PROD_COMPARTMENT }}
+      PROOF_UAT: ${{ vars.PROOF_UAT_COMPARTMENT }}
+      PROOF_DEV: ${{ vars.PROOF_DEV_COMPARTMENT }}
+      PROOF_PROD_VAULT: ${{ vars.PROOF_PROD_VAULT }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install OCI CLI
+        run: pip install --quiet "oci-cli==3.*"
+
+      - name: OCI credentials
+        run: scripts/ci-oci-config.sh
+        env:
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+          OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
+
+      - name: Prove scope
+        run: scripts/scope-proof.sh "${{ matrix.identity }}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Anonymous access to the stores
+        if: matrix.identity == 'everyday-plan'
+        run: scripts/scope-proof.sh anonymous | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/oci_api_key.pem" "$HOME/.oci/config"

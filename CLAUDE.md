@@ -1,0 +1,113 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Current state
+
+Milestone 1 (bootstrap and the change pipeline, `specs/001-bootstrap-change-pipeline`) is in
+code: `bootstrap/`, seven modules, `checks`/`plan`/`apply`/`scope-proof` workflows. Its first run
+and proofs are owner steps still to do. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
+ratified constitution (`.specify/memory/constitution.md`) and the design document
+`terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the
+guide's "Build order" section, each milestone through Spec Kit:
+`/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-implement`.
+
+**Precedence:** the constitution overrides the build guide. The guide predates it and is stale in a
+few places — follow the constitution where they differ:
+
+- Guide allows `terraform state mv`; the constitution forbids `terraform state` subcommands (use
+  `moved` / `import` / `removed` blocks).
+- Guide's `network` module lists a `public_subnet_id` output and a `ssh_allowed_cidrs` input, and
+  naming examples like `prod-public` / `prod-nsg-web` / `prod-db`. There are no public subnets, no
+  SSH ingress and no db server.
+- Guide says UAT has "no Tunnel" in one place; every server, uat included, gets its own tunnel
+  (constitution III).
+
+## What terra is
+
+Terraform for everything rented from OCI and Cloudflare (plus Better Stack monitors) for prod, uat
+and dev. It stops at the OS boundary: software on servers is `pons` (Ansible), app code is `fabrica`.
+cloud-init does exactly one thing — install `cloudflared` with the server's tunnel token. terra never
+creates databases/users inside MySQL or PostgreSQL and never holds app config or app secrets.
+
+## Planned architecture
+
+- `bootstrap/` — first run from the owner's laptop, then its state moves to its own store and it
+  runs in CI with approval: `ai` and `ai/prod|uat|dev` compartments, one vault per environment,
+  three private versioned state stores (stacks, bootstrap, uat), and every user, group, policy and
+  key (spec `specs/001-bootstrap-change-pipeline`).
+- `stacks/{global,prod,uat,dev}/` — one Terraform root each, separate state keys
+  (`stacks/<name>/terraform.tfstate`) in the native `oci` backend (needs Terraform ≥ 1.12; backend
+  credentials passed as partial config, never in the file). Stacks only call modules.
+  - `global`: tenancy budget, Cloudflare registrar/zone settings,
+    R2 backup buckets, Pages projects.
+  - `prod`: VCN 10.10.0.0/16 (app subnet .1.0/24, data subnet .2.0/24), `app` + `workers` servers,
+    MySQL HeatWave (`MySQL.Free`), media buckets `ai-media-prod` / `ai-media-staging`, tunnels and
+    DNS. Staging is not separate infra — it is a second Compose project on the prod servers.
+  - `uat`: VCN 10.20.0.0/16, one throwaway server built with the prod modules; created/destroyed by
+    `uat.yml`, reaped after 3 hours by `uat-reaper.yml` (via a `created_at` tag from `time_static`).
+  - `dev`: VCN 10.30.0.0/16, one T3 Code server; no path to MySQL, AI PostgreSQL or prod.
+- Cross-stack reads go one way: other stacks read `global` via `terraform_remote_state`; nothing
+  reads prod/uat/dev.
+- `modules/`: network, server, tunnel, dns, r2, pages, budget, mysql, monitoring, storage. Modules
+  never configure providers; each has a `terraform-docs` README.
+- **The `servers` map in a stack's tfvars is the single place to add/remove/resize a server**;
+  instances, tunnels, DNS, NSG membership, alarms and tags all derive from it.
+- Handover to pons is by tags (`env`, `role`, `stack`, `managed_by = "terra"`) — pons uses the
+  `oracle.oci.oci` dynamic inventory — and by outputs (tunnel tokens, private IPs, MySQL endpoint,
+  media bucket key, Access service token, Better Stack heartbeat URL; secrets as `sensitive`).
+  Changing an output pons depends on requires a linked pons change.
+
+## Non-obvious rules and traps
+
+- **Free-tier guard:** prod must fail the plan (a `validation` on `servers` or a `precondition`,
+  not a `check` block — `check` only warns) when totals exceed `free_ocpus` (2) / `free_memory_gb`
+  (12), or volumes exceed 200 GB. Every server is `VM.Standard.A1.Flex`, Ubuntu 24.04 aarch64,
+  boot ≥ 47 GB.
+- **Security invariants:** `assign_public_ip = false` everywhere; no inbound internet rule in any
+  NSG/security list; `are_legacy_imds_endpoints_disabled = true`; all access through Cloudflare
+  Tunnel + Access; OCI Bastion enabled but no standing sessions. The VCN has no internet gateway;
+  egress via NAT, Oracle services via the service gateway.
+- **`ignore_changes`:** instances ignore `source_details[0].source_id` and `metadata["user_data"]`;
+  MySQL ignores `mysql_version` and `configuration_id`. Never set `mysql_version` (a change forces
+  recreation).
+- `prevent_destroy` cannot take a variable — prod is protected by the `allow-destroy` label guard
+  in `plan.yml` and the approval on `apply.yml`.
+- Cloudflare provider is **v5** (a rewrite): most online examples use v4 resource names — check the
+  registry docs.
+- No hard-coded OCIDs; look up images, availability domains and the namespace with data sources.
+- Every new resource ships with its alerting in the same change (OCI alarms for servers, storage
+  alarms for buckets/DB, Better Stack monitor for public hostnames), each alarm with a severity and
+  a `docs/runbook.md` entry.
+- Any change that can add spend states the monthly cost in the spec and PR.
+
+## Commands (once code exists)
+
+```bash
+pre-commit run --all-files                # fmt, validate, tflint, trivy, terraform-docs
+scripts/run-tests.sh                      # terraform test (mocks, plan only) on every root/module
+terraform -chdir=stacks/<stack> init
+terraform -chdir=stacks/<stack> plan
+terraform fmt -check -recursive
+tflint --recursive
+trivy config .
+terraform-docs markdown table --output-file README.md modules/<module>
+terraform providers lock -platform=linux_arm64 -platform=linux_amd64   # after provider changes
+```
+
+Real-resource proofs are not tests: `scope-proof.yml` (workflow_dispatch) and
+`scripts/scope-proof.sh <identity>`; results go in `docs/proofs/`.
+
+Spec Kit scripts are bash (`.specify/scripts/bash/`); run them through the Bash tool.
+
+## Working agreements
+
+- `plan` is safe. **Never run `apply`, `destroy`, or a real-backend `import` without the owner's
+  explicit approval for that specific change.** Applies to global/prod/dev happen in CI behind the
+  `infra-prod` GitHub Environment, never from a laptop. Never use `-auto-approve` on prod,
+  `-lock=false` or `-target`.
+- Never read or print `*.tfvars`, state files, `.env*` or keys.
+- Server-level changes (network, firewall, image, cloud-init, server module) need a uat run from the
+  PR branch before merge.
+- PR titles describe the real-world change ("Add workers server (1 OCPU, 6 GB)"); one stack per PR
+  where possible.

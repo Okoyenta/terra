@@ -1,0 +1,119 @@
+# Proof 0001: bootstrap first run and scope
+
+Spec 001 (FR-028, SC-001 to SC-008). Sections are filled in as each owner step is done.
+
+## First run (T046)
+
+- **Date:** 2026-12-06 to 2026-12-07
+- **Where:** owner's laptop, owner's `DEFAULT` OCI profile, local state; Terraform 1.15.5,
+  oracle/oci 9.15.0, cloudflare 5.30.0, time 0.14.2
+- **Tenancy:** home region `eu-frankfurt-1`; upgraded from Free Tier to Pay As You Go on
+  2026-12-07 (see "Limits" below)
+- **Result:** 95 resources under management; a fresh plan then showed `No changes.`
+
+| Resource type | Count |
+|---|---|
+| `oci_identity_compartment` (`ai`, `ai/prod`, `ai/uat`, `ai/dev`, `terraform`) | 5 |
+| `oci_objectstorage_bucket` (state stores; `NoPublicAccess`, versioning `Enabled`) | 3 |
+| `oci_monitoring_alarm` (state-store growth, WARNING) | 3 |
+| `oci_ons_notification_topic` / `oci_ons_subscription` (email confirmed by the owner) | 1 / 1 |
+| `oci_kms_vault` (`DEFAULT`) / `oci_kms_key` (`SOFTWARE`) | 3 / 3 |
+| `oci_identity_user` / `oci_identity_group` / `oci_identity_user_group_membership` | 9 / 9 / 9 |
+| `oci_identity_user_capabilities_management` | 9 |
+| `oci_identity_api_key` (public halves from `bootstrap/keys/`) | 7 |
+| `oci_identity_customer_secret_key` (media storage) | 2 |
+| `oci_identity_policy` (9 identities + 3 server rules; no `manage all-resources in tenancy`) | 12 |
+| `oci_identity_dynamic_group` (`prod-servers`, `uat-servers`, `dev-servers`) | 3 |
+| `oci_vault_secret` (media and R2 backup keys, prod vault) | 4 |
+| `cloudflare_account_token` (everyday, bootstrap-plan, pages-deploy, r2-backup-prod, r2-backup-staging) | 5 |
+| `time_rotating` | 7 |
+| **Total** | **95** |
+
+### What the first real run uncovered (all fixed in code)
+
+| Problem | Cause | Fix |
+|---|---|---|
+| Plan: "Duplicate object key" on Cloudflare permission groups | Seven group names exist at both account and zone level | `cloudflare-token` picks the group whose scope matches each policy's resources (`b17fa59`) |
+| 9 users: "The primary email must be specified" | The tenancy uses Identity Domains, which require an email on every user | Each user gets a `+<name>` tag of the alert address (`afcb1b7`) |
+| 3 server policies: "Compartment ai:prod does not exist" | Policies name compartments by path, so Terraform created them before the compartments were visible | `server_identity` depends on the compartments (`afcb1b7`) |
+| uat and dev vaults: `LimitExceeded` | Free Tier allows 1 virtual vault per region | Owner upgraded to Pay As You Go (limit 10); design unchanged |
+| `dev-operator` membership: 409 duplicate member | OCI's create call timed out, the provider's retry found it already done | Adopted with a one-off `import` block (owner-approved), then the block was removed |
+
+### Limits (Pay As You Go, read 2026-12-07)
+
+Relevant to later briefs: A1 250 OCPU / 1,666 GB per AD; block storage 61,440 GB per AD;
+VCNs 50; **NAT gateways 1 per region** (owner chose to design around it rather than request more);
+internet gateways 1 (unused); MySQL HeatWave free 1 (AD-1 only); virtual vaults 10; alarms 500.
+Always Free still caps A1 at 4 OCPU / 24 GB and volumes at 200 GB in total; usage beyond is billed.
+
+## State moved to its store (T047)
+
+- **Date:** 2026-12-07. `bootstrap/backend.tf` added (bucket `terraform-state-bootstrap`, key
+  `bootstrap/terraform.tfstate`; namespace, region and profile as partial config at init).
+- Owner ran `terraform -chdir=bootstrap init -migrate-state -force-copy` with the owner profile.
+- The bucket then held `bootstrap/terraform.tfstate` (960,528 bytes); a plan against it showed
+  `No changes.` (exit 0 with `-detailed-exitcode`).
+- That plan created and then removed `bootstrap/terraform.tfstate.lock`; versioning keeps both lock
+  versions as a record, and no current lock object remains.
+- The local `bootstrap/terraform.tfstate` is kept as a backup until CI's plan shows `No changes.`
+  (T054), then deleted.
+
+## CI takes over (T054)
+
+- **Date:** 2026-12-07. Six environments created (`gh api`); no required reviewers (constitution VI,
+  Active Exception: GitHub free plan, private repository); `everyday-apply`, `identity-apply` and
+  `dev-operator` accept `main` only.
+- Secrets loaded by a one-off script straight from their sources (nothing printed); every
+  environment holds exactly its own credential set (`gh secret list`, names only).
+- Draft PR #1: `checks` passed; `plan (bootstrap)` with the `identity-plan` credentials read the
+  remote state and posted `0 to add, 0 to change, 0 to destroy` (run 47729964566).
+- Then deleted: local `bootstrap/terraform.tfstate` and `.backup`, and the laptop copies of the six
+  CI private keys. pons's key is kept until it is placed in the pons repository.
+
+## Stores private and versioned (T048)
+
+Date 2026-12-07, read-only checks (FR-006, FR-028b).
+
+| Store | Anonymous list (`GET /n/<ns>/b/<bucket>/o/`) | Anonymous read of a state key | `public-access-type` | `versioning` |
+|---|---|---|---|---|
+| `terraform-state` | 404 | 404 | `NoPublicAccess` | `Enabled` |
+| `terraform-state-bootstrap` | 404 | 404 | `NoPublicAccess` | `Enabled` |
+| `terraform-state-uat` | 404 | 404 | `NoPublicAccess` | `Enabled` |
+
+OCI answers unauthenticated requests to private buckets with 404, so it does not even confirm the
+bucket exists.
+
+**Previous versions are kept:** in `terraform-state-bootstrap`, the lock object
+`bootstrap/terraform.tfstate.lock` has two put versions (216 and 225 bytes) and two delete markers
+from the two plans of T047. The 216-byte version was read back after its deletion and holds the
+lock record (`ID`, `Operation = OperationTypePlan`, `Who`, `Created`, ...). The state object
+itself has one version so far, because no-change plans do not rewrite it; restoring a state version
+follows `docs/runbook.md#state-restore`.
+
+## Lock (T056)
+
+Date 2026-12-07, owner's laptop and profile, against `terraform-state-bootstrap` (FR-028a, SC-005).
+Plan A was started first; plan B started only once A's lock object existed in the bucket, so the
+two always overlapped.
+
+| Round | Plan A | Plan B |
+|---|---|---|
+| both `-lock-timeout=0s` | `No changes.` | refused after 5 s: `Error acquiring the state lock`, naming the holder (below) |
+| B with `-lock-timeout=2m` | `No changes.` | waited 29 s for A to release the lock, then `No changes.` |
+
+Lock holder shown to plan B in round 1:
+
+```
+ID:        4d8c2c00-48cb-1315-27b5-37d5a926c221
+Path:      bootstrap/terraform.tfstate
+Operation: OperationTypePlan
+Who:       <owner>@<laptop>
+Version:   1.15.5
+Created:   2026-12-07 01:50:14 UTC
+```
+
+After both rounds no lock object was left in the bucket.
+
+## Scope proof (T059)
+
+_To do._

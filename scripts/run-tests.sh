@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Run every plan-and-mock test suite (FR-003). Refuses to run with cloud credentials present, so a
+# test can never reach a real tenancy or account.
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+
+leaked="$(env | cut -d= -f1 | grep -E '^(OCI_|CLOUDFLARE_|TF_VAR_)' || true)"
+if [[ -n "$leaked" ]]; then
+  echo "Refusing to run tests: credential-like variables are set:" >&2
+  echo "$leaked" >&2
+  exit 2
+fi
+
+roots=()
+[[ -d bootstrap/tests ]] && roots+=("bootstrap")
+for dir in modules/*/; do
+  dir="${dir%/}"
+  if compgen -G "$dir/tests/*.tftest.hcl" >/dev/null; then
+    roots+=("$dir")
+  fi
+done
+
+if [[ ${#roots[@]} -eq 0 ]]; then
+  echo "No test suites found." >&2
+  exit 1
+fi
+
+for root in "${roots[@]}"; do
+  echo "::group::terraform test ${root}"
+  terraform -chdir="$root" init -backend=false -input=false -no-color >/dev/null
+  # The test itself runs behind an unroutable proxy: any real API call fails the suite (SC-003).
+  HTTPS_PROXY="http://127.0.0.1:9" HTTP_PROXY="http://127.0.0.1:9" NO_PROXY=""     terraform -chdir="$root" test -no-color
+  echo "::endgroup::"
+done
+
+echo "All ${#roots[@]} test suites passed."

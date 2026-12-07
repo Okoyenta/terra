@@ -1,0 +1,48 @@
+# Same checks locally and in CI (.github/workflows/checks.yml). Tool versions are pinned in CI;
+# bump revs with `pre-commit autoupdate` in a dedicated PR.
+# Spec Kit and Claude Code tool files are vendored; their formatting is not ours to change.
+# .trivy/fixtures holds deliberately bad Terraform that checks.yml proves trivy rejects.
+exclude: ^(\.specify|\.claude|\.trivy/fixtures)/
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: detect-private-key
+        # Public keys, and a test that proves fake private-key text is rejected.
+        exclude: ^(bootstrap/keys/.*\.pub\.pem|modules/ci-identity/tests/ci_identity\.tftest\.hcl)$
+
+  - repo: https://github.com/antonbabenko/pre-commit-terraform
+    rev: v1.109.6
+    hooks:
+      - id: terraform_fmt
+      - id: terraform_validate
+        args:
+          - --hook-config=--retry-once-with-cleanup=true
+          - --tf-init-args=-backend=false
+      - id: terraform_tflint
+        args:
+          - --args=--config=__GIT_WORKING_DIR__/.tflint.hcl
+      - id: terraform_trivy
+        args:
+          - --args=--severity=HIGH,CRITICAL
+          - --args=--exit-code=1
+          - --args=--ignorefile=__GIT_WORKING_DIR__/.trivyignore.yaml
+          - --args=--skip-dirs="**/.terraform"
+          - --args=--skip-dirs=.trivy
+          # Repo checks for constitution III (trivy's built-in OCI coverage is thin).
+          - --args=--config-check=__GIT_WORKING_DIR__/.trivy/checks
+          - --args=--check-namespaces=user
+          - --args=--raw-config-scanners=terraform
+          # Parallel hook runs must not each refresh the check bundle (they race on the cache);
+          # CI downloads it once first, and locally the cached or embedded bundle is used.
+          - --args=--skip-check-update
+      - id: terraform_docs
+        args:
+          - --hook-config=--path-to-file=README.md
+          - --hook-config=--add-to-existing-file=true
+          - --hook-config=--create-file-if-not-exist=true
+          - --args=--config=.terraform-docs.yml

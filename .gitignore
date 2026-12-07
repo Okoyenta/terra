@@ -3,6 +3,8 @@
 *.tfstate
 *.tfstate.*
 *.tfplan
+tfplan
+first.tfplan
 crash.log
 crash.*.log
 override.tf
@@ -10,16 +12,28 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 
-# Variable files with real values (constitution VII); examples are committed
+# Real variable values never leave the laptop / CI secrets
 *.tfvars
 *.tfvars.json
 !*.tfvars.example
 
-# Local environment and keys
+# Secrets and keys: only public halves in bootstrap/keys/ are committed (constitution VII)
 .env
 .env.*
 *.pem
 *.key
+!bootstrap/keys/*.pub.pem
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
+.vscode/
+.idea/
 
 # Local Claude Code settings
 .claude/settings.local.json
+
+# Only roots commit a lock file; modules are resolved by the root that calls them
+modules/**/.terraform.lock.hcl

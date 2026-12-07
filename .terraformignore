@@ -1,0 +1,9 @@
+.git/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+.env*
+specs/
+brainstorm/
+docs/proofs/
