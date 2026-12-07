@@ -52,6 +52,7 @@ with this module fails at apply until uat and dev egress is decided in their own
 | [oci_core_service_gateway.this](https://registry.terraform.io/providers/oracle/oci/latest/docs/resources/core_service_gateway) | resource |
 | [oci_core_subnet.this](https://registry.terraform.io/providers/oracle/oci/latest/docs/resources/core_subnet) | resource |
 | [oci_core_vcn.this](https://registry.terraform.io/providers/oracle/oci/latest/docs/resources/core_vcn) | resource |
+| [oci_core_network_security_group_security_rules.live](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/core_network_security_group_security_rules) | data source |
 | [oci_core_services.this](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/core_services) | data source |
 
 ## Inputs

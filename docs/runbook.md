@@ -95,7 +95,9 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   `drift.yml` run, which also fails. Severity **CRITICAL**: drift is an incident (constitution I).
 - **Means**: a plan of the named stack is not empty, or a zone or DNS record exists in Cloudflare
   without being in code, or the plan itself errored (for example an expired credential).
-  The check covers `global` and `prod`. Bastion sessions are never drift: they are opened by hand
+  A security group rule added or changed by hand shows as a plan error naming the group ("has
+  rules that are not in code"): Terraform cannot see such rules as resources, so the network
+  module compares each group's live rules with code. The check covers `global` and `prod`. Bastion sessions are never drift: they are opened by hand
   and are not in code.
 - **Do**:
   1. Read the newest comment on the issue: root, run link, counts or the error.
