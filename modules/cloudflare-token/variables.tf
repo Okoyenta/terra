@@ -1,9 +1,9 @@
 variable "name" {
   type        = string
-  description = "Token name: everyday, bootstrap-plan, r2-backup-prod, r2-backup-staging or pages-deploy (data-model.md Cloudflare token.name)."
+  description = "Token name: everyday, global-plan, bootstrap-plan, r2-backup-prod, r2-backup-staging or pages-deploy (data-model.md Cloudflare token.name)."
 
   validation {
-    condition     = contains(["everyday", "bootstrap-plan", "r2-backup-prod", "r2-backup-staging", "pages-deploy"], var.name)
+    condition     = contains(["everyday", "global-plan", "bootstrap-plan", "r2-backup-prod", "r2-backup-staging", "pages-deploy"], var.name)
     error_message = "name must be one of the tokens defined in data-model.md."
   }
 }

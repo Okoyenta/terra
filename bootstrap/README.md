@@ -134,6 +134,8 @@ the state as above.
 | cloudflare\_permission\_group\_ids | Optional map of Cloudflare permission group name to id. Leave null (normal use) to look ids up by name. | `map(string)` | `null` | no |
 | everyday\_account\_permissions | Account-level permission groups for the everyday token; extended by PR as each brief needs more. | `list(string)` | <pre>[<br/>  "Cloudflare Tunnel Write",<br/>  "Access: Apps and Policies Write",<br/>  "Access: Service Tokens Write",<br/>  "Workers R2 Storage Write",<br/>  "Pages Write"<br/>]</pre> | no |
 | everyday\_zone\_permissions | Zone-level permission groups for the everyday token, applied to everyday\_zone\_ids. | `list(string)` | <pre>[<br/>  "DNS Write",<br/>  "Zone Settings Write",<br/>  "Zone Write"<br/>]</pre> | no |
+| global\_plan\_account\_permissions | Account-level permission groups for the read-only global-plan token (spec 002 FR-020). Read groups only. | `list(string)` | <pre>[<br/>  "Registrar Domains Read"<br/>]</pre> | no |
+| global\_plan\_zone\_permissions | Zone-level permission groups for the read-only global-plan token, applied to every zone in the account. | `list(string)` | <pre>[<br/>  "Zone Read",<br/>  "DNS Read",<br/>  "Zone Settings Read"<br/>]</pre> | no |
 | oci\_profile | Profile in ~/.oci/config used to authenticate: the owner's profile on the first run, the CI profile afterwards. | `string` | `"DEFAULT"` | no |
 | pons\_secret\_names | Secrets in the prod vault that pons may read. Every pons-* secret a brief adds is listed here in the same PR. | `list(string)` | <pre>[<br/>  "pons-media-prod-s3",<br/>  "pons-media-staging-s3",<br/>  "pons-r2-backup-prod",<br/>  "pons-r2-backup-staging"<br/>]</pre> | no |
 
@@ -144,6 +146,7 @@ the state as above.
 | bootstrap\_plan\_cloudflare\_token | Read-only Cloudflare token; the owner copies it into GitHub environment identity-plan. |
 | compartment\_ids | Compartment OCIDs keyed ai, prod, uat, dev, terraform. |
 | everyday\_cloudflare\_token | Everyday Cloudflare token; the owner copies it into GitHub environment everyday-apply. |
+| global\_plan\_cloudflare\_token | Read-only Cloudflare token; the owner copies it into everyday-plan (CLOUDFLARE\_API\_TOKEN, CLOUDFLARE\_READ\_TOKEN) and everyday-apply (CLOUDFLARE\_READ\_TOKEN). |
 | identity\_policies | Policy statements per identity, for review and the scope proof. |
 | key\_inventory | Every key and token bootstrap manages: identity, kind, consumer, created and rotate-by dates (FR-030). |
 | pages\_deploy\_token | Pages deploy token; the owner copies it into fabrica's CI secrets. |

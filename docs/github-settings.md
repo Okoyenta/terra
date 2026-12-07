@@ -28,8 +28,8 @@ reviewed plan's counts. Restore the reviewers marked "(owner)" when the plan all
 
 | Environment | Required reviewer | Deployment branches | Secrets |
 |---|---|---|---|
-| `everyday-plan` | none | all branches | OCI set for `terraform-ci-plan` |
-| `everyday-apply` | none (owner) | `main` only | OCI set for `terraform-ci`; `CLOUDFLARE_API_TOKEN` = `everyday` token |
+| `everyday-plan` | none | all branches | OCI set for `terraform-ci-plan`; `CLOUDFLARE_API_TOKEN` = `global-plan` token; `CLOUDFLARE_READ_TOKEN` = `global-plan` token; everyday variables |
+| `everyday-apply` | none (owner) | `main` only | OCI set for `terraform-ci`; `CLOUDFLARE_API_TOKEN` = `everyday` token; `CLOUDFLARE_READ_TOKEN` = `global-plan` token; everyday variables |
 | `identity-plan` | none (owner) | all branches | OCI set for `terraform-identity-plan`; `CLOUDFLARE_API_TOKEN` = `bootstrap-plan` token; bootstrap variables |
 | `identity-apply` | none (owner) | `main` only | OCI set for `terraform-identity`; `CLOUDFLARE_API_TOKEN` = token-creator; bootstrap variables |
 | `uat` | none (triggering the uat workflow is the approval) | all branches | OCI set for `terraform-uat` |
@@ -39,12 +39,25 @@ reviewed plan's counts. Restore the reviewers marked "(owner)" when the plan all
 `OCI_REGION`, `OCI_NAMESPACE`.
 
 **Bootstrap variables** = `TF_VAR_CLOUDFLARE_ACCOUNT_ID`, `TF_VAR_EVERYDAY_ZONE_IDS` (JSON list,
-for example `["abc…"]`), `TF_VAR_ALERT_EMAIL`.
+for example `["abc…"]`), `TF_VAR_ALERT_EMAIL`. `TF_VAR_EVERYDAY_ZONE_IDS` MUST list every zone in
+the Cloudflare account (take it from `scripts/cloudflare-inventory.sh`), or the everyday token
+cannot apply the zones the global stack adopts (spec 002 FR-019).
+
+**Everyday variables** = `TF_VAR_CLOUDFLARE_ACCOUNT_ID`, `TF_VAR_ALERT_EMAIL` (the budget's
+recipient). The `global-plan` token is read-only (every zone in the account and Registrar, read):
+it is the only Cloudflare credential plan and drift jobs hold, and apply jobs use it only to
+verify registration settings (spec 002 research.md R6).
 
 The plan environments' deployment-branch rule is "all branches" because pull requests must post a
 plan; they hold read-only credentials that can write lock objects only. The apply environments
 accept `main` only, so a branch that edits a workflow can still never reach a write credential
 (FR-026).
+
+## Labels
+
+- `drift`, colour red (`#d73a4a`), description "Changed outside code; an incident". The drift
+  check (`drift.yml`) keeps at most one open issue with this label and comments on it each time it
+  finds drift; the owner closes it after recording the cause (docs/runbook.md#drift).
 
 ## Repository secrets
 

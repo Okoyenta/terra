@@ -16,10 +16,15 @@ redacted="$(sed -E \
   -e 's/((key|secret|token|password|passphrase|content|private_key|value)[a-z_]*"?[[:space:]]*=[[:space:]]*)"[^"]*"/\1"(redacted)"/I' \
   <<<"$plan")"
 
+# Counts always carry the import number (spec 002 research.md R8), so an adoption's imports are
+# shown in bold and checked by apply.yml like any other change.
 if grep -q "No changes." <<<"$redacted"; then
-  counts="0 to add, 0 to change, 0 to destroy"
+  counts="0 to import, 0 to add, 0 to change, 0 to destroy"
 else
-  counts="$(grep -oE '[0-9]+ to add, [0-9]+ to change, [0-9]+ to destroy' <<<"$redacted" | tail -1 || true)"
+  counts="$(grep -oE '([0-9]+ to import, )?[0-9]+ to add, [0-9]+ to change, [0-9]+ to destroy' <<<"$redacted" | tail -1 || true)"
+  if [[ -n "$counts" && "$counts" != *"to import"* ]]; then
+    counts="0 to import, ${counts}"
+  fi
   counts="${counts:-unknown}"
 fi
 

@@ -1,0 +1,33 @@
+# Proof 0002: global stack adoption
+
+Spec 002 (`specs/002-global-budget-domains/`). This file collects the evidence for each owner step.
+
+## T015: first inventory (2026-12-07)
+
+- **Token**: `temp-inventory-2026-12-07`, a custom read-only token created by hand in the
+  Cloudflare dashboard (Zone Read, DNS Read, Zone Settings Read, Registrar Domains Read, Account
+  API Tokens Read; this account's zones only; TTL ending 2026-12-08). It reached the scripts only
+  through the clipboard and was never printed or saved. **Delete it after T016**, and record the
+  deletion date here: _pending_.
+- **Run**: `scripts/cloudflare-inventory.sh` with `--tenancy` (OCI CLI 3.97.1, owner's profile),
+  output in [`inventory-t015.json`](inventory-t015.json). The formal adoption reference is the
+  re-run just before PR 3 (T034).
+
+| Item | Result |
+|---|---|
+| Zones | 1: `appliedintelligent.com` (`03ae8100378edd2e7c4174de49984350`), type `full`, `active` |
+| DNS records | 21: 7 A, 3 MX, 8 NS, 3 TXT; 4 proxied; none with a comment or tags |
+| Zone settings | `always_use_https = off`, `min_tls_version = 1.0` |
+| Expected imports for PR 3 | 24 (1 zone + 21 records + 2 settings) |
+| Registration | Not at Cloudflare Registrar: registered at Spaceship (owner, 2026-12-07); DNS only on Cloudflare. Registrar `registrations` list empty, single-domain read 404. Recorded as exception E3 (plan.md) |
+| OCI budgets | 0: PR 2 creates the budget, nothing to import |
+
+Findings acted on:
+
+- The Registrar permission group is named `Registrar Domains Read` (no colon), listed with the
+  permission-groups API. Fixed in `bootstrap/variables.tf`.
+- Cloudflare's `registrar/domains` endpoint reached end of life on 2026-09-27. The inventory and
+  the design now use `registrar/registrations/{domain}` (spec 002 research.md R1).
+- `TF_VAR_EVERYDAY_ZONE_IDS` in `identity-plan` and `identity-apply` set to
+  `["03ae8100378edd2e7c4174de49984350"]`. PR #9's bootstrap plan with it:
+  `0 to import, 2 to add, 0 to change, 0 to destroy`.

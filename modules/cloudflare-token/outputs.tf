@@ -4,7 +4,7 @@ output "id" {
 }
 
 output "value" {
-  description = "Token value. Only the everyday and pages-deploy tokens are read from this output."
+  description = "Token value. Read only for tokens the owner delivers by hand (everyday, global-plan, bootstrap-plan, pages-deploy); R2 tokens reach their consumer through the vault."
   value       = cloudflare_account_token.this.value
   sensitive   = true
 }

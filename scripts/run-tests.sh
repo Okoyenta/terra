@@ -14,6 +14,14 @@ fi
 
 roots=()
 [[ -d bootstrap/tests ]] && roots+=("bootstrap")
+# Stacks (spec 002 onwards) carry their own invariant suites.
+for dir in stacks/*/; do
+  [[ -d "$dir" ]] || continue
+  dir="${dir%/}"
+  if compgen -G "$dir/tests/*.tftest.hcl" >/dev/null; then
+    roots+=("$dir")
+  fi
+done
 for dir in modules/*/; do
   dir="${dir%/}"
   if compgen -G "$dir/tests/*.tftest.hcl" >/dev/null; then
