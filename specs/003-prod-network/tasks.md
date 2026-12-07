@@ -219,8 +219,8 @@ prod leg and updates the single `drift` issue (quickstart §6).
   - naming example `prod-nsg-internal` instead of `prod-public` / `prod-nsg-web`;
   - the bastion now gets an SSH rule from its own address;
   - a note that one NAT gateway per region is the current limit.
-- [ ] T041 Run `pre-commit run --all-files` and `scripts/run-tests.sh` and fix any finding; `trivy config` has no new HIGH/CRITICAL findings
-- [ ] T042 Run `terraform -chdir=stacks/prod init` and `plan` with the read-only profile, if the owner has given local credentials, or rely on the PR plan. Confirm the counts are 0 to import, 18 to add, 0 to change, 0 to destroy, with only network and bastion resources (quickstart §3). Report anything unexpected.
+- [X] T041 Run `pre-commit run --all-files` and `scripts/run-tests.sh` and fix any finding; `trivy config` has no new HIGH/CRITICAL findings
+- [X] T042 Run `terraform -chdir=stacks/prod init` and `plan` with the read-only profile, if the owner has given local credentials, or rely on the PR plan. Confirm the counts are 0 to import, 18 to add, 0 to change, 0 to destroy, with only network and bastion resources (quickstart §3). Report anything unexpected.
 - [X] T043 Open the PR, titled "Add prod network: private VCN, NAT and service gateways, emptied default rules, bastion (0 USD)". The body states:
   - stacks affected: prod;
   - cost: 0 USD;
