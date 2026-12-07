@@ -3,18 +3,27 @@
 # stdin (contracts/ci-workflows.md, plan.yml output). Writes markdown to stdout and the counts line
 # to $GITHUB_OUTPUT (as `counts`) when that variable is set.
 #   usage: terraform show -no-color tfplan | scripts/plan-comment.sh <root>
+#          some-text | scripts/plan-comment.sh --redact-only   # redaction alone (drift.yml errors)
 set -euo pipefail
+
+# Defence in depth: Terraform already hides sensitive values; also redact anything that looks like
+# a credential attribute, so no secret reaches a comment even if a provider forgets to mark it.
+redact() {
+  sed -E \
+    -e 's/((key|secret|token|password|passphrase|content|private_key|value)[a-z_]*"?[[:space:]]*=[[:space:]]*)"[^"]*"/\1"(redacted)"/I' \
+    -e 's/(Bearer )[A-Za-z0-9._~+\/=-]+/\1(redacted)/g'
+}
+
+if [[ "${1:-}" == "--redact-only" ]]; then
+  redact
+  exit 0
+fi
 
 root="${1:?root required}"
 max_chars="${PLAN_COMMENT_MAX_CHARS:-60000}"
 
 plan="$(cat)"
-
-# Defence in depth: Terraform already hides sensitive values; also redact anything that looks like
-# a credential attribute, so no secret reaches a comment even if a provider forgets to mark it.
-redacted="$(sed -E \
-  -e 's/((key|secret|token|password|passphrase|content|private_key|value)[a-z_]*"?[[:space:]]*=[[:space:]]*)"[^"]*"/\1"(redacted)"/I' \
-  <<<"$plan")"
+redacted="$(redact <<<"$plan")"
 
 # Counts always carry the import number (spec 002 research.md R8), so an adoption's imports are
 # shown in bold and checked by apply.yml like any other change.
