@@ -8,8 +8,9 @@
 #   usage: CLOUDFLARE_API_TOKEN=<read-only token> scripts/cloudflare-inventory.sh <account_id> \
 #            [--tenancy <tenancy_ocid>] > inventory.json
 #
-# The token is read from the environment and passed to curl through a header file descriptor, so it
-# never appears in arguments, output or logs. Needs curl and jq (and the OCI CLI for --tenancy).
+# The token is read from the environment and piped to curl as a header on stdin (`-H @-`), so it
+# never appears in arguments, output or logs (process substitution fails with Windows curl).
+# Needs curl and jq (and the OCI CLI for --tenancy).
 set -euo pipefail
 
 account_id="${1:?account id required}"
@@ -30,8 +31,8 @@ api="https://api.cloudflare.com/client/v4"
 
 # GET a path; print the JSON body. Fails on transport errors; API errors are left to the caller.
 cf_get() {
-  curl -sS --fail-with-body --max-time 60 \
-    -H @<(printf 'Authorization: Bearer %s\n' "$CLOUDFLARE_API_TOKEN") \
+  printf 'Authorization: Bearer %s\n' "$CLOUDFLARE_API_TOKEN" | curl -sS --fail-with-body --max-time 60 \
+    -H @- \
     -H 'Content-Type: application/json' \
     "${api}$1"
 }
