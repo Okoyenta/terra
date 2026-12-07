@@ -8,7 +8,14 @@ Milestone 1 (bootstrap and the change pipeline, `specs/001-bootstrap-change-pipe
 code: `bootstrap/`, seven modules, `checks`/`plan`/`apply`/`scope-proof` workflows. Its first run
 and proofs are owner steps still to do. Spec 002 (`specs/002-global-budget-domains`) is live:
 `stacks/global` holds the 20 USD tenancy budget, the adopted zone appliedintelligent.com with all
-records, always-HTTPS and TLS 1.2, and `drift.yml` plans it weekly. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
+records, always-HTTPS and TLS 1.2, and `drift.yml` plans it weekly. Spec 003
+(`specs/003-prod-network`) is in code: `modules/network` (reused unchanged by uat/dev) and
+`stacks/prod` with the prod VCN, emptied default security list, `internal`/`db-client`/`mysql` NSGs
+and a closed bastion `prodbastion`; `drift.yml` plans prod too and `plan.yml` has the
+`allow-destroy` guard. Its apply and proofs are owner steps. The region allows one NAT gateway and
+prod holds it; uat/dev egress is open for their briefs (a hub NAT is impossible in OCI, research
+R1). Whether a bastion session works with the empty default list is proved with the first server
+(T048). The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the
 guide's "Build order" section, each milestone through Spec Kit:
@@ -24,6 +31,8 @@ few places — follow the constitution where they differ:
   SSH ingress and no db server.
 - Guide says UAT has "no Tunnel" in one place; every server, uat included, gets its own tunnel
   (constitution III).
+- Guide gives each of prod, uat and dev its own NAT gateway; the region allows only one and prod
+  holds it (spec 003 research R1).
 
 ## What terra is
 

@@ -11,7 +11,7 @@ on:
       root:
         description: Root to apply
         type: choice
-        options: [bootstrap, global]
+        options: [bootstrap, global, prod]
       reviewed_plan:
         description: "Counts from the plan you reviewed on the PR, exactly: 'N to import, N to add, N to change, N to destroy'"
         type: string

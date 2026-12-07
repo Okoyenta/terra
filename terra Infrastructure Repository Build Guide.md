@@ -195,7 +195,7 @@ Ten small modules. Each does one thing, takes plain inputs, and returns ids and 
 
 | Module | Inputs | Creates | Outputs |
 | --- | --- | --- | --- |
-| **network** | `name`, `cidr`, `compartment_id`, `ssh_allowed_cidrs` | VCN (no internet gateway), NAT gateway, service gateway, app subnet and data subnet (both private), route tables, network security groups (`internal`, mysql) | `vcn_id`, `public_subnet_id`, `private_subnet_id`, `nsg_ids` |
+| **network** | `env`, `compartment_id`, `cidr`, `subnets`, `bastion_subnet_key`, `bastion_client_cidrs`, `tags` | VCN (no internet gateway, no peering), NAT gateway, service gateway, private subnets with one route table each, the default security list emptied and the default route table and DHCP options taken over, network security groups (`internal`, `db-client`, `mysql`), a closed bastion (`<env>bastion`) | `vcn_id`, `vcn_cidr`, `subnet_ids`, `nsg_ids`, `nat_gateway_id`, `service_gateway_id`, `bastion_id`, `bastion_client_cidrs` |
 | **server** | `name`, `role`, `env`, `ocpus`, `memory_gb`, `boot_gb`, `subnet_id`, `nsg_ids`, `ssh_public_key`, `availability_domains` | One `VM.Standard.A1.Flex` instance with Ubuntu 24.04 (aarch64), cloud-init that sets hostname and installs nothing else, freeform tags | `id`, `private_ip`, `public_ip`, `name`, `role` |
 | **dns** | `zone_id`, `records` (name, type, content, proxied) | Cloudflare DNS records | record ids |
 | **r2** | `account_id`, `buckets` (name, lifecycle days) | R2 buckets with lifecycle rules that delete old backups | bucket names |
@@ -287,9 +287,9 @@ Visitors reach the app server only through the Tunnel; you and GitHub Actions re
 | prod VCN | 10.10.0.0/16 | All production servers; one NAT gateway for outbound traffic |
 | prod app subnet (private) | 10.10.1.0/24 | `app` server |
 | prod data subnet (private) | 10.10.2.0/24 | `workers`, MySQL HeatWave |
-| uat VCN | 10.20.0.0/16 | The throwaway UAT server; its own NAT gateway |
+| uat VCN | 10.20.0.0/16 | The throwaway UAT server; outbound path decided in the uat brief (the region allows one NAT gateway, held by prod) |
 | uat subnet (private) | 10.20.1.0/24 | `uat` server |
-| dev VCN, one private subnet | 10.30.0.0/16, subnet 10.30.1.0/24 | dev server; its own NAT gateway; no peering to prod |
+| dev VCN, one private subnet | 10.30.0.0/16, subnet 10.30.1.0/24 | dev server; outbound path decided in the dev brief (one NAT gateway per region); no peering to prod |
 
 **Network security groups**
 
@@ -305,7 +305,7 @@ There is no `web` or `ssh` rule. The tunnels are outbound connections, and SSH t
 
 **How updates reach the servers.** There is no jump server, bastion or VPN to run. Each server's Cloudflare Tunnel also carries SSH: terra publishes `ssh-app.appliedintelligent.com` and `ssh-workers.appliedintelligent.com` as SSH routes in the tunnels, with Cloudflare Access in front. From your laptop you run `ssh` with `cloudflared access ssh` as the proxy command and log in once in the browser (your email, a one-time code or GitHub). GitHub Actions does the same with a Cloudflare Access service token, so pons's Ansible reaches the servers with no open port. Cloudflare Zero Trust is [free for teams under 50 users](https://www.cloudflare.com/plans/sase-zero-trust.md). Servers fetch their own OS updates and Docker images outward through the NAT gateway.
 
-**Break-glass access.** If Cloudflare itself is down, use the OCI Bastion service: free, time-limited SSH sessions into the private subnets from a laptop. terra enables it but creates no sessions. (Tailscale was considered and dropped: its free plan is for non-commercial use only.)
+**Break-glass access.** If Cloudflare itself is down, use the OCI Bastion service: free, time-limited SSH sessions into the private subnets from a laptop. terra enables it but creates no sessions. The bastion's allow-list holds a documentation address until an incident; the owner widens it to their own /32 by PR, and the `internal` NSG allows SSH only from the bastion's private address (runbook `bastion-break-glass`). (Tailscale was considered and dropped: its free plan is for non-commercial use only.)
 
 **First boot.** cloud-init does one thing: installs `cloudflared` and starts it with that server's tunnel token, which terra creates and passes in. The server's tunnel comes up within a minute, so even the very first deploy needs no open port. After that, pons owns `cloudflared` upgrades.
 
@@ -470,7 +470,7 @@ Four GitHub Actions workflows. Nobody runs `terraform apply` against `global` or
 | Thing | Pattern | Example |
 | --- | --- | --- |
 | OCI display names | `<env>-<role>` | `prod-app`, `prod-db`, `uat-app` |
-| Network pieces | `<env>-<kind>` | `prod-vcn`, `prod-public`, `prod-nsg-web` |
+| Network pieces | `<env>-<kind>` (bastion: `<env>bastion`, letters and digits only) | `prod-vcn`, `prod-app`, `prod-nsg-internal`, `prodbastion` |
 | Terraform resource names | `this` for the single main resource in a module, otherwise a short noun | `oci_core_instance.this`, `oci_core_subnet.private` |
 | Variables and outputs | snake\_case, units in the name | `memory_gb`, `boot_gb`, `server_private_ips` |
 | R2 buckets | `ai-<purpose>-<env>` | `ai-backups-prod` |

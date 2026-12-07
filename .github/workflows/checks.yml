@@ -66,7 +66,7 @@ jobs:
           out=$(trivy config --quiet --config-check .trivy/checks --check-namespaces user             --raw-config-scanners terraform --severity HIGH,CRITICAL --format json             .trivy/fixtures/public-exposure)
           found=$(echo "$out" | jq -r '[.Results[]?.Misconfigurations[]?.ID] | unique | join(" ")')
           echo "Flagged: $found"
-          for id in TERRA-OCI-001 TERRA-OCI-002 TERRA-OCI-003 TERRA-OCI-004; do
+          for id in TERRA-OCI-001 TERRA-OCI-002 TERRA-OCI-003 TERRA-OCI-004 TERRA-OCI-005 TERRA-OCI-006 TERRA-OCI-007; do
             case " $found " in *" $id "*) ;; *) echo "::error::$id no longer flags the fixture"; exit 1;; esac
           done
 
