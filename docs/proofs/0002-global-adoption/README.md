@@ -7,8 +7,8 @@ Spec 002 (`specs/002-global-budget-domains/`). This file collects the evidence f
 - **Token**: `temp-inventory-2026-12-07`, a custom read-only token created by hand in the
   Cloudflare dashboard (Zone Read, DNS Read, Zone Settings Read, Registrar Domains Read, Account
   API Tokens Read; this account's zones only; TTL ending 2026-12-08). It reached the scripts only
-  through the clipboard and was never printed or saved. **Delete it after T016**, and record the
-  deletion date here: _pending_.
+  through the clipboard and was never printed or saved. Deleted by the owner on 2026-12-07,
+  after T016.
 - **Run**: `scripts/cloudflare-inventory.sh` with `--tenancy` (OCI CLI 3.97.1, owner's profile),
   output in [`inventory-t015.json`](inventory-t015.json). The formal adoption reference is the
   re-run just before PR 3 (T034).
@@ -19,7 +19,7 @@ Spec 002 (`specs/002-global-budget-domains/`). This file collects the evidence f
 | DNS records | 21: 7 A, 3 MX, 8 NS, 3 TXT; 4 proxied; none with a comment or tags |
 | Zone settings | `always_use_https = off`, `min_tls_version = 1.0` |
 | Expected imports for PR 3 | 24 (1 zone + 21 records + 2 settings) |
-| Registration | Not at Cloudflare Registrar: registered at Spaceship (owner, 2026-12-07); DNS only on Cloudflare. Registrar `registrations` list empty, single-domain read 404. Recorded as exception E3 (plan.md) |
+| Registration | Not at Cloudflare Registrar: registered at Spaceship (owner, 2026-12-07); DNS only on Cloudflare. Registrar `registrations` list empty, single-domain read 404. Recorded as exception E3 (plan.md). Owner checked at Spaceship on 2026-12-07: auto-renew on; transfer lock and privacy not yet confirmed |
 | OCI budgets | 0: PR 2 creates the budget, nothing to import |
 
 Findings acted on:
@@ -31,3 +31,16 @@ Findings acted on:
 - `TF_VAR_EVERYDAY_ZONE_IDS` in `identity-plan` and `identity-apply` set to
   `["03ae8100378edd2e7c4174de49984350"]`. PR #9's bootstrap plan with it:
   `0 to import, 2 to add, 0 to change, 0 to destroy`.
+
+## PR 3: adoption
+
+- **Reference inventory**: [`inventory-t015.json`](inventory-t015.json), taken the same day. In place
+  of a separate re-run (T034), the PR plan itself runs the unmanaged-zone and unmanaged-record
+  guards against the live account with the `global-plan` token: a zone or record added since the
+  inventory fails that plan.
+- **Inventory fix**: the T015 inventory wrote `proxied: false` as `null` (`.proxied // null`);
+  the script now keeps `false`. The code uses `proxied = false` for the three unproxied A records.
+- **expected_imports**: 1 zone + 21 records + 2 settings = **24**. The plan must read
+  `24 to import, 0 to add, 0 to change, 0 to destroy`.
+- **Registration**: not checked, exception E3 (Spaceship).
+- **After apply** (T039, owner): fresh plan `No changes.`, `dig` per record, sites load, test email.
