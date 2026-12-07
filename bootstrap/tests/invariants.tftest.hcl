@@ -24,6 +24,10 @@ variables {
     "Zone Write"                           = "00000000000000000000000000000008"
     "Account API Tokens Read"              = "00000000000000000000000000000009"
     "Workers R2 Storage Bucket Item Write" = "00000000000000000000000000000010"
+    "Registrar: Domains Read"              = "00000000000000000000000000000011"
+    "Zone Read"                            = "00000000000000000000000000000012"
+    "DNS Read"                             = "00000000000000000000000000000013"
+    "Zone Settings Read"                   = "00000000000000000000000000000014"
   }
   tenancy_ocid          = "ocid1.tenancy.oc1..mock"
   region                = "eu-frankfurt-1"
@@ -175,4 +179,45 @@ run "identity_can_read_the_memberships_it_manages" {
     condition     = contains(module.identity["terraform-identity"].policy_statements, "Allow group terraform-identity to read groups in tenancy")
     error_message = "terraform-identity must read groups unconditionally, or every membership refreshes as deleted."
   }
+}
+
+# Spec 002 FR-019 / FR-020: the global-plan token stays read-only, and the everyday (write) token
+# never gains Registrar rights.
+run "global_plan_token_is_planned" {
+  command = plan
+
+  assert {
+    condition     = contains(keys(module.cloudflare_token), "global-plan")
+    error_message = "bootstrap must issue the read-only global-plan token."
+  }
+}
+
+run "rejects_write_group_on_global_plan_token" {
+  command = plan
+
+  variables {
+    global_plan_zone_permissions = ["Zone Read", "DNS Write"]
+  }
+
+  expect_failures = [var.global_plan_zone_permissions]
+}
+
+run "rejects_write_account_group_on_global_plan_token" {
+  command = plan
+
+  variables {
+    global_plan_account_permissions = ["Registrar: Domains Write"]
+  }
+
+  expect_failures = [var.global_plan_account_permissions]
+}
+
+run "rejects_registrar_on_everyday_token" {
+  command = plan
+
+  variables {
+    everyday_account_permissions = ["Cloudflare Tunnel Write", "Registrar: Domains Write"]
+  }
+
+  expect_failures = [var.everyday_account_permissions]
 }

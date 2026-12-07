@@ -23,6 +23,19 @@ locals {
           resources         = { for z in var.everyday_zone_ids : "com.cloudflare.api.account.zone.${z}" => "*" }
         },
       ]
+      # Read-only token for everyday plans and the drift check (spec 002 FR-020, research.md R6).
+      # It reads every zone in the account, so a zone added by hand is seen, and Registrar, so
+      # registration settings can be verified. Account-owned, so "all zones" means this account's.
+      "global-plan" = [
+        {
+          permission_groups = var.global_plan_account_permissions
+          resources         = local.cf_account_resource
+        },
+        {
+          permission_groups = var.global_plan_zone_permissions
+          resources         = { "com.cloudflare.api.account.zone.*" = "*" }
+        },
+      ]
       # Lets the identity-plan job refresh issued tokens without ever holding the token-creator.
       "bootstrap-plan" = [
         {

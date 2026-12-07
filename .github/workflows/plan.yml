@@ -49,6 +49,9 @@ jobs:
       TF_VAR_everyday_zone_ids: ${{ secrets.TF_VAR_EVERYDAY_ZONE_IDS }}
       TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # Same read-only token, as a variable: global verifies registration settings with it (spec 002
+      # research.md R6). Unset for bootstrap, which does not declare it.
+      TF_VAR_cloudflare_read_token: ${{ secrets.CLOUDFLARE_READ_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

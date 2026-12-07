@@ -1,8 +1,8 @@
 # Applies a root from main only when the owner starts it by hand (constitution VI, Active
 # Exception "approval by dispatch"): GitHub's free plan has no required reviewers on private
 # repositories, so starting this workflow is the approval. The owner types the counts of the plan
-# they reviewed on the pull request; the job re-plans and refuses to apply unless the counts match
-# exactly (FR-024, FR-025).
+# they reviewed on the pull request, imports included; the job re-plans and refuses to apply
+# unless the counts match exactly (FR-024, FR-025).
 name: apply
 
 on:
@@ -11,9 +11,9 @@ on:
       root:
         description: Root to apply
         type: choice
-        options: [bootstrap]
+        options: [bootstrap, global]
       reviewed_plan:
-        description: "Counts from the plan you reviewed on the PR, exactly: 'N to add, N to change, N to destroy'"
+        description: "Counts from the plan you reviewed on the PR, exactly: 'N to import, N to add, N to change, N to destroy'"
         type: string
         required: true
       replace:
@@ -46,6 +46,9 @@ jobs:
       TF_VAR_everyday_zone_ids: ${{ secrets.TF_VAR_EVERYDAY_ZONE_IDS }}
       TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # Read-only token: global verifies registration settings with it, so the write token needs no
+      # Registrar rights (spec 002 research.md R6). Unset for bootstrap.
+      TF_VAR_cloudflare_read_token: ${{ secrets.CLOUDFLARE_READ_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -102,10 +105,12 @@ jobs:
           terraform -chdir="$ROOT_DIR" show -no-color tfplan > "$RUNNER_TEMP/plan.txt"
           scripts/plan-comment.sh "${{ inputs.root }}" < "$RUNNER_TEMP/plan.txt" > "$RUNNER_TEMP/summary.md"
           cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
-          now="$(grep -oE '[0-9]+ to add, [0-9]+ to change, [0-9]+ to destroy' "$RUNNER_TEMP/summary.md" | head -1)"
-          want="$(echo "$REVIEWED" | grep -oE '[0-9]+ to add, [0-9]+ to change, [0-9]+ to destroy' | head -1)"
+          # All four numbers, imports included (spec 002 research.md R8).
+          pattern='[0-9]+ to import, [0-9]+ to add, [0-9]+ to change, [0-9]+ to destroy'
+          now="$(grep -oE "$pattern" "$RUNNER_TEMP/summary.md" | head -1)"
+          want="$(echo "$REVIEWED" | grep -oE "$pattern" | head -1)"
           if [[ -z "$want" ]]; then
-            echo "::error::reviewed_plan must read 'N to add, N to change, N to destroy' (got: '$REVIEWED')."; exit 1
+            echo "::error::reviewed_plan must read 'N to import, N to add, N to change, N to destroy' (got: '$REVIEWED')."; exit 1
           fi
           if [[ -z "$now" ]]; then
             echo "Plan has no changes; nothing to apply."; echo "NOTHING_TO_APPLY=1" >> "$GITHUB_ENV"; exit 0

@@ -11,6 +11,7 @@ locals {
     "app-storage-prod"             = "prod vault secret pons-media-prod-s3"
     "app-storage-staging"          = "prod vault secret pons-media-staging-s3"
     "cloudflare:everyday"          = "GitHub environment everyday-apply"
+    "cloudflare:global-plan"       = "GitHub environments everyday-plan and everyday-apply"
     "cloudflare:bootstrap-plan"    = "GitHub environment identity-plan"
     "cloudflare:pages-deploy"      = "fabrica CI secrets"
     "cloudflare:r2-backup-prod"    = "prod vault secret pons-r2-backup-prod"
@@ -52,6 +53,12 @@ output "pons_secret_ids" {
 output "everyday_cloudflare_token" {
   description = "Everyday Cloudflare token; the owner copies it into GitHub environment everyday-apply."
   value       = module.cloudflare_token["everyday"].value
+  sensitive   = true
+}
+
+output "global_plan_cloudflare_token" {
+  description = "Read-only Cloudflare token; the owner copies it into everyday-plan (CLOUDFLARE_API_TOKEN, CLOUDFLARE_READ_TOKEN) and everyday-apply (CLOUDFLARE_READ_TOKEN)."
+  value       = module.cloudflare_token["global-plan"].value
   sensitive   = true
 }
 

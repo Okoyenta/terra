@@ -37,7 +37,7 @@ pons.
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | account\_id | Cloudflare account id; tokens are account-owned, not tied to a person (data-model.md Cloudflare token.owner). | `string` | n/a | yes |
-| name | Token name: everyday, bootstrap-plan, r2-backup-prod, r2-backup-staging or pages-deploy (data-model.md Cloudflare token.name). | `string` | n/a | yes |
+| name | Token name: everyday, global-plan, bootstrap-plan, r2-backup-prod, r2-backup-staging or pages-deploy (data-model.md Cloudflare token.name). | `string` | n/a | yes |
 | policies | Allow-policies: permission group names (looked up by name) and the resources they apply to (data-model.md Cloudflare token.policies). | <pre>list(object({<br/>    permission_groups = list(string)<br/>    resources         = map(string)<br/>  }))</pre> | n/a | yes |
 | tags | Freeform tags for the vault secret; must include `env` and `stack`. | `map(string)` | n/a | yes |
 | permission\_group\_ids | Optional map of permission group name to id. Leave null to look the ids up by name (normal use); set it to pin ids. | `map(string)` | `null` | no |
@@ -52,5 +52,5 @@ pons.
 | id | Token id. |
 | rotate\_by | When the token is next replaced (RFC 3339). |
 | secret\_id | OCID of the vault secret holding R2 credentials, or null. |
-| value | Token value. Only the everyday and pages-deploy tokens are read from this output. |
+| value | Token value. Read only for tokens the owner delivers by hand (everyday, global-plan, bootstrap-plan, pages-deploy); R2 tokens reach their consumer through the vault. |
 <!-- END_TF_DOCS -->

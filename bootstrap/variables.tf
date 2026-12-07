@@ -59,6 +59,11 @@ variable "everyday_account_permissions" {
     "Workers R2 Storage Write",
     "Pages Write",
   ]
+
+  validation {
+    condition     = !anytrue([for p in var.everyday_account_permissions : startswith(p, "Registrar")])
+    error_message = "The everyday token must not hold Registrar rights; registration settings are verified with the read-only global-plan token (spec 002 FR-019, research.md R1)."
+  }
 }
 
 variable "everyday_zone_permissions" {
@@ -69,6 +74,32 @@ variable "everyday_zone_permissions" {
     "Zone Settings Write",
     "Zone Write",
   ]
+}
+
+variable "global_plan_account_permissions" {
+  type        = list(string)
+  description = "Account-level permission groups for the read-only global-plan token (spec 002 FR-020). Read groups only."
+  default     = ["Registrar: Domains Read"]
+
+  validation {
+    condition     = length(var.global_plan_account_permissions) > 0 && alltrue([for p in var.global_plan_account_permissions : endswith(p, " Read")])
+    error_message = "The global-plan token is read-only: every permission group must end in \" Read\"."
+  }
+}
+
+variable "global_plan_zone_permissions" {
+  type        = list(string)
+  description = "Zone-level permission groups for the read-only global-plan token, applied to every zone in the account."
+  default = [
+    "Zone Read",
+    "DNS Read",
+    "Zone Settings Read",
+  ]
+
+  validation {
+    condition     = length(var.global_plan_zone_permissions) > 0 && alltrue([for p in var.global_plan_zone_permissions : endswith(p, " Read")])
+    error_message = "The global-plan token is read-only: every permission group must end in \" Read\"."
+  }
 }
 
 variable "cloudflare_permission_group_ids" {
