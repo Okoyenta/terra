@@ -1,0 +1,63 @@
+# Proof 0001: bootstrap first run and scope
+
+Spec 001 (FR-028, SC-001 to SC-008). Sections are filled in as each owner step is done.
+
+## First run (T046)
+
+- **Date:** 2026-12-06 to 2026-12-07
+- **Where:** owner's laptop, owner's `DEFAULT` OCI profile, local state; Terraform 1.15.5,
+  oracle/oci 9.15.0, cloudflare 5.30.0, time 0.14.2
+- **Tenancy:** home region `eu-frankfurt-1`; upgraded from Free Tier to Pay As You Go on
+  2026-12-07 (see "Limits" below)
+- **Result:** 95 resources under management; a fresh plan then showed `No changes.`
+
+| Resource type | Count |
+|---|---|
+| `oci_identity_compartment` (`ai`, `ai/prod`, `ai/uat`, `ai/dev`, `terraform`) | 5 |
+| `oci_objectstorage_bucket` (state stores; `NoPublicAccess`, versioning `Enabled`) | 3 |
+| `oci_monitoring_alarm` (state-store growth, WARNING) | 3 |
+| `oci_ons_notification_topic` / `oci_ons_subscription` (email confirmed by the owner) | 1 / 1 |
+| `oci_kms_vault` (`DEFAULT`) / `oci_kms_key` (`SOFTWARE`) | 3 / 3 |
+| `oci_identity_user` / `oci_identity_group` / `oci_identity_user_group_membership` | 9 / 9 / 9 |
+| `oci_identity_user_capabilities_management` | 9 |
+| `oci_identity_api_key` (public halves from `bootstrap/keys/`) | 7 |
+| `oci_identity_customer_secret_key` (media storage) | 2 |
+| `oci_identity_policy` (9 identities + 3 server rules; no `manage all-resources in tenancy`) | 12 |
+| `oci_identity_dynamic_group` (`prod-servers`, `uat-servers`, `dev-servers`) | 3 |
+| `oci_vault_secret` (media and R2 backup keys, prod vault) | 4 |
+| `cloudflare_account_token` (everyday, bootstrap-plan, pages-deploy, r2-backup-prod, r2-backup-staging) | 5 |
+| `time_rotating` | 7 |
+| **Total** | **95** |
+
+### What the first real run uncovered (all fixed in code)
+
+| Problem | Cause | Fix |
+|---|---|---|
+| Plan: "Duplicate object key" on Cloudflare permission groups | Seven group names exist at both account and zone level | `cloudflare-token` picks the group whose scope matches each policy's resources (`b17fa59`) |
+| 9 users: "The primary email must be specified" | The tenancy uses Identity Domains, which require an email on every user | Each user gets a `+<name>` tag of the alert address (`afcb1b7`) |
+| 3 server policies: "Compartment ai:prod does not exist" | Policies name compartments by path, so Terraform created them before the compartments were visible | `server_identity` depends on the compartments (`afcb1b7`) |
+| uat and dev vaults: `LimitExceeded` | Free Tier allows 1 virtual vault per region | Owner upgraded to Pay As You Go (limit 10); design unchanged |
+| `dev-operator` membership: 409 duplicate member | OCI's create call timed out, the provider's retry found it already done | Adopted with a one-off `import` block (owner-approved), then the block was removed |
+
+### Limits (Pay As You Go, read 2026-12-07)
+
+Relevant to later briefs: A1 250 OCPU / 1,666 GB per AD; block storage 61,440 GB per AD;
+VCNs 50; **NAT gateways 1 per region** (owner chose to design around it rather than request more);
+internet gateways 1 (unused); MySQL HeatWave free 1 (AD-1 only); virtual vaults 10; alarms 500.
+Always Free still caps A1 at 4 OCPU / 24 GB and volumes at 200 GB in total; usage beyond is billed.
+
+## State moved to its store (T047)
+
+_To do._
+
+## Stores private and versioned (T048)
+
+_To do._
+
+## Lock (T056)
+
+_To do._
+
+## Scope proof (T059)
+
+_To do._
