@@ -79,11 +79,14 @@ while IFS= read -r zone; do
     settings="$(jq -c --arg k "$s" --argjson b "$body" '. + {($k): (if $b.success then $b.result.value else null end)}' <<<"$settings")"
   done
 
-  # A domain not at Cloudflare Registrar (or an extension without these settings) reads as null.
-  reg_body="$(cf_get "/accounts/${account_id}/registrar/domains/${zname}" || true)"
+  # Registrar "registrations" API (the older registrar/domains endpoint reached end of life on
+  # 2026-09-27 and returns no settings). A domain not at Cloudflare Registrar ("Domain not found")
+  # reads as null. privacy_mode is "off" or "redaction"; status should be "active".
+  reg_body="$(cf_get "/accounts/${account_id}/registrar/registrations/${zname}" || true)"
   [[ -n "$reg_body" ]] || reg_body='{}'
   registration="$(jq -c 'if (.success // false) and (.result != null)
-      then {auto_renew: .result.auto_renew, locked: .result.locked, privacy: .result.privacy}
+      then {auto_renew: .result.auto_renew, locked: .result.locked,
+            privacy_mode: .result.privacy_mode, status: .result.status, expires_at: .result.expires_at}
       else null end' <<<"$reg_body" 2>/dev/null || echo null)"
 
   zones_out="$(jq -c \

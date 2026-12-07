@@ -42,7 +42,7 @@ Lives in: `modules/budget`, called once by `stacks/global`.
 | records | map(Record) | every record in the inventory |
 | unmanaged_record_exceptions | list(string) | record keys left outside code by recorded exception; default `[]` |
 
-**Registration**: `auto_renew` bool, `locked` bool, `privacy` bool, verified against the Registrar
+**Registration**: `auto_renew` bool, `locked` bool, `privacy_mode` (`off` or `redaction`), verified against the Registrar
 API in every plan (R1).
 
 **Record** (map key = stable, readable slug, for example `mx-1`, `txt-spf`, `cname-www`):
@@ -70,7 +70,7 @@ Lives in: one `stacks/global/domain_<name_with_underscores>.tf` locals file per 
 JSON written by `scripts/cloudflare-inventory.sh`, committed as
 `docs/proofs/0002-global-adoption/inventory.json`:
 `{ taken_at, account_id, zones: [ { id, name, type, status, settings: {always_use_https,
-min_tls_version}, registration: {auto_renew, locked, privacy} | null, records: [ {id, name, type,
+min_tls_version}, registration: {auto_renew, locked, privacy_mode, status, expires_at} | null, records: [ {id, name, type,
 content, data, ttl, proxied, priority, comment, tags} ] } ], oci_budgets: [ {id, display_name} ] }`.
 
 Derived counts: `zones`, `records`, `settings = 2 × zones`, and `expected_imports = zones +

@@ -10,7 +10,7 @@ repository docs on `main` (latest release v5.30.0) on 2026-12-07.
   none). The constitution pins Cloudflare to v5, and one root cannot use two major versions of the
   same provider.
 - **Decision (approved by the owner 2026-12-07, spec delta D1)**: declare each domain's wanted
-  registration settings (`auto_renew`, `locked`, `privacy`) in code and **verify them in every
+  registration settings (`auto_renew`, `locked`, `privacy_mode`) in code and **verify them in every
   plan**. Plans read the Registrar API with the read-only token through the `hashicorp/http` data
   source, and a `precondition` fails the plan on any difference. Pull-request plans, applies and the
   weekly drift check therefore all catch a hand change. Changing a setting at all — including the
@@ -30,6 +30,14 @@ repository docs on `main` (latest release v5.30.0) on 2026-12-07.
     brief needs.
   - *Drop the requirement*: this leaves auto-renew unwatched. An expired domain takes email and
     sites down, so this is the costliest failure in the brief.
+
+- **Endpoint (found in T015, 2026-12-07)**: Cloudflare's old `registrar/domains/{name}` endpoint
+  reached end of life on 2026-09-27 and no longer returns the settings. The read is
+  `GET /accounts/{account_id}/registrar/registrations/{domain}`. It returns `auto_renew`, `locked`,
+  `privacy_mode` (`off` or `redaction`), `status` and `expires_at`, under the permission group
+  `Registrar Domains Read`. The new API also lists a `PATCH` on the same path. If its body proves
+  to accept these fields, a later change can write them through a reviewed mechanism, which would
+  end exception E1 sooner. That is still not a Terraform resource, so E1 stands for now.
 
 ## R2 — Adopting zones and records with zero changes
 

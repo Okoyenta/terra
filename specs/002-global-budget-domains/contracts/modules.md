@@ -55,7 +55,7 @@ Import blocks are **not** in the module. They sit in `stacks/global/imports.tf` 
 | Input | Type | Validation |
 |---|---|---|
 | `account_id` | string | 32 hex |
-| `domains` | map(object({ registration = optional(object({ auto_renew = bool, locked = bool, privacy = bool })) })) | keys lower-case FQDN |
+| `domains` | map(object({ registration = optional(object({ auto_renew = bool, locked = bool, privacy_mode = string })) })) | keys lower-case FQDN |
 | `registration_exceptions` | list(string) | domain names whose registration is not checked (recorded exception) |
 | `cloudflare_read_token` | string, sensitive | non-empty |
 
@@ -64,11 +64,11 @@ Import blocks are **not** in the module. They sit in `stacks/global/imports.tf` 
 | `domain_names` | sorted list of managed domain names |
 
 Reads: `cloudflare_zones` (account filter); `http` GET
-`https://api.cloudflare.com/client/v4/accounts/<account_id>/registrar/domains/<name>` per domain
+`https://api.cloudflare.com/client/v4/accounts/<account_id>/registrar/registrations/<name>` per domain
 with a registration, `Authorization: Bearer <read token>`. Preconditions fail when:
 
 - a live zone is not in `domains` (unmanaged zone);
-- a registrar response is not `success`, or its `auto_renew`/`locked`/`privacy` differ from code.
+- a registrar response is not `success`, or its `auto_renew`/`locked`/`privacy_mode` differ from code, or its `status` is not `active`.
   The error names the domain and the field, never the token.
 
 Writes: nothing (R1).
