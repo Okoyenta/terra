@@ -27,6 +27,10 @@
   D1: two read-only plan identities and `*-plan` environments (FR-011, FR-012, FR-025). D2: pons
   may also read instances and VNICs in the environment compartments (FR-017). D3: bucket-to-bucket
   denial for the media-storage and R2 keys is proven in briefs 7 and 8 (US4 scenario 5, FR-028).
+- Q: GitHub's free plan has no required reviewers or branch protection on private repositories;
+  how are applies approved? (2026-12-07) → A: The owner starts `apply` by hand on `main` and types
+  the counts of the plan reviewed on the pull request; the apply refuses unless its fresh plan
+  matches. Recorded as a constitution Active Exception (VI) until reviewers are available.
 
 ## Scope & Impact *(required by the constitution)*
 
@@ -296,8 +300,9 @@ old key is rejected.
 - **FR-023**: Every pull request MUST get a posted plan for each affected stack, with secrets
   masked.
 - **FR-024**: Applies to `bootstrap`, `global`, `prod` and `dev` MUST run only in CI, only from the
-  main branch, and only after the owner approves in the approval environment that holds that
-  stack's credential.
+  main branch, and only after the owner approves. While the repository cannot use required
+  reviewers (constitution VI, Active Exception), the approval is the owner starting the apply by
+  hand with the counts of the plan they reviewed; the apply MUST refuse when its plan differs.
 - **FR-025**: There MUST be separate approval environments per credential: identity apply and
   identity plan (bootstrap only), everyday apply and everyday plan (global, prod, dev), uat and dev
   operator. Each holds only its own credential. Plan environments hold read-only credentials and

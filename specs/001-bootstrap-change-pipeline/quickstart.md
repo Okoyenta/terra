@@ -57,7 +57,8 @@ token into `everyday-apply`, the `pages_deploy_token` into fabrica; delete local
 ## 5. Prove the pipeline (US2, US3)
 
 Open a PR changing one bootstrap description. Expected: plan comment shows `1 to change`; after
-merge `apply.yml` waits for approval in `identity-apply`; rejecting it leaves the change unapplied.
+merge, nothing is applied until the owner starts `apply.yml` with `reviewed_plan` =
+`0 to add, 1 to change, 0 to destroy`; starting it with other counts applies nothing.
 
 ## 6. Prove the lock (FR-028a, SC-005)
 

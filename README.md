@@ -19,8 +19,10 @@ servers is `pons`, application code is `fabrica`. Rules: [constitution](.specify
 
 1. Open a pull request. `checks` runs fmt, validate, tflint, trivy, terraform-docs and the
    plan-and-mock tests; `plan` posts a plan for every affected root with read-only credentials.
-2. Merge. `apply` plans again, waits for the owner's approval in the root's environment, checks
-   the plan matches the reviewed one, and applies it. Nothing is applied from a laptop after the
+2. Merge once `checks` passes, then start the apply: **Actions → apply → Run workflow** on `main`,
+   choose the root, and type the counts from the plan you reviewed (for example
+   `2 to add, 0 to change, 0 to destroy`). Starting it is the approval; it re-plans and applies
+   only if the counts match. Nothing is applied from a laptop after the
    first bootstrap run.
 
 ## Checks and tests locally
@@ -41,6 +43,10 @@ Yearly, and **immediately** on suspected exposure: rotate first, before anything
 | Media-storage S3 keys (`app-storage-*`) | prod vault, read by pons | Run `apply` (workflow_dispatch, root `bootstrap`) with `replace` = `module.identity["app-storage-prod"].oci_identity_customer_secret_key.this[0]`; the vault secret updates in the same apply; re-run pons. At most 2 keys per user. |
 | Cloudflare tokens (`everyday`, `bootstrap-plan`, `r2-backup-*`, `pages-deploy`) | GitHub env / prod vault / fabrica | Run `apply` with `replace` = `module.cloudflare_token["<name>"].cloudflare_account_token.this`; R2 keys update in the vault; copy `everyday` / `bootstrap-plan` / `pages-deploy` from `terraform output -raw` into their holder. |
 | Token-creator | `identity-apply` | Roll it in the Cloudflare dashboard; update `CLOUDFLARE_API_TOKEN` in `identity-apply`. |
+
+A `replace` run has no pull-request plan to copy counts from: start it with `reviewed_plan` =
+`0 to add, 0 to change, 0 to destroy`. It refuses and shows the real plan in its job summary;
+check it, then start it again with those counts.
 
 Issued keys and tokens also rotate on their own after 365 days: the yearly replacement appears in
 a reviewed bootstrap plan. `terraform output key_inventory` lists every key with its created and

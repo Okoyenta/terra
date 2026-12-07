@@ -28,13 +28,16 @@
 
 ## `apply.yml`
 
-- **Triggers**: `push` to `main`; `workflow_dispatch` with inputs `root` (choice) and `replace`
-  (optional, newline-separated resource addresses, only for `bootstrap`).
-- **Environment**: `identity-apply` (bootstrap), `everyday-apply` (global, prod, dev). Both:
-  owner is a required reviewer, deployment branch `main` only.
+- **Trigger**: `workflow_dispatch` only, by the owner, on `main` (constitution VI, Active
+  Exception). Inputs: `root` (choice), `reviewed_plan` (required: the counts of the plan reviewed
+  on the PR, `N to add, N to change, N to destroy`), `replace` (optional, newline-separated
+  resource addresses, only for `bootstrap`).
+- **Environment**: `identity-apply` (bootstrap), `everyday-apply` (global, prod, dev); deployment
+  branch `main` only. No required reviewer while the plan lacks it; starting the run is the approval.
 - **Commands**: plan to a file (with `-replace=<addr>` for each `replace` input), show it in the
-  job summary, wait for approval (the environment gate is on the apply job), then
-  `terraform apply tfplan`. Never `-auto-approve` without the saved plan; never `-target`.
+  job summary, refuse unless its counts equal `reviewed_plan` (a plan with no changes applies
+  nothing), then `terraform apply tfplan`. Never `-auto-approve` without the saved plan; never
+  `-target`.
 - **Concurrency**: shared with `plan.yml` per root.
 
 ## `scope-proof.yml`

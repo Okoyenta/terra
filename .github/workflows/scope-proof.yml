@@ -1,5 +1,5 @@
 # One-off proof that every CI credential is denied just outside its scope and allowed inside it
-# (FR-028c). Run from main; approve the gated jobs. Commit the summaries to
+# (FR-028c). Run from main (starting it is the approval). Commit the summaries to
 # docs/proofs/0001-bootstrap-scope.md. pons is proved from the owner's laptop with pons's key.
 name: scope-proof
 

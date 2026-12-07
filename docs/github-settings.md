@@ -5,6 +5,10 @@ quickstart (research.md R13). Change them only on purpose, and note the change i
 
 ## Branch protection on `main`
 
+Not available: GitHub's free plan has no branch protection on private repositories (constitution VI,
+Active Exception). Until then, by discipline: change `main` only by pull request, and merge only
+when `checks` has passed. When the repository can use it, set:
+
 - Require a pull request before merging.
 - Require status check `checks / checks` to pass.
 - Block force pushes and deletion; include administrators.
@@ -18,12 +22,16 @@ quickstart (research.md R13). Change them only on purpose, and note the change i
 
 Each environment holds exactly one OCI credential (data-model.md Approval environment).
 
+Required reviewers are not available on this repository's plan (constitution VI, Active
+Exception): no environment has one. Applies are approved by starting `apply.yml` by hand with the
+reviewed plan's counts. Restore the reviewers marked "(owner)" when the plan allows.
+
 | Environment | Required reviewer | Deployment branches | Secrets |
 |---|---|---|---|
 | `everyday-plan` | none | all branches | OCI set for `terraform-ci-plan` |
-| `everyday-apply` | owner | `main` only | OCI set for `terraform-ci`; `CLOUDFLARE_API_TOKEN` = `everyday` token |
-| `identity-plan` | owner | all branches | OCI set for `terraform-identity-plan`; `CLOUDFLARE_API_TOKEN` = `bootstrap-plan` token; bootstrap variables |
-| `identity-apply` | owner | `main` only | OCI set for `terraform-identity`; `CLOUDFLARE_API_TOKEN` = token-creator; bootstrap variables |
+| `everyday-apply` | none (owner) | `main` only | OCI set for `terraform-ci`; `CLOUDFLARE_API_TOKEN` = `everyday` token |
+| `identity-plan` | none (owner) | all branches | OCI set for `terraform-identity-plan`; `CLOUDFLARE_API_TOKEN` = `bootstrap-plan` token; bootstrap variables |
+| `identity-apply` | none (owner) | `main` only | OCI set for `terraform-identity`; `CLOUDFLARE_API_TOKEN` = token-creator; bootstrap variables |
 | `uat` | none (triggering the uat workflow is the approval) | all branches | OCI set for `terraform-uat` |
 | `dev-operator` | none | `main` only | OCI set for `dev-operator` |
 

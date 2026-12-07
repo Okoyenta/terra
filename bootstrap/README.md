@@ -74,12 +74,11 @@ In the same session as the first run:
 2. `terraform -chdir=bootstrap init -migrate-state -backend-config="namespace=<ns>" -backend-config="region=<region>" -backend-config="config_file_profile=DEFAULT"`
 3. `terraform -chdir=bootstrap plan` must say `No changes.`
 4. Fill the GitHub environments (private keys, the `everyday`, `bootstrap-plan` tokens from
-   `terraform output -raw …`), open the PR with `backend.tf`, approve the `identity-plan` run:
-   it must post `No changes.`
+   `terraform output -raw …`), open the PR with `backend.tf`: its `identity-plan` run must post `No changes.`
 5. Only then delete `bootstrap/terraform.tfstate*`, `first.tfplan` and the local private keys.
 
-From now on bootstrap changes only through a PR, the posted plan and your approval in
-`identity-apply`.
+From now on bootstrap changes only through a PR and its posted plan, then an apply you start by
+hand on `main` with that plan's counts (README "How a change happens").
 
 ## If the local state is lost before the move
 

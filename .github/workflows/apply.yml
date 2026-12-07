@@ -1,18 +1,21 @@
-# Applies merged changes from main only, after the owner approves in the environment that holds
-# the root's write credential (FR-024, FR-025). A read-only plan job runs first so the owner can
-# see what will change before approving; the apply job re-plans and refuses to continue if its
-# plan differs from the reviewed one.
+# Applies a root from main only when the owner starts it by hand (constitution VI, Active
+# Exception "approval by dispatch"): GitHub's free plan has no required reviewers on private
+# repositories, so starting this workflow is the approval. The owner types the counts of the plan
+# they reviewed on the pull request; the job re-plans and refuses to apply unless the counts match
+# exactly (FR-024, FR-025).
 name: apply
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       root:
         description: Root to apply
         type: choice
         options: [bootstrap]
+      reviewed_plan:
+        description: "Counts from the plan you reviewed on the PR, exactly: 'N to add, N to change, N to destroy'"
+        type: string
+        required: true
       replace:
         description: "Rotate now: resource addresses to replace, one per line (bootstrap only; see README 'Rotating keys')"
         type: string
@@ -22,131 +25,20 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: tfstate-${{ inputs.root }}
+  cancel-in-progress: false
+
 jobs:
-  detect:
-    runs-on: ubuntu-24.04
-    outputs:
-      roots: ${{ steps.roots.outputs.roots }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - id: roots
-        env:
-          BEFORE: ${{ github.event.before }}
-          INPUT_ROOT: ${{ inputs.root }}
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            echo "roots=[\"${INPUT_ROOT}\"]" >> "$GITHUB_OUTPUT"
-          else
-            echo "roots=$(scripts/changed-roots.sh "$BEFORE" "$GITHUB_SHA")" >> "$GITHUB_OUTPUT"
-          fi
-
-  plan:
-    needs: detect
-    if: needs.detect.outputs.roots != '[]'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        root: ${{ fromJSON(needs.detect.outputs.roots) }}
-    environment: ${{ matrix.root == 'bootstrap' && 'identity-plan' || 'everyday-plan' }}
-    concurrency:
-      group: tfstate-${{ matrix.root }}
-      cancel-in-progress: false
-    env:
-      TF_IN_AUTOMATION: "true"
-      TF_INPUT: "false"
-      ROOT_DIR: ${{ matrix.root == 'bootstrap' && 'bootstrap' || format('stacks/{0}', matrix.root) }}
-      TF_VAR_oci_profile: CI
-      TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
-      TF_VAR_region: ${{ secrets.OCI_REGION }}
-      TF_VAR_cloudflare_account_id: ${{ secrets.TF_VAR_CLOUDFLARE_ACCOUNT_ID }}
-      TF_VAR_everyday_zone_ids: ${{ secrets.TF_VAR_EVERYDAY_ZONE_IDS }}
-      TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Read Terraform version
-        id: tfver
-        run: echo "version=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
-
-      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
-        with:
-          terraform_version: ${{ steps.tfver.outputs.version }}
-          terraform_wrapper: false
-
-      - name: OCI credentials
-        run: scripts/ci-oci-config.sh
-        env:
-          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
-          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
-          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
-          OCI_REGION: ${{ secrets.OCI_REGION }}
-          OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
-
-      - name: init
-        run: >
-          terraform -chdir="$ROOT_DIR" init -input=false
-          -backend-config="namespace=${{ secrets.OCI_NAMESPACE }}"
-          -backend-config="region=${{ secrets.OCI_REGION }}"
-          -backend-config="config_file_profile=CI"
-
-      - name: plan
-        env:
-          REPLACE: ${{ inputs.replace }}
-        run: |
-          args=()
-          while IFS= read -r addr; do
-            addr="$(echo "$addr" | xargs)"
-            [[ -z "$addr" ]] && continue
-            # Only resource addresses inside bootstrap's modules, nothing else.
-            if [[ "$ROOT_DIR" != "bootstrap" || ! "$addr" =~ ^module\.[a-z_]+(\[\"[a-z0-9-]+\"\])?(\.module\.[a-z_]+)?\.[a-z_]+\.[a-z_]+(\[[0-9]+\])?$ ]]; then
-              echo "::error::Refusing replace address: $addr"; exit 1
-            fi
-            args+=("-replace=$addr")
-          done <<<"$REPLACE"
-          terraform -chdir="$ROOT_DIR" plan -input=false -no-color -lock-timeout=5m "${args[@]}" -out=tfplan
-
-      - name: Summarise
-        id: comment
-        run: |
-          terraform -chdir="$ROOT_DIR" show -no-color tfplan > "$RUNNER_TEMP/plan.txt"
-          scripts/plan-comment.sh "${{ matrix.root }}" < "$RUNNER_TEMP/plan.txt" >> "$GITHUB_STEP_SUMMARY"
-          mkdir -p "$RUNNER_TEMP/reviewed"
-          grep -oE '[0-9]+ to add, [0-9]+ to change, [0-9]+ to destroy' "$GITHUB_STEP_SUMMARY" | tail -1 > "$RUNNER_TEMP/reviewed/counts.txt"
-
-      # Counts only (no plan content), so the apply job can prove it applies what was reviewed.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: reviewed-counts-${{ matrix.root }}
-          path: ${{ runner.temp }}/reviewed/counts.txt
-          retention-days: 7
-
-      - name: Remove credentials and plan
-        if: always()
-        run: rm -f "$RUNNER_TEMP/oci_api_key.pem" "$HOME/.oci/config" "$ROOT_DIR/tfplan" "$RUNNER_TEMP/plan.txt"
-
   apply:
-    needs: [detect, plan]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    strategy:
-      fail-fast: true
-      max-parallel: 1
-      matrix:
-        root: ${{ fromJSON(needs.detect.outputs.roots) }}
-    # The owner approves here; these environments accept deployments from main only.
-    environment: ${{ matrix.root == 'bootstrap' && 'identity-apply' || 'everyday-apply' }}
-    concurrency:
-      group: tfstate-${{ matrix.root }}
-      cancel-in-progress: false
+    # These environments hold the write credentials and accept deployments from main only.
+    environment: ${{ inputs.root == 'bootstrap' && 'identity-apply' || 'everyday-apply' }}
     env:
       TF_IN_AUTOMATION: "true"
       TF_INPUT: "false"
-      ROOT_DIR: ${{ matrix.root == 'bootstrap' && 'bootstrap' || format('stacks/{0}', matrix.root) }}
+      ROOT_DIR: ${{ inputs.root == 'bootstrap' && 'bootstrap' || format('stacks/{0}', inputs.root) }}
       TF_VAR_oci_profile: CI
       TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
       TF_VAR_region: ${{ secrets.OCI_REGION }}
@@ -201,25 +93,28 @@ jobs:
           done <<<"$REPLACE"
           terraform -chdir="$ROOT_DIR" plan -input=false -no-color -lock-timeout=5m "${args[@]}" -out=tfplan
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: reviewed-counts-${{ matrix.root }}
-          path: ${{ runner.temp }}/reviewed
-
-      - name: Plan must match the reviewed plan
+      - name: Plan must match the plan the owner reviewed
+        env:
+          REVIEWED: ${{ inputs.reviewed_plan }}
         run: |
-          REVIEWED="$(cat "$RUNNER_TEMP/reviewed/counts.txt")"
           terraform -chdir="$ROOT_DIR" show -no-color tfplan > "$RUNNER_TEMP/plan.txt"
-          scripts/plan-comment.sh "${{ matrix.root }}" < "$RUNNER_TEMP/plan.txt" > "$RUNNER_TEMP/summary.md"
+          scripts/plan-comment.sh "${{ inputs.root }}" < "$RUNNER_TEMP/plan.txt" > "$RUNNER_TEMP/summary.md"
           cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
           now="$(grep -oE '[0-9]+ to add, [0-9]+ to change, [0-9]+ to destroy' "$RUNNER_TEMP/summary.md" | head -1)"
-          if [[ "$now" != "$REVIEWED" ]]; then
-            echo "::error::Plan changed since review (reviewed: '$REVIEWED', now: '$now'). Re-run the workflow."
-            exit 1
+          want="$(echo "$REVIEWED" | grep -oE '[0-9]+ to add, [0-9]+ to change, [0-9]+ to destroy' | head -1)"
+          if [[ -z "$want" ]]; then
+            echo "::error::reviewed_plan must read 'N to add, N to change, N to destroy' (got: '$REVIEWED')."; exit 1
+          fi
+          if [[ -z "$now" ]]; then
+            echo "Plan has no changes; nothing to apply."; echo "NOTHING_TO_APPLY=1" >> "$GITHUB_ENV"; exit 0
+          fi
+          if [[ "$now" != "$want" ]]; then
+            echo "::error::Plan differs from the one you reviewed (reviewed: '$want', now: '$now'). Nothing applied."; exit 1
           fi
 
       # Applies exactly the saved plan; no -auto-approve on a fresh plan, never -target or -lock=false.
       - name: apply
+        if: env.NOTHING_TO_APPLY != '1'
         run: terraform -chdir="$ROOT_DIR" apply -input=false -no-color -lock-timeout=5m tfplan
 
       - name: Remove credentials and plan

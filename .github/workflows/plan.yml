@@ -33,7 +33,7 @@ jobs:
       fail-fast: false
       matrix:
         root: ${{ fromJSON(needs.detect.outputs.roots) }}
-    # bootstrap plans need the owner's approval (identity-plan); stacks use everyday-plan.
+    # bootstrap plans use identity-plan, stacks everyday-plan; both hold read-only credentials.
     environment: ${{ matrix.root == 'bootstrap' && 'identity-plan' || 'everyday-plan' }}
     concurrency:
       group: tfstate-${{ matrix.root }}
