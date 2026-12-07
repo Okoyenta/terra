@@ -21,13 +21,14 @@ variable "account_id" {
 variable "policies" {
   type = list(object({
     permission_groups = list(string)
-    resources         = map(string)
+    resources         = optional(map(string), {})
+    all_zones         = optional(bool, false)
   }))
-  description = "Allow-policies: permission group names (looked up by name) and the resources they apply to (data-model.md Cloudflare token.policies)."
+  description = "Allow-policies: permission group names (looked up by name) and the resources they apply to (data-model.md Cloudflare token.policies). Set `all_zones = true` instead of `resources` for every zone of the account: Cloudflare only accepts that nested under the account."
 
   validation {
-    condition     = length(var.policies) > 0 && alltrue([for p in var.policies : length(p.permission_groups) > 0 && length(p.resources) > 0])
-    error_message = "Every policy needs at least one permission group and one resource."
+    condition     = length(var.policies) > 0 && alltrue([for p in var.policies : length(p.permission_groups) > 0 && (length(p.resources) > 0) != p.all_zones])
+    error_message = "Every policy needs at least one permission group and either resources or all_zones, not both."
   }
 
   validation {

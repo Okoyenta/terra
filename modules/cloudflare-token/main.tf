@@ -15,6 +15,7 @@ locals {
   }
 
   policy_scopes = [for p in var.policies : (
+    p.all_zones ? "com.cloudflare.api.account.zone" :
     anytrue([for k in keys(p.resources) : startswith(k, "com.cloudflare.api.account.zone.")]) ? "com.cloudflare.api.account.zone" :
     anytrue([for k in keys(p.resources) : startswith(k, "com.cloudflare.edge.r2.bucket.")]) ? "com.cloudflare.edge.r2.bucket" :
     "com.cloudflare.api.account"
@@ -39,8 +40,11 @@ resource "cloudflare_account_token" "this" {
   policies = [for i, p in var.policies : {
     effect            = "allow"
     permission_groups = [for id in local.policy_group_ids[i] : { id = id }]
-    # The v5 provider takes resources as a JSON object string.
-    resources = jsonencode(p.resources)
+    # The v5 provider takes resources as a JSON object string. Cloudflare rejects a bare
+    # "zone.*" on an account-owned token (error 1001): all zones must nest under the account.
+    resources = p.all_zones ? jsonencode({
+      "com.cloudflare.api.account.${var.account_id}" = { "com.cloudflare.api.account.zone.*" = "*" }
+    }) : jsonencode(p.resources)
   }]
 
   lifecycle {
