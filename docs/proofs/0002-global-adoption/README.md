@@ -61,3 +61,15 @@ Findings acted on:
 
 - **Owner checks still to do** (T039): load each site (www, admin, auth, customer, dash, lab) and
   send and receive one test email through the MX routes; record the results here.
+
+## Success criteria (T053, 2026-12-07)
+
+| SC | Status | Evidence |
+|---|---|---|
+| SC-001 all inventoried objects under code, 0/0/0 | **Met** for zone and records (24 imported, 0 added, 0 changed, 0 destroyed). The registration is not under code: exception E3 (Spaceship) | apply run 47850311266 |
+| SC-002 plan after adoption 0 changes, stays 0 | **Met so far**: drift runs 47850547034 and 47855125602 exit 0. Ongoing via the weekly check | this file; drift issue list empty |
+| SC-003 no site/email outage from adoption | **Met for DNS**: public answers identical to the inventory. The sites admin, auth, dash, apex, www and lab were already down at their origins before adoption (see 0002-global-secure-transport.md baseline). **Open**: the owner's test email | this file |
+| SC-004 HTTPS redirect, TLS < 1.2 refused, email works | **Met** on all four proxied hosts (301, TLS 1.1 refused). Unproxied hosts are out of scope for these settings. **Open**: the owner's test email | 0002-global-secure-transport.md |
+| SC-005 budget reads back exactly; first alert received | **Met** for read-back. **Open**: the first real alert email | budget.md |
+| SC-006 hand change caught by drift, one issue | **Open**: owner drill T045 (quickstart.md §5) | — |
+| SC-007 0 USD added | **Met**: budgets, alert rules, zone records and settings are free; no paid Cloudflare feature enabled | PR descriptions |

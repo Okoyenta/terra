@@ -129,7 +129,7 @@ terraform {
 
 Credentials are passed as a partial configuration (environment variables or `-backend-config`), never written in the file.
 
-**Reading another stack's outputs.** `prod` and `uat` read the compartment ids from `global` with a `terraform_remote_state` data source pointing at `stacks/global/terraform.tfstate`. Keep cross-stack reads to that one direction: global feeds the others, never the reverse.
+**Reading another stack's outputs.** `prod` and `uat` read the zone ids and domain names from `global` (compartment ids come from bootstrap) with a `terraform_remote_state` data source pointing at `stacks/global/terraform.tfstate`. Keep cross-stack reads to that one direction: global feeds the others, never the reverse.
 
 ## Providers and versions
 
@@ -163,7 +163,7 @@ Four stacks, applied in order: `global` first, then `prod`, and `uat` only when 
 
 | Stack | Creates | Changes how often | Applied by |
 | --- | --- | --- | --- |
-| **global** | OCI budget with alert rule (compartments are created by bootstrap); Cloudflare domain registrations and zones for every domain, plus zone settings (always HTTPS, minimum TLS 1.2); R2 buckets `ai-backups-prod` and `ai-backups-staging`; Pages projects for the company site and blogs | Rarely | CI after approval |
+| **global** | OCI budget with four alert rules; Cloudflare zones and records for every domain, plus zone settings (always HTTPS, minimum TLS 1.2); registration settings verified, not written; R2 buckets `ai-backups-prod` and `ai-backups-staging`; Pages projects for the company site and blogs | Rarely | CI after approval |
 | **prod** | VCN `prod`, private app and data subnets, NAT and service gateways, security rules; servers `app` and `workers`; MySQL HeatWave DB system (main database); OCI Object Storage buckets ai-media-prod and ai-media-staging; Cloudflare Tunnel with routes and DNS records for `appliedintelligent.com`, `staging.appliedintelligent.com` and app subdomains | When servers are added or resized | CI after approval |
 | **uat** | VCN `uat` (separate from prod), one private subnet with a NAT gateway, one A1 server set up like a prod server; no DNS beyond an optional `uat-<id>.appliedintelligent.com` record | Created and destroyed per test | The UAT workflow |
 | **dev** | VCN dev (10.30.0.0/16, separate from prod, no route to the prod databases), one private subnet with a NAT gateway, one A1 server (1 core, 6 GB, 47 GB) for T3 Code and coding agents, its tunnel, and Access apps for ssh-dev and code.appliedintelligent.com | Rarely; the server can be stopped when idle | CI after approval |
@@ -205,7 +205,7 @@ Ten small modules. Each does one thing, takes plain inputs, and returns ids and 
 | monitoring | compartment\_id, alert\_email, server\_ids, mysql\_id, zone\_id | OCI Notifications topic, alarms per server and for MySQL storage, Cloudflare notification policies | topic\_id |
 | storage | compartment\_id, buckets (name, versioning, lifecycle days) | Private OCI Object Storage buckets for app files, a dedicated storage user limited to those buckets, and its S3-compatible access key | bucket names, S3 endpoint, access key (sensitive) |
 
-The eighth module, **tunnel**, takes `account_id`, `zone_id` and a list of hostnames with the local service each one points to (for example `appliedintelligent.com` to `http://localhost:80`, where Caddy listens). It creates the Cloudflare Tunnel, its routing config and a proxied DNS record per hostname, and outputs the tunnel tokens as sensitive values. It makes one tunnel per server (app, workers, and dev, and uat while it exists), the SSH hostnames (ssh-app, ssh-workers, ssh-dev, ssh-uat), Grafana's hostname, T3 Code's hostname (code.appliedintelligent.com), and the Cloudflare Access applications and policies in front of them: your email for people, a service token for CI. Domain settings use `cloudflare_registrar_domain` (auto-renew, lock, privacy) inside the **dns** module.
+The eighth module, **tunnel**, takes `account_id`, `zone_id` and a list of hostnames with the local service each one points to (for example `appliedintelligent.com` to `http://localhost:80`, where Caddy listens). It creates the Cloudflare Tunnel, its routing config and a proxied DNS record per hostname, and outputs the tunnel tokens as sensitive values. It makes one tunnel per server (app, workers, and dev, and uat while it exists), the SSH hostnames (ssh-app, ssh-workers, ssh-dev, ssh-uat), Grafana's hostname, T3 Code's hostname (code.appliedintelligent.com), and the Cloudflare Access applications and policies in front of them: your email for people, a service token for CI. Domain registration settings (auto-renew, lock, privacy) are verified, not written: `cloudflare_registrar_domain` existed only in Cloudflare provider v4, and v5 has no registrar resource, so the **domains** module reads them from the Registrar API and fails the plan on a mismatch (spec 002, exception E1).
 
 **MySQL module notes**
 

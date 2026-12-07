@@ -86,7 +86,7 @@ T016 has put its secrets in place, and fail. PR 1 is Phase 2 only.
 - [X] T023 [P] [US1] Add runbook entries `budget-any-spend` (WARNING), `budget-half` (WARNING), `budget-exceeded` (CRITICAL), `budget-forecast` (WARNING) to docs/runbook.md: what each means, how to find the line item in Cost Analysis, and that an unexplained item is drift (constitution II); `budget-any-spend` also says to record the first alert email received in docs/proofs/0002-global-adoption/budget.md (SC-005)
 - [X] T024 [US1] If T015 found an existing OCI budget, add `import` blocks for it and its rules in stacks/global/imports.tf instead of creating new ones, and adjust the expected counts — T015 found no OCI budget (listing empty, 2026-12-07): nothing to import
 - [X] T025 [US1] Run `pre-commit run --all-files` and `scripts/run-tests.sh` locally; open PR 2 (titled for the real-world change, e.g. "Add 20 USD tenancy budget with four alerts"); confirm the posted plan reads `0 to import, 5 to add, 0 to change, 0 to destroy` and states the 0 USD monthly cost
-- [ ] T026 **(owner)** [US1] Merge, apply with the reviewed counts, read back the budget and its four rules (amount, type, threshold, recipient) with the OCI CLI; run a fresh plan (no changes); record in docs/proofs/0002-global-adoption/budget.md, with a line to fill in when the first real alert email arrives (FR-004, SC-005)
+- [X] T026 **(owner)** [US1] Merge, apply with the reviewed counts, read back the budget and its four rules (amount, type, threshold, recipient) with the OCI CLI; run a fresh plan (no changes); record in docs/proofs/0002-global-adoption/budget.md, with a line to fill in when the first real alert email arrives (FR-004, SC-005)
 
 **Checkpoint**: The budget the constitution requires before any server exists
 
@@ -158,11 +158,11 @@ T016 has put its secrets in place, and fail. PR 1 is Phase 2 only.
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T049 [P] Write stacks/global/README.md: what the stack owns, the four-PR order, how to adopt a new domain (inventory → domain file → import → zero-change plan), how to record an exception, outputs for other stacks
-- [ ] T050 [P] Update "terra Infrastructure Repository Build Guide.md": `cloudflare_registrar_domain` is v4-only; registration settings are verified, not written (E1); `global` no longer lists compartments
-- [ ] T051 [P] Update CLAUDE.md "Current state" and "Non-obvious rules" with: global stack exists; registration settings verified only; unmanaged records fail global plans; drift check covers global (prod to be added by its brief)
+- [X] T049 [P] Write stacks/global/README.md: what the stack owns, the four-PR order, how to adopt a new domain (inventory → domain file → import → zero-change plan), how to record an exception, outputs for other stacks
+- [X] T050 [P] Update "terra Infrastructure Repository Build Guide.md": `cloudflare_registrar_domain` is v4-only; registration settings are verified, not written (E1); `global` no longer lists compartments
+- [X] T051 [P] Update CLAUDE.md "Current state" and "Non-obvious rules" with: global stack exists; registration settings verified only; unmanaged records fail global plans; drift check covers global (prod to be added by its brief)
 - [ ] T052 Run `pre-commit run --all-files`, `scripts/run-tests.sh`, `trivy config .` (no new HIGH/CRITICAL) and confirm every module README is current
-- [ ] T053 Walk spec.md Success Criteria SC-001–SC-007 against the proofs and record the result in docs/proofs/0002-global-adoption/README.md
+- [X] T053 Walk spec.md Success Criteria SC-001–SC-007 against the proofs and record the result in docs/proofs/0002-global-adoption/README.md
 
 ---
 
