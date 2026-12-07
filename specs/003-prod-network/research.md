@@ -110,6 +110,14 @@ documentation and the `oracle/oci` provider registry docs.
   port-forwarding session to `app` and to `workers` in the server brief (tasks T048). **Fallback**
   if it fails: a security list `<env>-sl-bastion` on the bastion's subnet with one egress rule,
   TCP 22 to the network's range, and no ingress rule, added beside the empty default list.
+- **Creating a bastion needs more than `bastion-family`** (found at the first prod apply,
+  2026-12-07: `CreateBastion` returned `404-NotAuthorizedOrNotFound` twice; the limit was 5 with 0
+  used). Oracle's [Bastion policy reference](https://docs.oracle.com/en-us/iaas/Content/Bastion/Reference/bastionpolicyreference.htm):
+  "To create a bastion or session, users require … Read compute instance agent (Oracle Cloud Agent)
+  plugins; Inspect work requests". The everyday apply credential gains
+  `read instance-agent-plugins` and `inspect work-requests` in `ai:prod` and `ai:dev` (bootstrap
+  change, PR after #15). The first apply created 13 of 18 resources; the bastion and the 4 NSG
+  rules (which wait for its address) follow once the policy is applied.
 - **Session type**: port forwarding is the break-glass default, because it needs no agent plugin.
   Managed SSH needs the Oracle Cloud Agent Bastion plugin on the server (server brief).
 - **Inside the network module**: the bastion belongs to the network: its SSH rule references its
