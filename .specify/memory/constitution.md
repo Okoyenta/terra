@@ -273,4 +273,4 @@ Complexity Tracking section.
 |---|---|---|---|
 | VI: applies run in an Environment that requires the owner's approval | The owner approves by starting `apply.yml` by hand on `main` and typing the counts of the plan reviewed on the PR; the job refuses to apply unless its fresh plan has exactly those counts. Apply environments accept `main` only. `main` has no branch protection, so merging only after `checks` passes is the owner's discipline. | GitHub's free plan has neither required reviewers nor branch protection on private repositories (verified 2026-12-07: HTTP 422 on the reviewer rule) | the repository becomes public, or moves to a GitHub plan with required reviewers on private repositories; then restore reviewers on the `*-apply` and `identity-plan` environments and branch protection on `main` |
 
-**Version**: 1.1.2 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-08
+**Version**: 1.1.3 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-08
