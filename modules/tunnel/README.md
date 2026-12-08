@@ -51,6 +51,7 @@ descriptions carry `managed_by=terra env=… stack=… role=…`.
 | vault | Where the tunnel token is stored: the environment's compartment, vault and master key. | <pre>object({<br/>    compartment_id = string<br/>    vault_id       = string<br/>    key_id         = string<br/>  })</pre> | n/a | yes |
 | zone\_id | Cloudflare zone id the hostnames are created in (from global's zone\_ids). | `string` | n/a | yes |
 | zone\_name | The zone's domain name; route labels are joined to it. | `string` | n/a | yes |
+| alert\_on\_down | Whether the tunnel-down alert is on. True for every server's own tunnel; false only for a tunnel that is disconnected by design between uses, such as the permanent uat tunnel (spec 005 FR-013, research R11). | `bool` | `true` | no |
 
 ## Outputs
 

@@ -97,12 +97,12 @@ variable "live_record_keys" {
 
 variable "records_owned_elsewhere" {
   type        = map(string)
-  description = "Fully qualified names whose records another stack owns (name => stack), for example the tunnel hostnames of prod (spec 004 R6). The unmanaged-record guard accepts a live record at such a name only when it is a CNAME to <uuid>.cfargotunnel.com; anything else there still fails."
+  description = "Fully qualified names routed to a tunnel created outside this module (name => the environment whose tunnel serves it), for example the tunnel hostnames of prod (spec 004 R6) and ssh-uat (spec 005 R12). The unmanaged-record guard accepts a live record at such a name only when it is a CNAME to <uuid>.cfargotunnel.com; anything else there still fails."
   default     = {}
 
   validation {
     condition     = alltrue([for s in values(var.records_owned_elsewhere) : contains(["prod", "uat", "dev"], s)])
-    error_message = "records_owned_elsewhere values must be prod, uat or dev (the stacks that own tunnel hostnames)."
+    error_message = "records_owned_elsewhere values must be prod, uat or dev (the environment whose tunnel serves the name)."
   }
 
   validation {
