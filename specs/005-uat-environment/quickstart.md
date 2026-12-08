@@ -42,7 +42,7 @@ reaper limit changed to 30 h.
 | 9 | Read boot data (`metadata.user_data`) of `uat-uat` | No token |
 | 10 | **(owner)** Run `destroy` | `ai/uat` holds no VCN or instance; uat state empty; no alarm email; tunnel shows inactive |
 | 11 | **(owner)** Run `create`, leave it | First reaper run after 3 h destroys it; summary shows `expired` |
-| 12 | Next invoice | uat lines under 1 cent per run (4-core, 24 GB allowance) or about 0.07 USD (strict) |
+| 12 | Next invoice | no uat charge (free within the 4-core, 24 GB and 200 GB allowance) |
 
 ## Server-level check
 

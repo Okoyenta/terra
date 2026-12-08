@@ -36,8 +36,8 @@ uat secrets and the `uat-alerts` topic are permanent and live in `stacks/global/
 4. **Reaper**: `uat-reaper.yml` runs every hour and destroys any uat older than 3 hours, judged by
    OCI's own creation time.
 
-A run costs under 1 cent on the free 4-core/24 GB allowance, about 0.07 USD at most otherwise
-(spec 005). See `docs/runbook.md` `uat-test`.
+A run is free: it fits the Always Free 4-core, 24 GB and 200 GB allowance alongside prod (spec 005).
+See `docs/runbook.md` `uat-test`.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements

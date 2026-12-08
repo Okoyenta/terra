@@ -346,7 +346,7 @@ terra refuses a plan that would leave the free allowance, so a typo in `servers`
 | `app` (apps prod + staging, Caddy, Keycloak, Kill Bill, cloudflared) | A1 | 1 core, 6 GB | 50 GB | free | free |
 | `workers` (agents, jobs, PostgreSQL for AI, monitoring) | A1 | 1 core, 6 GB | 100 GB | free | free |
 | `dev` (T3 Code and coding agents) | A1 | 1 core, 6 GB | 50 GB | about $14 a month if always on; less if stopped when idle | free |
-| `uat` (temporary) | A1 | 1 core, 6 GB | 50 GB | under 1 cent per 3-hour run on the 4-core/24 GB allowance; about $0.07 at most otherwise (spec 005) | free |
+| `uat` (temporary) | A1 | 1 core, 6 GB | 50 GB | free within the 4-core/24 GB allowance (spec 005) | free |
 | MySQL HeatWave (managed, main database) | managed | 8 GB memory, 50 GB storage | n/a | free | free |
 | **A1 total** |  | 3 cores, 18 GB (4 cores, 24 GB while UAT runs) | 194 of 200 GB free |  |  |
 

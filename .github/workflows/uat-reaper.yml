@@ -42,6 +42,14 @@ jobs:
           terraform_version: ${{ steps.tfver.outputs.version }}
           terraform_wrapper: false
 
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      # scripts/uat-age.sh lists ai/uat with the OCI CLI, which GitHub's runners do not ship.
+      - name: Install OCI CLI
+        run: pip install --quiet "oci-cli==3.*"
+
       - name: OCI credentials
         run: scripts/ci-oci-config.sh
         env:
@@ -55,6 +63,9 @@ jobs:
         id: age
         run: |
           compartment="$(bash scripts/uat-age.sh compartment "$TF_VAR_tenancy_ocid")"
+          if [[ "$compartment" != ocid1.compartment.* ]]; then
+            echo "::error::Could not find the ai/uat compartment (got '$compartment')."; exit 1
+          fi
           echo "UAT_COMPARTMENT=$compartment" >> "$GITHUB_ENV"
           listing="$(bash scripts/uat-age.sh list "$compartment")"
           mapfile -t times < <(awk 'NF { print $NF }' <<<"$listing")
