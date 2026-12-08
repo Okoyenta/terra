@@ -123,6 +123,7 @@ the state as above.
 | compartment\_env | ../modules/compartment | n/a |
 | compartment\_terraform | ../modules/compartment | n/a |
 | identity | ../modules/ci-identity | n/a |
+| mysql\_identity | ../modules/mysql-identity | n/a |
 | server\_identity | ../modules/server-identity | n/a |
 | state\_store | ../modules/state-store | n/a |
 | vault | ../modules/vault | n/a |
