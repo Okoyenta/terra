@@ -254,7 +254,7 @@ old key is rejected.
 - **FR-011**: An **everyday CI identity** MUST be able to manage resources in the `ai/prod` and
   `ai/dev` compartments and the tenancy budget, and read/write the stacks state store; it MUST NOT
   have any rights over identity (users, groups, permission rules, keys), MUST NOT act in `ai/uat`
-  except to read the uat vault, use its key, and manage secrets and the alert topic there (amended
+  except to use the uat vault and its key, and manage secrets and the alert topic there (amended
   by spec 005: global writes the permanent uat tunnel and Access tokens and the `uat-alerts` topic;
   no network, instance or other right in `ai/uat`), and MUST NOT read the bootstrap or uat state
   store. A separate **everyday plan identity** MUST
