@@ -113,7 +113,7 @@ On prod-workers: `systemd-run --on-active=6min systemctl start cloudflared`, the
 | 10:47:57 | SOFTSTOP sent; STOPPED at 10:48:23 |
 | 10:48:08 | Cloudflare records `prod-workers` Down again (expected) |
 | 10:53:00 | alarm window: `CpuUtilization[1m]{…}.absent()` true for the 5-minute trigger delay |
-| 10:56 | email `Alarm: OK_TO_FIRING | CRITICAL | prod-workers-down` from topic `prod-alerts`; alarm status FIRING at 10:56:40 |
+| 10:56 | email `Alarm: OK_TO_FIRING \| CRITICAL \| prod-workers-down` from topic `prod-alerts`; alarm status FIRING at 10:56:40 |
 | 10:56:52 | START sent; RUNNING at 10:57:11; SSH through Access at 10:57:31 |
 | 11:01:27 | alarm back to OK (metrics flowing again) |
 
