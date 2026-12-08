@@ -18,7 +18,7 @@ compartment.
 
 | Name | Version |
 | ---- | ------- |
-| oci | >= 9.0 |
+| oci | 9.15.0 |
 
 ## Resources
 
