@@ -359,4 +359,3 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   4. Only if that fails: delete them in the OCI Console, compartment `ai/uat` only (instances first,
      then the VCN and its gateways), and record the date and why here (constitution I exception
      record). Never touch `uat-vault`, its key, the secrets or `uat-alerts`: they are global's.
-
