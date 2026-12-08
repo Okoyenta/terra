@@ -64,13 +64,13 @@ secret contents (CLAUDE.md; constitution Agent Working Agreements).
   - Update the description and the comment, citing spec 006 research R8 and FR-015.
 - [X] T006 Add `"pons-mysql-admin"` to the default of `var.pons_secret_names` in `bootstrap/variables.tf` (data-model.md Changed entities, `var.pons_secret_names`). Add a trailing comment `# spec 006: MySQL admin, read by pons to create databases and users`.
 - [X] T007 Regenerate `modules/server-identity/README.md` with `terraform-docs markdown table --output-file README.md modules/server-identity`. Run `scripts/run-tests.sh` and `pre-commit run --all-files`; T004's tests now pass.
-- [ ] T008 Plan bootstrap through the bootstrap plan workflow on PR 1 and check the counts: 0 to add, policies changed in place (`pons-policy`, and the `prod`, `uat` and `dev` server policies that exist), 0 to destroy. State in the PR body:
+- [X] T008 Plan bootstrap through the bootstrap plan workflow on PR 1 and check the counts: 0 to add, policies changed in place (`pons-policy`, and the `prod`, `uat` and `dev` server policies that exist), 0 to destroy. State in the PR body:
   - the server narrowing (closes the read of media and R2 keys by servers);
   - the uat proof plan;
   - rollback by revert;
   - cost 0 USD.
-- [ ] T009 (owner) Merge PR 1 and run the bootstrap apply with the reviewed counts. If OCI refuses the `'server-*'` condition, use the fallback in research R8 (`any {…}` of the tunnel-token names) and record it in plan.md Complexity Tracking.
-- [ ] T010 (owner) Run `uat.yml` create from `main`. Confirm `ssh-uat` works, which shows the uat server read `server-uat-tunnel-token` under the narrowed rule. Create `docs/proofs/0006-prod-mysql.md` in the format of `docs/proofs/0005-uat-environment.md`, with part 1 holding this result; T040 extends it. Keep uat up if T049 follows soon; otherwise destroy it.
+- [X] T009 (owner) Merge PR 1 and run the bootstrap apply with the reviewed counts. If OCI refuses the `'server-*'` condition, use the fallback in research R8 (`any {…}` of the tunnel-token names) and record it in plan.md Complexity Tracking.
+- [X] T010 (owner) Run `uat.yml` create from `main`. Confirm `ssh-uat` works, which shows the uat server read `server-uat-tunnel-token` under the narrowed rule. Create `docs/proofs/0006-prod-mysql.md` in the format of `docs/proofs/0005-uat-environment.md`, with part 1 holding this result; T040 extends it. Keep uat up if T049 follows soon; otherwise destroy it.
 
 **Checkpoint**: PR 1 applied; servers read only `server-*`; pons may read `pons-mysql-admin`.
 
@@ -335,7 +335,7 @@ specified (quickstart §4.6).
   - the handover table: `mysql_endpoint`, `mysql_admin_secret_id`, `mysql_id`;
   - build-order item 7: link spec 006.
 - [X] T046 [P] Update the "Current state" paragraph in `CLAUDE.md`: spec 006 in code (`modules/mysql`, `stacks/prod/mysql.tf`, TERRA-OCI-009, servers narrowed to `server-*` secrets). Owner steps: the bootstrap apply, the prod apply and the proofs. Note the linked pons work: databases and users, `mysqld_exporter`, the rotation playbook.
-- [ ] T047 Open PR 2, titled "Add the prod main database (free MySQL, 50 GB, deletion-protected, 0 USD)". Its body covers:
+- [X] T047 Open PR 2, titled "Add the prod main database (free MySQL, 50 GB, deletion-protected, 0 USD)". Its body covers:
   - plan counts `4 to add, 0 to change, 0 to destroy`;
   - cost 0 USD;
   - uat test: not required (no server-level change);
@@ -344,7 +344,7 @@ specified (quickstart §4.6).
   - the T043 results.
 
   Confirm the `allow-destroy` guard reports nothing destroyed or replaced.
-- [ ] T048 (owner) Before merging, check the tenancy for an existing free MySQL system (only one is allowed): `oci mysql db-system list --compartment-id <tenancy and each ai/* compartment> --query 'data[?"shape-name"==`MySQL.Free`]'`. If one exists, stop: adopt it with an `import` block in a follow-up to PR 2 (constitution I), or delete it if unused. Otherwise, merge PR 2 and start `apply.yml` with root `prod` and counts `4/0/0`. If the apply fails on a verify item (research R2, R5, R9, R10), apply that item's fallback in a follow-up PR and note it in research.md.
+- [X] T048 (owner) Before merging, check the tenancy for an existing free MySQL system (only one is allowed): `oci mysql db-system list --compartment-id <tenancy and each ai/* compartment> --query 'data[?"shape-name"==`MySQL.Free`]'`. If one exists, stop: adopt it with an `import` block in a follow-up to PR 2 (constitution I), or delete it if unused. Otherwise, merge PR 2 and start `apply.yml` with root `prod` and counts `4/0/0`. If the apply fails on a verify item (research R2, R5, R9, R10), apply that item's fallback in a follow-up PR and note it in research.md.
 - [ ] T049 (owner) Run quickstart §4.1–4.7 and fill in `docs/proofs/0006-prod-mysql.md`:
   - settings read back;
   - the greeting from `app` and `workers`;
