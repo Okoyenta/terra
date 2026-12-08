@@ -58,6 +58,8 @@ variable "everyday_account_permissions" {
     "Access: Service Tokens Write",
     "Workers R2 Storage Write",
     "Pages Write",
+    # Tunnel-down and Access service-token expiry alerts (spec 004 R11, R13).
+    "Notifications Write",
   ]
 
   validation {
@@ -78,8 +80,14 @@ variable "everyday_zone_permissions" {
 
 variable "global_plan_account_permissions" {
   type        = list(string)
-  description = "Account-level permission groups for the read-only global-plan token (spec 002 FR-020). Read groups only."
-  default     = ["Registrar Domains Read"]
+  description = "Account-level permission groups for the read-only global-plan token (spec 002 FR-020). Read groups only. The prod groups let every everyday plan refresh tunnels, Access and notifications; none reveals a tunnel credential (spec 004 R4, R13)."
+  default = [
+    "Registrar Domains Read",
+    "Cloudflare Tunnel Read",
+    "Access: Apps and Policies Read",
+    "Access: Service Tokens Read",
+    "Notifications Read",
+  ]
 
   validation {
     condition     = length(var.global_plan_account_permissions) > 0 && alltrue([for p in var.global_plan_account_permissions : endswith(p, " Read")])
@@ -127,6 +135,8 @@ variable "pons_secret_names" {
     "pons-media-staging-s3",
     "pons-r2-backup-prod",
     "pons-r2-backup-staging",
+    # CI Access service token for SSH through Access (spec 004 FR-015).
+    "pons-access-ci",
   ]
 
   validation {
