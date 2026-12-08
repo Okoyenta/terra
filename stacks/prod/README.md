@@ -11,7 +11,37 @@ plan; a plan that destroys or replaces anything needs the `allow-destroy` label.
   gateway; the emptied default security list; security groups `internal`, `db-client`, `mysql`;
   the closed break-glass bastion `prodbastion`.
 
-Servers, tunnels, DNS and the database join in later briefs. Cost: 0 USD a month.
+- **Servers** (spec 004; `servers.tf`, the only place a server is added, removed or resized):
+  `prod-app` (1 core, 6 GB, 47 GB disk, app subnet) and `prod-workers` (1 core, 6 GB, 100 GB, data
+  subnet), Arm `VM.Standard.A1.Flex`, Ubuntu 24.04, no public IP, legacy metadata endpoint off,
+  both in `internal` and `db-client`. A `validation` refuses totals over `free_ocpus` (2),
+  `free_memory_gb` (12) and `free_storage_gb` (200). Each has alarms `down` (CRITICAL), `cpu` and
+  `memory` (WARNING) to the `prod-alerts` topic (`modules/server`).
+- **Tunnels and hostnames** (`modules/tunnel`): one tunnel per server; its token is stored only in
+  the vault (`server-<role>-tunnel-token`) and read by the server at first boot. Hostnames on
+  appliedintelligent.com: the apex and `staging` (public, app server), `ssh-app`, `ssh-workers`
+  (owner and CI) and `grafana` (owner, workers server). Each tunnel has a tunnel-down alert.
+- **Access** (`modules/access`): policies `prod-people` (the owner's email) and `prod-ci` (service
+  token `prod-ci`, credentials in the vault as `pons-access-ci`, with an expiry alert).
+- **Site monitors** (`modules/uptime-monitor`): Better Stack checks of the two public sites,
+  paused until pons serves them (`sites_monitored`).
+
+The public SSH keys every server accepts are the files in `keys/*.pub`. The database joins in a
+later brief. Cost: 0 USD a month (2 cores, 12 GB, 147 of 200 GB; all else on free plans).
+
+## Rotating credentials
+
+Two credentials rotate without a code change: start `apply.yml` with root `prod`, the counts from
+the plan it shows, and one of these as `replace` (no other prod address is accepted):
+
+| Credential | `replace` | Then |
+| --- | --- | --- |
+| A server's tunnel token | `module.tunnel["<role>"].random_bytes.secret` | The tunnel is recreated and the vault secret `server-<role>-tunnel-token` updated; the server is disconnected until its token is re-read (runbook `tunnel-token-rotate`). |
+| The CI Access token | `module.access.cloudflare_zero_trust_access_service_token.ci` | The vault secret `pons-access-ci` gets a new version; pons reads it on its next run (runbook `access-token-rotate`). |
+
+Read the plan before typing its counts: it must touch only that credential and what derives from it
+(tunnel config, DNS records and the tunnel alert for a tunnel token; the CI policy and the vault
+secret for the Access token). The instances are never replaced.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
@@ -19,45 +49,76 @@ Servers, tunnels, DNS and the database join in later briefs. Cost: 0 USD a month
 | Name | Version |
 | ---- | ------- |
 | terraform | ~> 1.15.0 |
+| betteruptime | ~> 0.22 |
+| cloudflare | ~> 5.30 |
 | oci | ~> 9.15 |
+| random | ~> 3.9 |
 
 ## Providers
 
 | Name | Version |
 | ---- | ------- |
 | oci | 9.15.0 |
+| terraform | n/a |
 
 ## Modules
 
 | Name | Source | Version |
 | ---- | ------ | ------- |
+| access | ../../modules/access | n/a |
+| alerts | ../../modules/alert-topic | n/a |
 | network | ../../modules/network | n/a |
+| server | ../../modules/server | n/a |
+| site\_monitors | ../../modules/uptime-monitor | n/a |
+| tunnel | ../../modules/tunnel | n/a |
 
 ## Resources
 
 | Name | Type |
 | ---- | ---- |
+| [oci_identity_availability_domains.this](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/identity_availability_domains) | data source |
 | [oci_identity_compartments.ai](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/identity_compartments) | data source |
 | [oci_identity_compartments.prod](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/identity_compartments) | data source |
+| [oci_kms_keys.secrets](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/kms_keys) | data source |
+| [oci_kms_vaults.prod](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/kms_vaults) | data source |
+| [oci_objectstorage_namespace.this](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/objectstorage_namespace) | data source |
+| [terraform_remote_state.global](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/data-sources/remote_state) | data source |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
+| alert\_email | The owner's email: receives alarms and alerts, and is the only person Cloudflare Access admits (spec 004 assumptions). | `string` | n/a | yes |
+| cloudflare\_account\_id | Cloudflare account that owns the tunnels, Access applications and notifications. | `string` | n/a | yes |
 | region | Home region identifier, for example eu-frankfurt-1. | `string` | n/a | yes |
 | tenancy\_ocid | OCID of the tenancy (the root compartment); the prod compartment ai/prod is found under it by name. | `string` | n/a | yes |
+| availability\_domain\_offset | Moves new servers to the next availability domain. Set only by apply.yml's capacity retry (research R7); leave 0 everywhere else. | `number` | `0` | no |
+| free\_memory\_gb | Free Arm memory in GB across prod servers (constitution II). Raise only after an invoice confirms a larger free allowance. | `number` | `12` | no |
+| free\_ocpus | Free Arm cores across prod servers (constitution II). Raise only after an invoice confirms a larger free allowance. | `number` | `2` | no |
+| free\_storage\_gb | Free boot and block volume GB across always-on servers (constitution II). | `number` | `200` | no |
 | oci\_profile | Profile in ~/.oci/config used to authenticate; CI writes the CI profile. | `string` | `"DEFAULT"` | no |
+| servers | Servers keyed by role (data-model.md Servers list.key, .ocpus, .memory\_gb, .boot\_gb, .subnet, .db\_client, .routes). | <pre>map(object({<br/>    ocpus     = number<br/>    memory_gb = number<br/>    boot_gb   = number<br/>    subnet    = string<br/>    db_client = optional(bool, false)<br/>    # Hostname label (@ = the zone apex) => local service and who may reach it. Every server also<br/>    # gets ssh-<role> (people and CI) without listing it here.<br/>    routes = optional(map(object({<br/>      service = string<br/>      access  = string<br/>    })), {})<br/>  }))</pre> | <pre>{<br/>  "app": {<br/>    "boot_gb": 47,<br/>    "db_client": true,<br/>    "memory_gb": 6,<br/>    "ocpus": 1,<br/>    "routes": {<br/>      "@": {<br/>        "access": "public",<br/>        "service": "http://localhost:80"<br/>      },<br/>      "staging": {<br/>        "access": "public",<br/>        "service": "http://localhost:80"<br/>      }<br/>    },<br/>    "subnet": "app"<br/>  },<br/>  "workers": {<br/>    "boot_gb": 100,<br/>    "db_client": true,<br/>    "memory_gb": 6,<br/>    "ocpus": 1,<br/>    "routes": {<br/>      "grafana": {<br/>        "access": "people",<br/>        "service": "http://localhost:3000"<br/>      }<br/>    },<br/>    "subnet": "data"<br/>  }<br/>}</pre> | no |
+| sites\_monitored | Turns the outside uptime monitors of the public sites on. False (paused) until pons serves the sites; the pons brief that serves them sets it (spec 004 FR-022). | `bool` | `false` | no |
+| ssh\_public\_keys | Leave null (normal use): the public keys in stacks/prod/keys/*.pub are used. Tests set it. | `list(string)` | `null` | no |
 
 ## Outputs
 
 | Name | Description |
 | ---- | ----------- |
+| access\_ci\_client\_id | Client id of the CI Access service token (not secret). |
+| access\_ci\_secret\_id | Vault secret OCID of pons-access-ci, the CI Access service token's credentials. |
+| alert\_topic\_id | OCID of the prod-alerts notification topic. |
 | bastion\_client\_cidrs | Addresses currently allowed to open a prod bastion session. |
 | bastion\_id | OCID of the prod break-glass bastion. |
+| hostnames | Hostnames by role, then route label. |
 | nat\_gateway\_id | OCID of the prod NAT gateway. |
 | nsg\_ids | Prod network security group OCIDs by key (internal, db-client, mysql). |
+| server\_ids | Server OCIDs by role. |
+| server\_private\_ips | Private IP of each server, by role. |
 | service\_gateway\_id | OCID of the prod service gateway. |
 | subnet\_ids | Prod subnet OCIDs by name (app, data). |
+| tunnel\_ids | Cloudflare tunnel UUIDs by role. |
+| tunnel\_token\_secret\_ids | Vault secret OCIDs of the tunnel tokens by role (never the tokens). |
 | vcn\_cidr | IPv4 range of the prod network. |
 | vcn\_id | OCID of the prod network. |
 <!-- END_TF_DOCS -->

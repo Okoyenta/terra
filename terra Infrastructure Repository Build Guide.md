@@ -196,7 +196,7 @@ Ten small modules. Each does one thing, takes plain inputs, and returns ids and 
 | Module | Inputs | Creates | Outputs |
 | --- | --- | --- | --- |
 | **network** | `env`, `compartment_id`, `cidr`, `subnets`, `bastion_subnet_key`, `bastion_client_cidrs`, `tags` | VCN (no internet gateway, no peering), NAT gateway, service gateway, private subnets with one route table each, the default security list emptied and the default route table and DHCP options taken over, network security groups (`internal`, `db-client`, `mysql`), a closed bastion (`<env>bastion`) | `vcn_id`, `vcn_cidr`, `subnet_ids`, `nsg_ids`, `nat_gateway_id`, `service_gateway_id`, `bastion_id`, `bastion_client_cidrs` |
-| **server** | `name`, `role`, `env`, `ocpus`, `memory_gb`, `boot_gb`, `subnet_id`, `nsg_ids`, `ssh_public_key`, `availability_domains` | One `VM.Standard.A1.Flex` instance with Ubuntu 24.04 (aarch64), cloud-init that sets hostname and installs nothing else, freeform tags | `id`, `private_ip`, `public_ip`, `name`, `role` |
+| **server** | `env`, `role`, `compartment_id`, `availability_domain`, `ocpus`, `memory_gb`, `boot_gb`, `subnet_id`, `nsg_ids`, `ssh_public_keys`, `region`, `token_secret_id`, `alarm_topic_id`, `alarm_thresholds`, `tags` | One `VM.Standard.A1.Flex` instance with Ubuntu 24.04 (aarch64), no public IP, legacy metadata endpoint off; cloud-init that reads the tunnel token from the vault and starts `cloudflared`; alarms `down`, `cpu`, `memory`; freeform tags | `id`, `private_ip`, `name`, `role`, `alarm_ids` (no `public_ip`) |
 | **dns** | `zone_id`, `records` (name, type, content, proxied) | Cloudflare DNS records | record ids |
 | **r2** | `account_id`, `buckets` (name, lifecycle days) | R2 buckets with lifecycle rules that delete old backups | bucket names |
 | **pages** | `account_id`, `projects` (name, production branch, custom domain) | Pages projects and their custom domains | project subdomains |
@@ -260,7 +260,12 @@ resource "oci_core_instance" "this" {
   freeform_tags = { env = var.env, role = var.role, managed_by = "terra" }
 
   lifecycle {
-    ignore_changes  = [source_details[0].source_id, metadata["user_data"]]
+    ignore_changes = [
+      source_details[0].source_id,      # a new image release never replaces a server
+      metadata["user_data"],            # boot data runs once
+      metadata["ssh_authorized_keys"],  # keys change through pons, not by replacing the server
+      availability_domain,              # a server made by a capacity retry stays where it is
+    ]
     # prevent_destroy cannot read a variable; see the note below
   }
 }
@@ -307,7 +312,7 @@ There is no `web` or `ssh` rule. The tunnels are outbound connections, and SSH t
 
 **Break-glass access.** If Cloudflare itself is down, use the OCI Bastion service: free, time-limited SSH sessions into the private subnets from a laptop. terra enables it but creates no sessions. The bastion's allow-list holds a documentation address until an incident; the owner widens it to their own /32 by PR, and the `internal` NSG allows SSH only from the bastion's private address (runbook `bastion-break-glass`). (Tailscale was considered and dropped: its free plan is for non-commercial use only.)
 
-**First boot.** cloud-init does one thing: installs `cloudflared` and starts it with that server's tunnel token, which terra creates and passes in. The server's tunnel comes up within a minute, so even the very first deploy needs no open port. After that, pons owns `cloudflared` upgrades.
+**First boot.** cloud-init does one thing: installs `cloudflared` and starts it with that server's tunnel token. terra stores the token only in the environment's vault (`server-<role>-tunnel-token`); the boot data carries just the secret's id, and the server reads the token with its own instance identity into a root-only env file that `cloudflared` loads (spec 004 research R5). The server's tunnel comes up within a minute, so even the very first deploy needs no open port. After that, pons owns `cloudflared` upgrades.
 
 **Hardening done by terra**
 
@@ -372,8 +377,8 @@ A `check` block only warns. For a hard stop, put the same condition in a `precon
 
 OCI often answers "Out of host capacity" for Arm in busy regions. Handle it like this:
 
-- The server module takes an availability domain index; the workflow's retry step moves to the next availability domain when the home region has more than one.
-- The apply workflow retries the apply up to 3 times, 10 minutes apart, only when the error contains "Out of host capacity".
+- The server module takes an availability domain; the stack picks it from the sorted list with `availability_domain_offset` (default 0). Only the retry step sets the offset.
+- For prod, `apply.yml` runs `scripts/capacity-retry.sh`: up to 3 attempts, 10 minutes apart, only when the error contains "Out of host capacity". Each retry re-plans with the next offset and applies only if the new plan stays inside the reviewed counts (runbook `capacity-retry`).
 - Pay As You Go accounts tend to get capacity more easily; this is another reason to upgrade.
 - Create the prod servers once and keep them. Resizing an A1 instance's cores and memory works in place and is far less likely to hit capacity limits than creating a new one.
 
@@ -396,7 +401,8 @@ pons finds servers by their tags, not by reading terra's state, so the two repos
 
 | Output | Example | Consumed by |
 | --- | --- | --- |
-| `tunnel_token (sensitive)` | (hidden) | pons secret, used to run cloudflared |
+| `tunnel_token_secret_ids` | `{ app = "ocid1.vaultsecret…" }` | The server itself, at first boot (pons re-reads it after a rotation) |
+| `access_ci_client_id`, `access_ci_secret_id` | `…access`, `ocid1.vaultsecret…` | pons reads the CI Access token from the vault (`pons-access-ci`) |
 | `server_private_ips` | `{ app = "10.10.1.10", workers = "10.10.2.10" }` | pons group vars (database host for apps) |
 | `r2_buckets` | `ai-backups-prod`, `ai-backups-staging` | pons backup jobs |
 | `pages_projects` | `site`, `blog-1`, `blog-2` | fabrica deploy workflows |
@@ -405,7 +411,7 @@ pons finds servers by their tags, not by reading terra's state, so the two repos
 
 The apply workflow writes these to the job summary. Copy changed values into pons GitHub variables when they change, which is rare.
 
-**Secrets.** terra never creates app secrets. It handles four secrets: the S3-compatible key for the media buckets (created by terra, output as sensitive), the MySQL admin password (from a GitHub Environment secret), the Cloudflare Tunnel token (created by terra, output as sensitive, copied to pons's secrets) and the Cloudflare Access service token for CI (created by terra, output as sensitive). It still ends up in state, which is why the state bucket is private and versioned and only the CI user and you can read it. R2 access keys for backups are made by hand in the Cloudflare dashboard and stored only in pons's GitHub secrets.
+**Secrets.** terra never creates app secrets. It handles four secrets: the S3-compatible key for the media buckets (created by terra, output as sensitive), the MySQL admin password (from a GitHub Environment secret), the Cloudflare Tunnel tokens (created by terra, stored only in the environment's vault and read by the server itself) and the Cloudflare Access service token for CI (created by terra, stored only in the vault as `pons-access-ci`, read by pons). Neither is an output. It still ends up in state, which is why the state bucket is private and versioned and only the CI user and you can read it. R2 access keys for backups are made by hand in the Cloudflare dashboard and stored only in pons's GitHub secrets.
 
 ## Monitoring
 
@@ -418,7 +424,7 @@ Monitoring is self-hosted Prometheus, Grafana and Loki, run on `workers` and ins
 | Exporters | pons | `mysqld_exporter` for the managed MySQL, `postgres_exporter` for the AI database, Caddy's own metrics |
 | Dashboards and alert rules | pons | Kept as files in pons and loaded by Grafana and Prometheus at start-up |
 | App metrics and traces | fabrica | Each app exposes `/metrics`; errors and traces later |
-| OCI alarms and a notification topic | terra | Server down, CPU or memory high, MySQL storage over 70%; email via an OCI Notifications topic |
+| OCI alarms and a notification topic | terra | Server down, CPU or memory high (made by the `server` module for every server, to the `prod-alerts` topic), MySQL storage over 70%; email via an OCI Notifications topic |
 | Budget alert | terra | Already in the `global` stack |
 | Cloudflare notifications | terra | Tunnel disconnected, origin errors |
 | Outside uptime and heartbeat check | terra | Better Stack, free plan (10 monitors, 10 heartbeats, 3-minute checks, 1 status page), set up with its Terraform provider: uptime monitors for the public sites, a heartbeat that Alertmanager pings every minute (5-minute grace), and a status page at status.appliedintelligent.com. The heartbeat URL is a sensitive output copied into pons's secrets |

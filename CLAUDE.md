@@ -15,7 +15,14 @@ and a closed bastion `prodbastion`; `drift.yml` plans prod too and `plan.yml` ha
 `allow-destroy` guard. Its apply and proofs are owner steps. The region allows one NAT gateway and
 prod holds it; uat/dev egress is open for their briefs (a hub NAT is impossible in OCI, research
 R1). Whether a bastion session works with the empty default list is proved with the first server
-(T048). The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
+(T048). Spec 004 (`specs/004-prod-servers`) is in code: modules `server`, `tunnel`, `access`,
+`uptime-monitor`; prod's `servers.tf` (`app` and `workers`, 1 core and 6 GB each) with the free-tier
+validation; one tunnel per server whose token lives only in the prod vault
+(`server-<role>-tunnel-token`, read at first boot by the instance); Access policies `prod-people` and
+`prod-ci` (token in the vault as `pons-access-ci`); alarms, tunnel and token-expiry alerts and paused
+site monitors; and the capacity retry in `apply.yml`. Prod owns the apex and the tunnel hostnames
+(global accepts them through `records_owned_elsewhere`). Its three PRs, applies and proofs are owner
+steps. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the
 guide's "Build order" section, each milestone through Spec Kit:
@@ -65,8 +72,9 @@ creates databases/users inside MySQL or PostgreSQL and never holds app config or
 - **The `servers` map in a stack's tfvars is the single place to add/remove/resize a server**;
   instances, tunnels, DNS, NSG membership, alarms and tags all derive from it.
 - Handover to pons is by tags (`env`, `role`, `stack`, `managed_by = "terra"`) — pons uses the
-  `oracle.oci.oci` dynamic inventory — and by outputs (tunnel tokens, private IPs, MySQL endpoint,
-  media bucket key, Access service token, Better Stack heartbeat URL; secrets as `sensitive`).
+  `oracle.oci.oci` dynamic inventory — and by outputs (private IPs, MySQL endpoint, media bucket
+  key, Better Stack heartbeat URL). Credentials are never outputs: the tunnel tokens and the Access
+  service token are vault secrets, and the outputs give only their secret ids.
   Changing an output pons depends on requires a linked pons change.
 
 ## Non-obvious rules and traps
