@@ -56,6 +56,14 @@ notification (disabled), `uat-alerts` topic and email subscription, and the secr
 
 Still to confirm: the `uat-alerts` subscription email (owner).
 
+## GitHub environment `uat` (T033)
+
+The environment `uat` has existed since 2026-12-07 (spec 001): all branches, no reviewer. Its secrets
+are only `OCI_USER_OCID`, `OCI_FINGERPRINT`, `OCI_PRIVATE_KEY`, `OCI_TENANCY_OCID`, `OCI_REGION`
+and `OCI_NAMESPACE` (the terraform-uat credential and the backend config). The repository has no
+repository-level secrets. The uat plan on PR #35 (run 48080391189) used it:
+`0 to import, 21 to add, 0 to change, 0 to destroy`, with every lookup by name resolved.
+
 ## Real runs (T060)
 
 To do after PR #35 merges and the `uat` GitHub environment exists (T033): quickstart.md "Real runs".

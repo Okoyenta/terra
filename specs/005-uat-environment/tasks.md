@@ -203,7 +203,7 @@ connect to prod or read prod tokens (spec US2).
 ### Implementation for User Story 2
 
 - [X] T032 [US2] Make T031 pass with no new resources; any fix goes in `stacks/uat/main.tf`.
-- [ ] T033 (owner) [US2] Configure GitHub environment `uat`: deployment branches "All branches", no reviewer. Secrets: only the `terraform-uat` key and the backend config. Confirm that no repository-level secret exists that grants cloud access, that `everyday-apply` and `identity-apply` accept `main` only, and that `everyday-plan` and `identity-plan` accept same-repository branches (spec 001 R7). Confirm GitHub sends you failed-workflow notifications, and that you are the last editor of the reaper's cron (FR-005). Record the screenshot or settings export in `docs/proofs/0005-uat-environment.md` (contracts/uat-workflows.md "Environment").
+- [X] T033 (owner) [US2] Configure GitHub environment `uat`: deployment branches "All branches", no reviewer. Secrets: only the `terraform-uat` key and the backend config. Confirm that no repository-level secret exists that grants cloud access, that `everyday-apply` and `identity-apply` accept `main` only, and that `everyday-plan` and `identity-plan` accept same-repository branches (spec 001 R7). Confirm GitHub sends you failed-workflow notifications, and that you are the last editor of the reaper's cron (FR-005). Record the screenshot or settings export in `docs/proofs/0005-uat-environment.md` (contracts/uat-workflows.md "Environment").
 
 **Checkpoint**: a branch running `uat.yml` holds only the uat credential.
 
