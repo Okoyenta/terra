@@ -16,7 +16,7 @@ or a capacity retry never replaces a running server.
 | Name | Version |
 | ---- | ------- |
 | terraform | >= 1.12 |
-| oci | 9.15.0 |
+| oci | >= 9.0 |
 
 ## Providers
 
