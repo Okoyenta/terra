@@ -209,10 +209,10 @@ run "narrow_identities_stay_narrow" {
   assert {
     condition = alltrue(flatten([
       for env, s in module.server_identity : [
-        for st in s.policy_statements : endswith(st, "in compartment ai:${env}")
+        for st in s.policy_statements : endswith(st, "in compartment ai:${env} where target.secret.name = 'server-*'")
       ]
     ]))
-    error_message = "Servers read only their own environment's secrets (FR-016)."
+    error_message = "Servers read only their own environment's server-* secrets, the tunnel tokens (FR-016; spec 006 FR-015)."
   }
 }
 
@@ -318,6 +318,17 @@ run "pons_reads_the_ci_access_token" {
 
 # Spec 005 research R3: branch code runs with the uat credential, so it gets only what a uat run
 # builds. It cannot read secret contents, nor touch the vault, key, secrets or topic global owns.
+run "pons_reads_the_mysql_admin_secret" {
+  command = plan
+
+  assert {
+    condition = anytrue([
+      for st in module.identity["pons"].policy_statements : strcontains(st, "target.secret.name = 'pons-mysql-admin'")
+    ])
+    error_message = "pons must read the MySQL admin secret pons-mysql-admin to create databases and users (spec 006 FR-015)."
+  }
+}
+
 run "uat_credential_holds_only_what_a_run_uses" {
   command = plan
 
