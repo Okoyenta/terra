@@ -83,3 +83,21 @@ output "hostnames" {
   description = "Hostnames by role, then route label."
   value       = { for k, t in module.tunnel : k => t.hostnames }
 }
+
+# --- Main database (spec 006): the address and the admin secret's id, never the password (FR-003,
+# FR-014). Changing any of these needs a linked pons change.
+
+output "mysql_endpoint" {
+  description = "Private address and port of the main database, for pons (apps, Keycloak, Kill Bill)."
+  value       = module.mysql.endpoint
+}
+
+output "mysql_admin_secret_id" {
+  description = "OCID of the prod vault secret pons-mysql-admin; pons reads the value with its own credential."
+  value       = module.mysql.admin_secret_id
+}
+
+output "mysql_id" {
+  description = "OCID of the main database's DB system (proofs; pons's mysqld_exporter)."
+  value       = module.mysql.id
+}

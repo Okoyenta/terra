@@ -69,6 +69,12 @@ jobs:
           for id in TERRA-OCI-001 TERRA-OCI-002 TERRA-OCI-003 TERRA-OCI-004 TERRA-OCI-005 TERRA-OCI-006 TERRA-OCI-007; do
             case " $found " in *" $id "*) ;; *) echo "::error::$id no longer flags the fixture"; exit 1;; esac
           done
+          # TERRA-OCI-009 (spec 006): a version, a HeatWave cluster, a mysql_* resource and a mysql
+          # provider must each be flagged.
+          out=$(trivy config --quiet --config-check .trivy/checks --check-namespaces user             --raw-config-scanners terraform --severity HIGH,CRITICAL --format json             .trivy/fixtures/mysql-unprotected)
+          flagged=$(echo "$out" | jq -r '[.Results[]?.Misconfigurations[]? | select(.ID == "TERRA-OCI-009") | .CauseMetadata.Resource] | unique | length')
+          echo "TERRA-OCI-009 flagged $flagged of 4 fixture blocks"
+          if [[ "$flagged" -ne 4 ]]; then echo "::error::TERRA-OCI-009 no longer flags every block of .trivy/fixtures/mysql-unprotected"; exit 1; fi
 
       # Also runs every scripts/tests/*.test.sh: capacity retry (spec 004 R7), uat age, server-level
       # paths and the uat root guard (spec 005).

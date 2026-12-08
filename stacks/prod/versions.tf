@@ -12,8 +12,8 @@ terraform {
       source  = "cloudflare/cloudflare"
       version = "~> 5.30"
     }
-    # Tunnel secrets (spec 004 research R4). Used only inside modules/tunnel; pinned here so the
-    # root decides the version.
+    # Tunnel secrets (spec 004 research R4) and the MySQL admin password (spec 006 research R7).
+    # Used only inside modules/tunnel and modules/mysql; pinned here so the root decides the version.
     # tflint-ignore: terraform_unused_required_providers
     random = {
       source  = "hashicorp/random"
