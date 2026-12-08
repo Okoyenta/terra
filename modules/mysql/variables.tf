@@ -84,17 +84,6 @@ variable "maintenance_window_start" {
   }
 }
 
-variable "backup_window_start" {
-  type        = string
-  description = "Daily start of the 30-minute backup window, UTC, HH:MM; before the maintenance window (research R5)."
-  default     = "04:00"
-
-  validation {
-    condition     = can(regex("^([01][0-9]|2[0-3]):[0-5][0-9]$", var.backup_window_start))
-    error_message = "backup_window_start must be a 24-hour UTC time such as 04:00."
-  }
-}
-
 variable "vault" {
   type = object({
     compartment_id = string

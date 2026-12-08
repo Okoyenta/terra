@@ -57,17 +57,10 @@ resource "oci_mysql_mysql_db_system" "this" {
     automatic_backup_retention = "RETAIN"
   }
 
-  # The provider refuses to change backup_policy and maintenance in the same request: a later change
-  # to either goes in its own PR (research R6; runbook mysql-maintenance).
-  backup_policy {
-    is_enabled        = true
-    retention_in_days = 1
-    window_start_time = var.backup_window_start
-
-    pitr_policy {
-      is_enabled = false
-    }
-  }
+  # No backup_policy: Oracle refuses one when creating an Always Free system ("Cannot specify backup
+  # policy with 'CreateDbSystem' operation for an Always Free DB system", first prod apply
+  # 2026-12-08). The free system keeps its own automatic backups; pons's nightly dump to R2 is the
+  # real backup (FR-010; research R5).
 
   maintenance {
     window_start_time = var.maintenance_window_start

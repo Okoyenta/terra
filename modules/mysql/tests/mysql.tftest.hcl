@@ -26,6 +26,8 @@ override_resource {
     id               = "ocid1.mysqldbsystem.oc1.eu-frankfurt-1.mock"
     mysql_version    = null
     configuration_id = null
+    # The free system refuses a backup policy at creation; empty proves the configuration sets none.
+    backup_policy = []
   }
 }
 
@@ -192,13 +194,8 @@ run "protection" {
   }
 
   assert {
-    condition = (
-      oci_mysql_mysql_db_system.this.backup_policy[0].is_enabled == true &&
-      oci_mysql_mysql_db_system.this.backup_policy[0].retention_in_days == 1 &&
-      oci_mysql_mysql_db_system.this.backup_policy[0].window_start_time == "04:00" &&
-      oci_mysql_mysql_db_system.this.backup_policy[0].pitr_policy[0].is_enabled == false
-    )
-    error_message = "Automatic backups must stay on, 1 day, at 04:00 UTC, without PITR (FR-010; data-model.md Main database .backup_policy)."
+    condition     = length(oci_mysql_mysql_db_system.this.backup_policy) == 0
+    error_message = "No backup_policy may be set: Oracle refuses one when creating an Always Free system; it keeps its own automatic backups (FR-010; research R5; data-model.md Main database .backup_policy)."
   }
 
   assert {
