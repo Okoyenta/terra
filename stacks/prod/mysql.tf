@@ -2,6 +2,9 @@
 # reachable only from db-client members (app and workers) through the mysql NSG (spec 003 rule).
 # Deletion-protected and never rebuilt by Oracle's upgrades; the admin password lives only in the
 # prod vault as pons-mysql-admin. Databases and users inside MySQL are pons's (constitution VIII).
+#
+# Needs bootstrap's prod-mysql-dbsystems-policy (modules/mysql-identity): without it OCI leaves a
+# new DB system FAILED, because the DB system itself must join the mysql NSG and create its VNIC.
 
 module "mysql" {
   source = "../../modules/mysql"

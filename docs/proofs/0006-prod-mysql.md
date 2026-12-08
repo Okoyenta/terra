@@ -9,16 +9,16 @@ before any login).
 
 | Step | Run | Expected | Actual |
 |---|---|---|---|
-| bootstrap apply: `pons` policy gains `pons-mysql-admin`; `<env>-servers-policy` gains `where target.secret.name = 'server-*'` | | 0 added, policies changed in place, 0 destroyed | |
-| OCI accepted the `'server-*'` condition (research R8 verify; else the fallback name list) | | accepted | |
-| uat create from `main`; `ssh-uat` through Access (the uat server read `server-uat-tunnel-token` at first boot under the narrowed rule) | | shell on `uat-uat` | |
+| bootstrap apply: `pons` policy gains `pons-mysql-admin`; `<env>-servers-policy` gains `where target.secret.name = 'server-*'` | 48144578010 | 0 added, policies changed in place, 0 destroyed | 0 added, 4 changed, 0 destroyed |
+| OCI accepted the `'server-*'` condition (research R8 verify; else the fallback name list) | 48144578010 | accepted | accepted (the apply succeeded with it) |
+| uat create from `main`; `ssh-uat` through Access (the uat server read `server-uat-tunnel-token` at first boot under the narrowed rule) | 48144847304 | shell on `uat-uat` | created (21 added); `ssh-uat` login not yet recorded |
 
 ## Part 2: prod (PR 2; T048, T049)
 
 | # | Check (quickstart.md §4) | Expected | Actual |
 |---|---|---|---|
-| 0 | No other free MySQL system in the tenancy before the apply (T048) | none | |
-| 1 | `apply.yml` root `prod` | 4 added, 0 changed, 0 destroyed | |
+| 0 | No other free MySQL system in the tenancy before the apply (T048) | none | none in any of the 6 compartments (OCI CLI, 2026-12-08) |
+| 1 | `apply.yml` root `prod` | 4 added, 0 changed, 0 destroyed | see "First prod applies" below |
 | 2 | `oci mysql db-system get`: `deletion-policy` | `is-delete-protected: true`, `final-backup: REQUIRE_FINAL_BACKUP`, `automatic-backup-retention: RETAIN` | |
 | 3 | Same read: shape, storage, address, NSGs, window | `MySQL.Free`, 50 GB, `10.10.2.20`, the `mysql` NSG only, `sun 05:00`, no public address | |
 | 4 | Greeting check from `app` over Access SSH | a line with the MySQL version | |
@@ -39,6 +39,15 @@ any fallback taken with its follow-up PR.
 | R5 retention 1 day, PITR off, deletion protection on the free shape | |
 | R9 storage metric `DbVolumeUtilization` | |
 | R10 `customer_contacts` accepted | |
+
+### First prod applies
+
+| Run | Change | Result |
+|---|---|---|
+| 48145903610 | #40, 4 to add | 2 added (password, vault secret `pons-mysql-admin`). DB system refused: `400-InvalidParameter … Cannot specify backup policy with 'CreateDbSystem' operation for an Always Free DB system` |
+| 48147572125 | #42 (no backup policy), 2 to add | DB system `prod-mysql` created but went **FAILED** after 2 minutes. Its CREATE_DBSYSTEM work request: "Authorization failed or requested resource not found … required IAM policies". No data, no charge |
+| 48151024160 | #43 bootstrap, 1 to add | `prod-mysql-dbsystems-policy` added: the DB system itself (`mysqldbsystem` principal) may update NSG members and create/associate its VNIC in `ai:prod` (Oracle's mandatory policies for NSGs) |
+| (next) | this PR, `allow-destroy`: replace the FAILED, empty `prod-mysql`; create the alarm | |
 
 ## Part 3: later
 
