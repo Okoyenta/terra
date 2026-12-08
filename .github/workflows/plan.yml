@@ -54,6 +54,9 @@ jobs:
       # Same read-only token, as a variable: global verifies registration settings with it (spec 002
       # research.md R6). Unset for bootstrap, which does not declare it.
       TF_VAR_cloudflare_read_token: ${{ secrets.CLOUDFLARE_READ_TOKEN }}
+      # Better Stack has no read-only token: plans read prod's monitors with the write token, a recorded
+      # exception (spec 004 plan.md Complexity Tracking, research R12).
+      BETTERUPTIME_API_TOKEN: ${{ secrets.BETTERUPTIME_API_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

@@ -5,7 +5,7 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-leaked="$(env | cut -d= -f1 | grep -E '^(OCI_|CLOUDFLARE_|TF_VAR_)' || true)"
+leaked="$(env | cut -d= -f1 | grep -E '^(OCI_|CLOUDFLARE_|BETTERUPTIME_|TF_VAR_)' || true)"
 if [[ -n "$leaked" ]]; then
   echo "Refusing to run tests: credential-like variables are set:" >&2
   echo "$leaked" >&2

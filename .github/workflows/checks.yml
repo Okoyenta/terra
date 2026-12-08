@@ -70,5 +70,8 @@ jobs:
             case " $found " in *" $id "*) ;; *) echo "::error::$id no longer flags the fixture"; exit 1;; esac
           done
 
+      - name: Capacity-retry decisions (spec 004 research R7)
+        run: bash scripts/tests/capacity-retry.test.sh
+
       - name: Plan-and-mock tests (tests run behind an unroutable proxy)
         run: scripts/run-tests.sh

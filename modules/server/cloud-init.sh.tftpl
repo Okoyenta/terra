@@ -1,0 +1,81 @@
+#!/bin/bash
+# terra first boot (spec 004 research R5; constitution VII, VIII). One job: read this server's
+# Cloudflare tunnel token from its environment's OCI Vault with the instance identity, then install
+# and start cloudflared with it. The token is written only to a root-only file; it is never in this
+# script, on a command line or in the cloud-init log (no `set -x`). Everything else on the server
+# belongs to pons. This script runs at first boot only; later changes never reach a running server.
+set -euo pipefail
+umask 077
+
+REGION="${region}"
+SECRET_ID="${token_secret_id}"
+BOOT_DIR=/run/terra-boot
+ENV_FILE=/etc/cloudflared/tunnel.env
+
+export DEBIAN_FRONTEND=noninteractive
+
+# 1. A throwaway Python environment with the OCI SDK, used once to read the vault.
+apt-get update -q
+apt-get install -y --no-install-recommends python3-venv
+python3 -m venv "$BOOT_DIR/venv"
+"$BOOT_DIR/venv/bin/pip" install --quiet --disable-pip-version-check "oci~=2.150"
+
+# 2. Read the token with the instance principal and write it root-only. Retried, because the
+#    instance identity can take a minute to be usable after launch. No fallback: on failure the
+#    tunnel stays down and runbook tunnel-down says what to do.
+mkdir -p /etc/cloudflared
+chmod 0700 /etc/cloudflared
+attempt=1
+until REGION="$REGION" SECRET_ID="$SECRET_ID" ENV_FILE="$ENV_FILE" "$BOOT_DIR/venv/bin/python" - <<'PY'
+import base64, os
+import oci
+
+signer = oci.auth.signers.InstancePrincipalsSecurityTokenSigner()
+client = oci.secrets.SecretsClient(config={"region": os.environ["REGION"]}, signer=signer)
+bundle = client.get_secret_bundle(secret_id=os.environ["SECRET_ID"]).data
+token = base64.b64decode(bundle.secret_bundle_content.content).decode().strip()
+fd = os.open(os.environ["ENV_FILE"], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+with os.fdopen(fd, "w") as f:
+    f.write("TUNNEL_TOKEN=" + token + "\n")
+PY
+do
+  if [ "$attempt" -ge 10 ]; then
+    echo "terra: could not read the tunnel token from the vault after $attempt attempts; see docs/runbook.md#tunnel-down" >&2
+    rm -rf "$BOOT_DIR"
+    exit 1
+  fi
+  attempt=$((attempt + 1))
+  sleep 30
+done
+chmod 0600 "$ENV_FILE"
+rm -rf "$BOOT_DIR"
+
+# 3. cloudflared from Cloudflare's signed apt repository.
+mkdir -p --mode=0755 /usr/share/keyrings
+curl -fsSL https://pkg.cloudflare.com/cloudflare-public-v2.gpg -o /usr/share/keyrings/cloudflare-public-v2.gpg
+echo "deb [signed-by=/usr/share/keyrings/cloudflare-public-v2.gpg] https://pkg.cloudflare.com/cloudflared any main" > /etc/apt/sources.list.d/cloudflared.list
+chmod 0644 /usr/share/keyrings/cloudflare-public-v2.gpg /etc/apt/sources.list.d/cloudflared.list
+apt-get update -q
+apt-get install -y --no-install-recommends cloudflared
+
+# 4. Run the tunnel. The token comes from the root-only environment file, not the unit file
+#    (unit files are world-readable) and not the command line.
+cat > /etc/systemd/system/cloudflared.service <<'UNIT'
+[Unit]
+Description=Cloudflare Tunnel (terra)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+EnvironmentFile=/etc/cloudflared/tunnel.env
+ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel run
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+chmod 0644 /etc/systemd/system/cloudflared.service
+systemctl daemon-reload
+systemctl enable --now cloudflared

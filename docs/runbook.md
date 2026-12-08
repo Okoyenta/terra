@@ -170,3 +170,115 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   security list may be blocking the bastion's outbound traffic (spec 003 research R5, task T048).
   The fallback is an outbound-only security list on the bastion's subnet (TCP 22 to the network's
   range), added by PR.
+
+## server-down
+
+- **Alert**: OCI alarm `prod-<role>-down` (the server sent no CPU metric for 5 minutes), severity
+  **CRITICAL**, to the `prod-alerts` topic. It repeats every 2 hours until it clears.
+- **Means**: the instance is stopped, hung, or its Oracle Cloud Agent stopped reporting. Sites and
+  SSH on that server are probably unreachable.
+- **Do**:
+  1. OCI Console, Compute, Instances (compartment `ai/prod`): read the instance state. Look only;
+     do not change settings in the console (they would be drift).
+  2. If OCI stopped it (maintenance, or reclaiming an idle free instance), start it from the console
+     and record the date and reason here or in the incident note. If it is running, the agent is the
+     likely cause: reach the server and run `systemctl status oracle-cloud-agent`.
+  3. Reach the server through its tunnel (`ssh-<role>`), or through `bastion-break-glass` if the
+     tunnel is down too.
+  4. If the instance is gone or broken beyond repair, recreate it by PR (a `replace` plan needs the
+     `allow-destroy` label); pons then rebuilds the software.
+
+## server-cpu
+
+- **Alert**: OCI alarm `prod-<role>-cpu` (CPU above 80 % for 15 minutes), severity **WARNING**.
+- **Means**: the server is short of CPU; pages and jobs may be slow.
+- **Do**: find the process (Grafana on the workers server, or `top` over SSH). If the load is
+  expected and lasting, resize through the `servers` list in `stacks/prod/servers.tf` by PR: a
+  resize reboots the server, and the plan refuses totals over the free limits (`free_ocpus`).
+  Otherwise fix the cause in pons or fabrica.
+
+## server-memory
+
+- **Alert**: OCI alarm `prod-<role>-memory` (memory above 90 % for 15 minutes), severity
+  **WARNING**.
+- **Means**: the server is close to running out of memory; the kernel may start killing processes.
+- **Do**: as `server-cpu`, with `free -m` and `ps aux --sort=-rss | head` over SSH, and
+  `free_memory_gb` as the limit.
+
+## tunnel-down
+
+- **Alert**: Cloudflare notification `[CRITICAL] prod-<role> tunnel down`, emailed to the owner.
+- **Means**: the server's `cloudflared` lost its connection to Cloudflare: the sites and SSH
+  through Access on that server are down. A tunnel that never connected after it was created is
+  "inactive" and sends no alert; the post-apply check catches that case.
+- **Do**:
+  1. Check `server-down` first: a stopped server also stops its tunnel.
+  2. Reach the server through `bastion-break-glass` (the tunnel cannot be used) and run
+     `systemctl status cloudflared` and `journalctl -u cloudflared --since -1h`.
+  3. If `/etc/cloudflared/tunnel.env` is missing (first boot), read `/var/log/cloud-init-output.log`
+     for the vault read: the server reads `server-<role>-tunnel-token` with its instance identity,
+     so check the vault secret exists and the server's dynamic group and policy (bootstrap).
+  4. If the token was rotated, follow `tunnel-token-rotate` step 3.
+  5. Never put the token in boot data, a file in the repo or a chat: it is a credential.
+
+## tunnel-token-rotate
+
+- **When**: a tunnel token may have leaked, or on the owner's rotation schedule.
+- **Do** (no code change; research R5):
+  1. Start `apply.yml` with root `prod`, `replace = module.tunnel["<role>"].random_bytes.secret`
+     and the counts from its plan (the secret, the tunnel and the vault secret are replaced or
+     updated; the instance is not). Approve it in the `infra-prod` environment.
+  2. The vault secret `server-<role>-tunnel-token` now holds the new token; the old tunnel is gone,
+     so the server is disconnected until step 3 (`tunnel-down` fires).
+  3. On the server (bastion, since the tunnel is down), re-run the vault read of the first-boot
+     script (`/var/lib/cloud/instance/scripts/part-001` writes `/etc/cloudflared/tunnel.env`), then
+     `systemctl restart cloudflared`. pons may automate this step later.
+  4. Check the tunnel shows healthy in the Cloudflare dashboard and the hostnames answer.
+
+## access-token-rotate
+
+- **Alert**: Cloudflare notification `[WARNING] prod-ci Access token expiring`, emailed to the
+  owner before the CI service token's one-year lifetime ends.
+- **Means**: when the token expires, CI (pons) can no longer SSH to the servers through Access.
+- **Do** (no code change):
+  1. Start `apply.yml` with root `prod`,
+     `replace = module.access.cloudflare_zero_trust_access_service_token.ci` and the counts from its
+     plan. Approve it in `infra-prod`.
+  2. The vault secret `pons-access-ci` gets a new version with the new client id and secret; pons
+     reads the latest version on its next run. Nothing else changes.
+  3. Run a pons job that SSHs to a server to prove the new token works.
+
+## site-down
+
+- **Alert**: Better Stack monitor `CRITICAL site-down <hostname> ...`, emailed to the Better Stack
+  team. The monitors of `appliedintelligent.com` and `staging.appliedintelligent.com` start
+  **paused**: nothing serves the sites until pons does. The pons brief that serves them sets
+  `sites_monitored = true` in `stacks/prod` (a one-line PR).
+- **Means**: the site did not answer `https://<hostname>/` with a success status.
+- **Do**:
+  1. Open the site. A Cloudflare error page (502, 1033) means the origin or the tunnel: check
+     `tunnel-down` and `server-down` for the `app` server. A page from the server itself (500, 503)
+     means the web server or the app: check Caddy and the app containers (pons, fabrica).
+  2. Check Cloudflare's status page for an incident on their side.
+
+## capacity-retry
+
+- **When**: a prod `apply.yml` run hit `Out of host capacity`: OCI had no free Arm capacity in
+  that availability domain. Not an alert; you see it in the run you started.
+- **What the job did** (`scripts/capacity-retry.sh`, spec 004 research R7): up to 3 attempts, 10
+  minutes apart. After a capacity error it re-planned with `availability_domain_offset` 1, then 2
+  (the next availability domains), and applied the new plan only if it stayed inside your
+  reviewed counts: 0 to import, no more adds or changes, and no destroy or replace except an
+  instance that the failed launch left tainted. A server made in another domain stays there
+  (`ignore_changes` on `availability_domain`).
+- **Reading the log**: each attempt is a collapsed group `apply, attempt N`. A refusal prints the
+  reason, the capacity error, the reviewed counts and the re-plan's counts.
+- **When it gives up**:
+  1. Nothing half-made is lost: what was created is in state, and a failed instance is tainted, so
+     the next plan replaces it.
+  2. Try again later (capacity comes and goes, often within hours): start `apply.yml` again with the
+     counts of a fresh plan, which may differ from the PR's because part of the change exists now.
+     Read that plan before typing its counts.
+  3. Keep the reviewed PR as it is. Do not shrink or reshape the `servers` list to dodge capacity:
+     that changes what was reviewed for a transient problem.
+  4. If it refused a re-plan, read why: anything other than capacity is a real problem to fix by PR.

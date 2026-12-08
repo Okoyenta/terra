@@ -1,27 +1,116 @@
-# Prod stack values on a plan with a mocked provider (spec 003 FR-003, FR-011, FR-018). The module's
-# own invariants are tested in modules/network/tests.
+# Prod stack values on a plan with mocked providers (spec 003 FR-003, FR-011, FR-018; spec 004 FR-001
+# to FR-005, FR-011 to FR-013, FR-018, FR-021, FR-022, FR-024, SC-009). Each module's own invariants
+# are tested in modules/*/tests; here the prod values and the wiring are checked.
 
 mock_provider "oci" {
+  override_during = plan
+
+  mock_data "oci_identity_availability_domains" {
+    defaults = {
+      availability_domains = [
+        { name = "Xyz1:EU-FRANKFURT-1-AD-1" },
+        { name = "Xyz1:EU-FRANKFURT-1-AD-2" },
+        { name = "Xyz1:EU-FRANKFURT-1-AD-3" },
+      ]
+    }
+  }
+
+  mock_data "oci_kms_vaults" {
+    defaults = {
+      vaults = [{
+        id                  = "ocid1.vault.oc1.eu-frankfurt-1.mock-prod"
+        display_name        = "prod-vault"
+        management_endpoint = "https://mock-management.kms.eu-frankfurt-1.oraclecloud.com"
+      }]
+    }
+  }
+
+  mock_data "oci_kms_keys" {
+    defaults = {
+      keys = [{ id = "ocid1.key.oc1.eu-frankfurt-1.mock-prod-secrets", display_name = "prod-secrets-key" }]
+    }
+  }
+
+  mock_data "oci_core_images" {
+    defaults = {
+      images = [{ id = "ocid1.image.oc1.eu-frankfurt-1.mock-ubuntu", display_name = "Canonical-Ubuntu-24.04-aarch64-2026.11.01-0" }]
+    }
+  }
+
+  mock_data "oci_objectstorage_namespace" {
+    defaults = { namespace = "mockns" }
+  }
+
+  mock_resource "oci_vault_secret" {
+    defaults = { id = "ocid1.vaultsecret.oc1.eu-frankfurt-1.mock" }
+  }
+
+  mock_resource "oci_ons_notification_topic" {
+    defaults = { id = "ocid1.onstopic.oc1.eu-frankfurt-1.mock" }
+  }
+
+  mock_resource "oci_core_network_security_group" {
+    defaults = { id = "ocid1.networksecuritygroup.oc1.eu-frankfurt-1.mock" }
+  }
+
+  mock_resource "oci_core_subnet" {
+    defaults = { id = "ocid1.subnet.oc1.eu-frankfurt-1.mock" }
+  }
+}
+
+mock_provider "cloudflare" {
+  override_during = plan
+
+  mock_resource "cloudflare_zero_trust_access_service_token" {
+    defaults = { client_secret = "mock-client-secret-value", client_id = "mock-client-id.access" }
+  }
+
+  mock_resource "cloudflare_notification_policy" {
+    defaults = { id = "notification-policy-mock" }
+  }
+}
+
+mock_provider "random" {
+  override_during = plan
+
+  mock_resource "random_bytes" {
+    defaults = { base64 = "bW9jay10dW5uZWwtc2VjcmV0LW1vY2stdHVubmVsLXNlY3JldA==" }
+  }
+}
+
+mock_provider "betteruptime" {
   override_during = plan
 }
 
 variables {
-  tenancy_ocid = "ocid1.tenancy.oc1..mock"
-  region       = "eu-frankfurt-1"
+  tenancy_ocid          = "ocid1.tenancy.oc1..mock"
+  region                = "eu-frankfurt-1"
+  cloudflare_account_id = "0123456789abcdef0123456789abcdef"
+  alert_email           = "owner@example.com"
+  ssh_public_keys       = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMockOwnerKeyMockOwnerKeyMockOwnerKey owner"]
 }
 
 override_data {
-  target = data.oci_identity_compartments.ai
-  values = { compartments = [{ id = "ocid1.compartment.oc1..mock-ai", name = "ai" }] }
+  override_during = plan
+  target          = data.oci_identity_compartments.ai
+  values          = { compartments = [{ id = "ocid1.compartment.oc1..mock-ai", name = "ai" }] }
 }
 
 override_data {
-  target = data.oci_identity_compartments.prod
-  values = { compartments = [{ id = "ocid1.compartment.oc1..mock-prod", name = "prod" }] }
+  override_during = plan
+  target          = data.oci_identity_compartments.prod
+  values          = { compartments = [{ id = "ocid1.compartment.oc1..mock-prod", name = "prod" }] }
 }
 
 override_data {
-  target = module.network.data.oci_core_services.this
+  override_during = plan
+  target          = data.terraform_remote_state.global
+  values          = { outputs = { zone_ids = { "appliedintelligent.com" = "03ae8100378edd2e7c4174de49984350" } } }
+}
+
+override_data {
+  override_during = plan
+  target          = module.network.data.oci_core_services.this
   values = {
     services = [{
       id         = "ocid1.service.oc1.eu-frankfurt-1.mock"
@@ -30,6 +119,33 @@ override_data {
     }]
   }
 }
+
+# Distinct group and subnet ids, so membership and placement can be told apart.
+override_resource {
+  override_during = plan
+  target          = module.network.oci_core_network_security_group.this["internal"]
+  values          = { id = "ocid1.networksecuritygroup.oc1.eu-frankfurt-1.internal" }
+}
+
+override_resource {
+  override_during = plan
+  target          = module.network.oci_core_network_security_group.this["db-client"]
+  values          = { id = "ocid1.networksecuritygroup.oc1.eu-frankfurt-1.db-client" }
+}
+
+override_resource {
+  override_during = plan
+  target          = module.network.oci_core_subnet.this["app"]
+  values          = { id = "ocid1.subnet.oc1.eu-frankfurt-1.app" }
+}
+
+override_resource {
+  override_during = plan
+  target          = module.network.oci_core_subnet.this["data"]
+  values          = { id = "ocid1.subnet.oc1.eu-frankfurt-1.data" }
+}
+
+# --- Network (spec 003) -------------------------------------------------------------------------
 
 run "prod_ranges_and_names" {
   command = plan
@@ -60,5 +176,304 @@ run "prod_bastion_placeholder" {
   assert {
     condition     = module.network.bastion_client_cidrs == tolist(["192.0.2.1/32"])
     error_message = "Prod's bastion stays closed: only the documentation address 192.0.2.1/32 (FR-011)."
+  }
+}
+
+# --- US1: the servers list (spec 004) -----------------------------------------------------------
+
+run "servers_as_planned" {
+  command = plan
+
+  assert {
+    condition     = toset(keys(module.server)) == toset(["app", "workers"])
+    error_message = "Prod has exactly the app and workers servers (FR-001)."
+  }
+
+  assert {
+    condition = (
+      module.server["app"].settings.ocpus == 1 && module.server["app"].settings.memory_gb == 6 && module.server["app"].settings.boot_gb == 47 &&
+      module.server["workers"].settings.ocpus == 1 && module.server["workers"].settings.memory_gb == 6 && module.server["workers"].settings.boot_gb == 100
+    )
+    error_message = "app is 1 core, 6 GB, 47 GB; workers is 1 core, 6 GB, 100 GB (FR-001, SC-001)."
+  }
+
+  assert {
+    condition = (
+      module.server["app"].settings.subnet_id == "ocid1.subnet.oc1.eu-frankfurt-1.app" &&
+      module.server["workers"].settings.subnet_id == "ocid1.subnet.oc1.eu-frankfurt-1.data"
+    )
+    error_message = "app is in the app subnet, workers in the data subnet (FR-005)."
+  }
+
+  assert {
+    condition = alltrue([
+      for s in module.server : toset(s.settings.nsg_ids) == toset([
+        "ocid1.networksecuritygroup.oc1.eu-frankfurt-1.internal",
+        "ocid1.networksecuritygroup.oc1.eu-frankfurt-1.db-client",
+      ])
+    ])
+    error_message = "app and workers join internal and db-client (FR-005)."
+  }
+
+  assert {
+    condition     = alltrue([for s in module.server : s.settings.assign_public_ip == "false" && s.settings.legacy_imds_off])
+    error_message = "No prod server has a public IP or the legacy metadata endpoint (FR-006, SC-002)."
+  }
+
+  assert {
+    condition     = alltrue([for s in module.server : s.settings.availability_domain == "Xyz1:EU-FRANKFURT-1-AD-1"])
+    error_message = "Servers go to the first availability domain unless the retry loop moves them."
+  }
+}
+
+run "over_cores" {
+  command = plan
+  variables {
+    servers = {
+      app     = { ocpus = 2, memory_gb = 6, boot_gb = 47, subnet = "app", db_client = true }
+      workers = { ocpus = 1, memory_gb = 6, boot_gb = 100, subnet = "data", db_client = true }
+    }
+  }
+  expect_failures = [var.servers]
+}
+
+run "over_memory" {
+  command = plan
+  variables {
+    servers = {
+      app     = { ocpus = 1, memory_gb = 6, boot_gb = 47, subnet = "app", db_client = true }
+      workers = { ocpus = 1, memory_gb = 7, boot_gb = 100, subnet = "data", db_client = true }
+    }
+  }
+  expect_failures = [var.servers]
+}
+
+# Each disk is valid; the total (201 GB) is not.
+run "over_disk" {
+  command = plan
+  variables {
+    servers = {
+      app     = { ocpus = 1, memory_gb = 6, boot_gb = 47, subnet = "app", db_client = true }
+      workers = { ocpus = 1, memory_gb = 6, boot_gb = 154, subnet = "data", db_client = true }
+    }
+  }
+  expect_failures = [var.servers]
+}
+
+run "boot_too_small" {
+  command = plan
+  variables {
+    servers = {
+      app = { ocpus = 1, memory_gb = 6, boot_gb = 46, subnet = "app" }
+    }
+  }
+  expect_failures = [var.servers]
+}
+
+run "bad_ratio" {
+  command = plan
+  variables {
+    free_memory_gb = 24
+    servers = {
+      app = { ocpus = 1, memory_gb = 65, boot_gb = 47, subnet = "app" }
+    }
+  }
+  expect_failures = [var.servers]
+}
+
+run "duplicate_hostname" {
+  command = plan
+  variables {
+    servers = {
+      app = {
+        ocpus  = 1, memory_gb = 6, boot_gb = 47, subnet = "app"
+        routes = { grafana = { service = "http://localhost:3000", access = "people" } }
+      }
+      workers = {
+        ocpus  = 1, memory_gb = 6, boot_gb = 100, subnet = "data"
+        routes = { grafana = { service = "http://localhost:3000", access = "people" } }
+      }
+    }
+  }
+  expect_failures = [var.servers]
+}
+
+run "raised_limits_allow" {
+  command = plan
+
+  variables {
+    free_ocpus     = 4
+    free_memory_gb = 24
+    servers = {
+      app     = { ocpus = 2, memory_gb = 12, boot_gb = 47, subnet = "app", db_client = true }
+      workers = { ocpus = 2, memory_gb = 12, boot_gb = 100, subnet = "data", db_client = true }
+    }
+  }
+
+  assert {
+    condition     = module.server["app"].settings.ocpus == 2 && module.server["workers"].settings.memory_gb == 12
+    error_message = "With a confirmed larger allowance the same list plans (constitution II)."
+  }
+}
+
+# SC-009: a third server needs a servers-list change only; everything per server follows.
+run "third_server_derives" {
+  command = plan
+
+  variables {
+    free_ocpus     = 4
+    free_memory_gb = 24
+    servers = {
+      app     = { ocpus = 1, memory_gb = 6, boot_gb = 47, subnet = "app", db_client = true }
+      workers = { ocpus = 1, memory_gb = 6, boot_gb = 100, subnet = "data", db_client = true }
+      ci      = { ocpus = 1, memory_gb = 6, boot_gb = 47, subnet = "app" }
+    }
+  }
+
+  assert {
+    condition     = toset(keys(module.server)) == toset(["app", "workers", "ci"]) && toset(keys(module.tunnel)) == toset(["app", "workers", "ci"])
+    error_message = "The new entry gets a server and a tunnel."
+  }
+
+  assert {
+    condition     = toset(module.server["ci"].settings.nsg_ids) == toset(["ocid1.networksecuritygroup.oc1.eu-frankfurt-1.internal"])
+    error_message = "A server that is not a db client joins internal only (spec 003)."
+  }
+
+  assert {
+    condition = (
+      module.tunnel["ci"].hostnames == { "ssh-ci" = "ssh-ci.appliedintelligent.com" } &&
+      toset(keys(module.tunnel["ci"].access_app_ids)) == toset(["ssh-ci"])
+    )
+    error_message = "The new server gets ssh-<role> behind Access."
+  }
+
+  assert {
+    condition     = length(module.server["ci"].alarm_ids) == 3
+    error_message = "The new server gets its three alarms (constitution X)."
+  }
+
+  assert {
+    condition     = module.tunnel["ci"].down_alert_id != null
+    error_message = "The new server's tunnel gets its tunnel-down alert (constitution X)."
+  }
+}
+
+# --- US3: no credential in boot data ------------------------------------------------------------
+
+run "no_secret_in_boot_data" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for s in module.server :
+      !strcontains(base64decode(s.boot_data), "bW9jay10dW5uZWwtc2VjcmV0") &&
+      !strcontains(base64decode(s.boot_data), "eyJ") &&
+      !strcontains(base64decode(s.boot_data), "mock-client-secret-value") &&
+      strcontains(base64decode(s.boot_data), "ocid1.vaultsecret.")
+    ])
+    error_message = "Boot data holds the token secret's OCID and no tunnel or service-token secret (FR-008, SC-003)."
+  }
+}
+
+# --- US4 and US5: routes and Access -------------------------------------------------------------
+
+run "routes_and_access" {
+  command = plan
+
+  assert {
+    condition = (
+      module.tunnel["app"].routes["@"].hostname == "appliedintelligent.com" &&
+      module.tunnel["app"].routes["@"].service == "http://localhost:80" &&
+      module.tunnel["app"].routes["@"].access == "public" &&
+      module.tunnel["app"].routes["staging"].hostname == "staging.appliedintelligent.com" &&
+      module.tunnel["app"].routes["staging"].service == "http://localhost:80" &&
+      module.tunnel["app"].routes["staging"].access == "public"
+    )
+    error_message = "The main and staging sites route to the app server's web port, public (FR-011, FR-013)."
+  }
+
+  assert {
+    condition = (
+      module.tunnel["app"].routes["ssh-app"].service == "ssh://localhost:22" &&
+      module.tunnel["app"].routes["ssh-app"].access == "people-and-ci" &&
+      module.tunnel["workers"].routes["ssh-workers"].service == "ssh://localhost:22" &&
+      module.tunnel["workers"].routes["ssh-workers"].access == "people-and-ci" &&
+      module.tunnel["workers"].routes["grafana"].service == "http://localhost:3000" &&
+      module.tunnel["workers"].routes["grafana"].access == "people"
+    )
+    error_message = "SSH admits people and CI; grafana admits people only, on the workers server (FR-011, FR-012)."
+  }
+
+  assert {
+    condition = (
+      toset(keys(module.tunnel["app"].access_app_ids)) == toset(["ssh-app"]) &&
+      toset(keys(module.tunnel["workers"].access_app_ids)) == toset(["ssh-workers", "grafana"])
+    )
+    error_message = "Access applications exist exactly for ssh-app, ssh-workers and grafana; the sites have none (FR-012, FR-013)."
+  }
+
+  assert {
+    condition = toset(flatten([for t in module.tunnel : values(t.hostnames)])) == toset([
+      "appliedintelligent.com", "staging.appliedintelligent.com", "ssh-app.appliedintelligent.com",
+      "ssh-workers.appliedintelligent.com", "grafana.appliedintelligent.com",
+    ])
+    error_message = "Prod owns exactly the five hostnames global accepts (FR-014; stacks/global records_owned_elsewhere)."
+  }
+}
+
+# --- US6: outside monitors start paused ---------------------------------------------------------
+
+run "monitors_paused" {
+  command = plan
+
+  assert {
+    condition = module.site_monitors.paused == {
+      "appliedintelligent.com"         = true
+      "staging.appliedintelligent.com" = true
+    }
+    error_message = "Each public site has one outside monitor, paused until the sites are served (FR-018, FR-022)."
+  }
+}
+
+run "monitors_enabled" {
+  command = plan
+
+  variables {
+    sites_monitored = true
+  }
+
+  assert {
+    condition     = !anytrue(values(module.site_monitors.paused)) && length(module.site_monitors.paused) == 2
+    error_message = "sites_monitored = true turns the monitors on (FR-022)."
+  }
+}
+
+# --- FR-024: tags -------------------------------------------------------------------------------
+
+run "tags" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for k, s in module.server :
+      s.settings.tags["env"] == "prod" && s.settings.tags["stack"] == "prod" && s.settings.tags["role"] == k && s.settings.tags["managed_by"] == "terra"
+    ])
+    error_message = "Every server carries env, stack, role and managed_by = terra (constitution X, FR-024)."
+  }
+}
+
+# --- US7: the retry loop's offset moves new servers ---------------------------------------------
+
+run "availability_domain_offset_moves_servers" {
+  command = plan
+
+  variables {
+    availability_domain_offset = 1
+  }
+
+  assert {
+    condition     = alltrue([for s in module.server : s.settings.availability_domain == "Xyz1:EU-FRANKFURT-1-AD-2"])
+    error_message = "availability_domain_offset = 1 selects the second availability domain (research R7)."
   }
 }

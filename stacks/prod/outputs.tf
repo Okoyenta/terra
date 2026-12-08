@@ -1,4 +1,4 @@
-# Read by later briefs in this stack (server, database). Nothing reads prod across stacks
+# Read by later briefs in this stack and by pons. Nothing reads prod across stacks
 # (constitution IV); nothing here is secret.
 
 output "vcn_id" {
@@ -39,4 +39,47 @@ output "bastion_id" {
 output "bastion_client_cidrs" {
   description = "Addresses currently allowed to open a prod bastion session."
   value       = module.network.bastion_client_cidrs
+}
+
+# --- Servers (spec 004): ids and addresses for pons; secrets as vault secret ids only (FR-025).
+# Changing any of these needs a linked pons change.
+
+output "server_private_ips" {
+  description = "Private IP of each server, by role."
+  value       = { for k, s in module.server : k => s.private_ip }
+}
+
+output "server_ids" {
+  description = "Server OCIDs by role."
+  value       = { for k, s in module.server : k => s.id }
+}
+
+output "tunnel_ids" {
+  description = "Cloudflare tunnel UUIDs by role."
+  value       = { for k, t in module.tunnel : k => t.tunnel_id }
+}
+
+output "tunnel_token_secret_ids" {
+  description = "Vault secret OCIDs of the tunnel tokens by role (never the tokens)."
+  value       = { for k, t in module.tunnel : k => t.token_secret_id }
+}
+
+output "access_ci_client_id" {
+  description = "Client id of the CI Access service token (not secret)."
+  value       = module.access.ci_client_id
+}
+
+output "access_ci_secret_id" {
+  description = "Vault secret OCID of pons-access-ci, the CI Access service token's credentials."
+  value       = module.access.ci_secret_id
+}
+
+output "alert_topic_id" {
+  description = "OCID of the prod-alerts notification topic."
+  value       = module.alerts.topic_id
+}
+
+output "hostnames" {
+  description = "Hostnames by role, then route label."
+  value       = { for k, t in module.tunnel : k => t.hostnames }
 }

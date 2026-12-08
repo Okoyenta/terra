@@ -2,7 +2,10 @@
 # Exception "approval by dispatch"): GitHub's free plan has no required reviewers on private
 # repositories, so starting this workflow is the approval. The owner types the counts of the plan
 # they reviewed on the pull request, imports included; the job re-plans and refuses to apply
-# unless the counts match exactly (FR-024, FR-025).
+# unless the counts match exactly (FR-024, FR-025). For prod, the apply survives OCI running out of
+# Arm capacity: scripts/capacity-retry.sh re-plans in the next availability domain, at most 3
+# attempts, and applies only inside the reviewed counts (spec 004 research R7). prod also accepts
+# `replace` for credential rotation, for two addresses only (spec 004 research R5, R8).
 name: apply
 
 on:
@@ -17,7 +20,7 @@ on:
         type: string
         required: true
       replace:
-        description: "Rotate now: resource addresses to replace, one per line (bootstrap only; see README 'Rotating keys')"
+        description: "Rotate now: resource addresses to replace, one per line (bootstrap: README 'Rotating keys'; prod: README 'Rotating credentials')"
         type: string
         required: false
         default: ""
@@ -32,7 +35,8 @@ concurrency:
 jobs:
   apply:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # 90: prod's capacity retry may wait 2 x 10 minutes between attempts (spec 004 research R7).
+    timeout-minutes: 90
     # These environments hold the write credentials and accept deployments from main only.
     environment: ${{ inputs.root == 'bootstrap' && 'identity-apply' || 'everyday-apply' }}
     env:
@@ -49,6 +53,8 @@ jobs:
       # Read-only token: global verifies registration settings with it, so the write token needs no
       # Registrar rights (spec 002 research.md R6). Unset for bootstrap.
       TF_VAR_cloudflare_read_token: ${{ secrets.CLOUDFLARE_READ_TOKEN }}
+      # Better Stack uptime monitors in prod (spec 004 research R12). Unset for bootstrap.
+      BETTERUPTIME_API_TOKEN: ${{ secrets.BETTERUPTIME_API_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -90,8 +96,13 @@ jobs:
             addr="${addr#"${addr%%[![:space:]]*}"}"
             addr="${addr%"${addr##*[![:space:]]}"}"
             [[ -z "$addr" ]] && continue
-            # Only resource addresses inside bootstrap's modules, nothing else.
-            if [[ "$ROOT_DIR" != "bootstrap" || ! "$addr" =~ ^module\.[a-z_]+(\[\"[a-z0-9-]+\"\])?(\.module\.[a-z_]+)?\.[a-z_]+\.[a-z_]+(\[[0-9]+\])?$ ]]; then
+            # bootstrap: resource addresses inside its modules. prod: only the two credentials that
+            # rotate without a code change (a tunnel secret, the CI Access token). Nothing else.
+            ok=0
+            if [[ "$ROOT_DIR" == "bootstrap" && "$addr" =~ ^module\.[a-z_]+(\[\"[a-z0-9-]+\"\])?(\.module\.[a-z_]+)?\.[a-z_]+\.[a-z_]+(\[[0-9]+\])?$ ]]; then ok=1; fi
+            if [[ "$ROOT_DIR" == "stacks/prod" && "$addr" =~ ^module\.tunnel\[\"[a-z][a-z0-9-]*\"\]\.random_bytes\.secret$ ]]; then ok=1; fi
+            if [[ "$ROOT_DIR" == "stacks/prod" && "$addr" =~ ^module\.access\.cloudflare_zero_trust_access_service_token\.ci$ ]]; then ok=1; fi
+            if (( ok == 0 )); then
               echo "::error::Refusing replace address: $addr"; exit 1
             fi
             args+=("-replace=$addr")
@@ -120,10 +131,18 @@ jobs:
           fi
 
       # Applies exactly the saved plan; no -auto-approve on a fresh plan, never -target or -lock=false.
+      # prod retries on out-of-capacity within the reviewed counts (scripts/capacity-retry.sh).
       - name: apply
         if: env.NOTHING_TO_APPLY != '1'
-        run: terraform -chdir="$ROOT_DIR" apply -input=false -no-color -lock-timeout=5m tfplan
+        env:
+          REVIEWED: ${{ inputs.reviewed_plan }}
+        run: |
+          if [[ "$ROOT_DIR" == "stacks/prod" ]]; then
+            bash scripts/capacity-retry.sh run "$ROOT_DIR" "$REVIEWED"
+          else
+            terraform -chdir="$ROOT_DIR" apply -input=false -no-color -lock-timeout=5m tfplan
+          fi
 
       - name: Remove credentials and plan
         if: always()
-        run: rm -f "$RUNNER_TEMP/oci_api_key.pem" "$HOME/.oci/config" "$ROOT_DIR/tfplan" "$RUNNER_TEMP/plan.txt"
+        run: rm -f "$RUNNER_TEMP/oci_api_key.pem" "$HOME/.oci/config" "$ROOT_DIR/tfplan" "$RUNNER_TEMP/plan.txt" "$RUNNER_TEMP/apply.log" "$RUNNER_TEMP/replan.txt"
