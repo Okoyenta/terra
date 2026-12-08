@@ -15,7 +15,6 @@ configures no provider. It needs `oracle/oci` and `hashicorp/random`, and the ro
 | `host_number` | `number` | no (20) | 2–254 | Host part of the fixed address |
 | `nsg_ids` | `list(string)` | yes | exactly 1 element | Only the `mysql` NSG |
 | `maintenance_window_start` | `string` | no (`"sun 05:00"`) | R6 regex | Weekly UTC start of the 2-hour window |
-| `backup_window_start` | `string` | no (`"04:00"`) | `^([01][0-9]\|2[0-3]):[0-5][0-9]$` | Daily UTC start of the backup window |
 | `vault` | `object({compartment_id, vault_id, key_id})` | yes | — | Where the admin secret goes (same shape as `modules/access`) |
 | `alarm_topic_id` | `string` | yes | starts with `ocid1.onstopic.` | Storage alarm destination |
 | `storage_alarm_percent` | `number` | no (70) | 50–95 | Storage alarm threshold |

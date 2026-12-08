@@ -354,9 +354,10 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   non-empty plan for `module.mysql` after maintenance is an incident; never apply a plan that
   replaces it (the `allow-destroy` guard blocks it).
 - **Change the window**: a one-line PR to `mysql_maintenance_window_start` in
-  `stacks/prod/variables.tf` (lower-case day, 24-hour UTC). The provider refuses to change the
-  maintenance window and the backup policy in the same request, so a backup-window change goes in
-  a separate PR.
+  `stacks/prod/variables.tf` (lower-case day, 24-hour UTC).
+- **Backups**: the free system keeps Oracle's own automatic backups. terra sets no backup policy,
+  because Oracle refuses one on an Always Free system (spec 006 research R5). pons's nightly dump to
+  R2 is the real backup.
 
 ## mysql-unreachable
 

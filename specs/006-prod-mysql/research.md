@@ -75,7 +75,10 @@ fallback that needs no spec change.
 
 - **Decision**:
   - `deletion_policy { is_delete_protected = true, final_backup = "REQUIRE_FINAL_BACKUP", automatic_backup_retention = "RETAIN" }`;
-  - `backup_policy { is_enabled = true, retention_in_days = 1, window_start_time = "04:00", pitr_policy { is_enabled = false } }`.
+  - ~~`backup_policy { … }`~~: **dropped after the first prod apply (2026-12-08)**. Oracle returned
+    `400-InvalidParameter … Cannot specify backup policy with 'CreateDbSystem' operation for an
+    Always Free DB system`. No backup policy is set; the free system keeps its own automatic
+    backups, which is the R5 fallback.
 - **Rationale**:
   - Protection is on at the provider, as constitution VI requires. A final backup and retained
     backups mean a deliberate deletion still leaves a copy.

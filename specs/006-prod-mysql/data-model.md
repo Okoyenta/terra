@@ -23,7 +23,7 @@ Research references are to `research.md`.
 | mysql_version | never set | FR-007; in `ignore_changes`; TERRA-OCI-009 |
 | configuration_id | never set | in `ignore_changes` |
 | deletion_policy | protected, `REQUIRE_FINAL_BACKUP`, `RETAIN` | FR-006, R5 |
-| backup_policy | on, 1 day, window `04:00`, PITR off | FR-010, R5 (verify) |
+| backup_policy | not set: Oracle refuses one on an Always Free system; its own automatic backups apply | FR-010, R5 (settled 2026-12-08) |
 | maintenance.window_start_time | `var.maintenance_window_start` = `sun 05:00` | FR-008, R6 |
 | customer_contacts | owner email | R10 (verify) |
 | freeform_tags | `env=prod`, `role=mysql`, `stack=prod`, `managed_by=terra` | FR-019 |

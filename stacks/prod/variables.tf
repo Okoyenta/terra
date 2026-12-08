@@ -108,7 +108,7 @@ variable "ssh_public_keys" {
 
 variable "mysql_maintenance_window_start" {
   type        = string
-  description = "Weekly start of the main database's 2-hour maintenance window, UTC, as '<day> <HH:MM>' in lower case. sun 05:00 is 06:00 in Lagos and Saturday night in the US (spec 006 clarification, FR-008). Change it in its own PR, never with a backup-window change (runbook mysql-maintenance)."
+  description = "Weekly start of the main database's 2-hour maintenance window, UTC, as '<day> <HH:MM>' in lower case. sun 05:00 is 06:00 in Lagos and Saturday night in the US (spec 006 clarification, FR-008). Runbook mysql-maintenance."
   default     = "sun 05:00"
 
   validation {

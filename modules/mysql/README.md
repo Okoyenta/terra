@@ -50,7 +50,6 @@ alarm warns at 70% of the 50 GB. Rotation: `docs/runbook.md#mysql-admin-rotate`.
 | subnet\_id | The private data subnet the DB system sits in (FR-002). | `string` | n/a | yes |
 | tags | Freeform tags; must include `env` and `stack`. `role = mysql` and `managed_by = terra` are added by the module. | `map(string)` | n/a | yes |
 | vault | Where the admin secret pons-mysql-admin goes: the environment's compartment, vault and key. | <pre>object({<br/>    compartment_id = string<br/>    vault_id       = string<br/>    key_id         = string<br/>  })</pre> | n/a | yes |
-| backup\_window\_start | Daily start of the 30-minute backup window, UTC, HH:MM; before the maintenance window (research R5). | `string` | `"04:00"` | no |
 | host\_number | Host part of the DB system's fixed address within the subnet; set once at creation (research R3). | `number` | `20` | no |
 | maintenance\_window\_start | Weekly start of the 2-hour maintenance window, UTC, as '<day> <HH:MM>' in lower case (FR-008, research R6). The default is 06:00 in Lagos and Saturday night in the US. | `string` | `"sun 05:00"` | no |
 | storage\_alarm\_percent | Storage use, in percent of the fixed 50 GB, at which the warning alarm fires (FR-017). | `number` | `70` | no |
