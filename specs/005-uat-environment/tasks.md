@@ -48,7 +48,7 @@ constitution Agent Working Agreements).
 **Purpose**: the account prerequisite, the uat root skeleton and its providers, so `init` and
 `validate` pass.
 
-- [ ] T001 (owner) Ask Oracle to raise the tenancy's NAT gateway limit to 3 in eu-frankfurt-1 (quickstart.md Prerequisites 1; research R4). Record the request date and the approval date in `docs/proofs/0005-uat-environment.md`.
+- [X] T001 (owner) Ask Oracle to raise the tenancy's NAT gateway limit to 3 in eu-frankfurt-1 (quickstart.md Prerequisites 1; research R4). Record the request date and the approval date in `docs/proofs/0005-uat-environment.md`.
 - [X] T002 [P] Create `stacks/uat/` with the files below; follow `stacks/prod` for layout and header comments:
   - `backend.tf`: `backend "oci"` with bucket `terraform-state-uat` and key `stacks/uat/terraform.tfstate`, partial config only (contracts/stacks-and-modules.md `stacks/uat`).
   - `versions.tf`: `required_version = "~> 1.15.0"`, `oracle/oci ~> 9.15`, `hashicorp/time ~> 0.13`. No `cloudflare`, no `random`.
