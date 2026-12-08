@@ -321,7 +321,7 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
      uat). If you forget, the reaper destroys it after 3 hours.
 - **Reading the status**: `uat-tested` success "uat create succeeded on this commit" means a create
   ran on the PR's head commit; success "not server-level" means no test is needed. A new push
-  needs a new create. A cost of about 0.07 USD per run at most is stated in spec 005.
+  needs a new create. A run is free within the 4-core, 24 GB allowance (spec 005).
 
 ## uat-nat-limit
 

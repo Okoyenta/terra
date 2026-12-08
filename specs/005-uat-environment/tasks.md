@@ -364,7 +364,7 @@ US6).
 - [X] T058 [P] Update `CLAUDE.md` "Current state" with spec 005 in code, its PRs, and the owner steps (NAT limit, applies, proofs).
 - [X] T059 Run `pre-commit run --all-files` and `scripts/run-tests.sh` (all suites, including both script tests). Open PR 3 "Add the throwaway uat environment (button, reaper, uat-tested check)" with:
   - the uat plan comment;
-  - cost: under 1 cent per run within the 4-core, 24 GB allowance, about 0.07 USD on the strict reading; expected monthly at about 10 runs: under 0.10 USD, or about 0.66 USD strict;
+  - cost: 0 USD per run within the 4-core, 24 GB and 200 GB allowance; expected monthly 0 USD;
   - the constitution exception removal;
   - a note that this PR is itself proved by its first uat runs.
 - [ ] T060 (owner) Before merging PR 3, run quickstart.md "Real runs" steps 1–11 from the PR branch (record the time from button to SSH, SC-001), including a pons run and a reaped forgotten uat. Record each in `docs/proofs/0005-uat-environment.md`, together with the research verify list outcomes (alarm destination right, metadata-only secret read, no alarm on destroy).

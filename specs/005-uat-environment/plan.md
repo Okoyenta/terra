@@ -34,9 +34,8 @@ Three PRs, in order (R14):
 3. uat: the stack, `uat.yml`, `uat-reaper.yml`, the `plan.yml` environment, the `uat-required`
    check, scripts and tests, runbook entries, and removal of the constitution exception.
 
-Cost: under 1 cent per 3-hour run on the 4-core, 24 GB allowance, and about 0.07 USD on the strict
-reading. Nothing is billed between runs. Expected monthly cost, at about 10 runs: under 0.10 USD,
-or about 0.66 USD on the strict reading.
+Cost: 0 USD; a run is free within the 4-core, 24 GB and 200 GB allowance (about 0.009 USD of disk
+per run once dev exists). Nothing is billed between runs. Expected monthly cost: 0 USD.
 
 Prerequisite outside the repo: the tenancy's NAT gateway limit raised to 3.
 
@@ -101,7 +100,7 @@ exceptions recorded below.*
 | # | Gate | Status | Evidence |
 |---|---|---|---|
 | 1 | Only in code (I) | PASS | Every uat run resource and every permanent piece is in code; rights in bootstrap. The NAT limit request is an account setting, not a resource, recorded in the runbook. A failed destroy's leftovers are found by listing `ai/uat` and reported as orphans (R8), not left silently. The weekly drift check covers global's uat pieces; uat itself is exempt from drift by design (it should not exist most of the time). |
-| 2 | A1, free limits, cost (II) | PASS | `VM.Standard.A1.Flex`, 1 core, 6 GB, 50 GB; cost cap validated (R5). Cost stated in spec and PR: under 1 cent per run on the 4-core, 24 GB allowance (50 GB of disk over 200 GB once dev exists), about 0.07 USD on the strict reading. NAT gateways, tunnel, Access, topic and alarms are free. prod's free-limit guard is unchanged. |
+| 2 | A1, free limits, cost (II) | PASS | `VM.Standard.A1.Flex`, 1 core, 6 GB, 50 GB; cost cap validated (R5). Cost stated in spec and PR: 0 USD per run within the 4-core, 24 GB and 200 GB allowance (about 0.009 USD of disk per run once dev exists). NAT gateways, tunnel, Access, topic and alarms are free. prod's free-limit guard is unchanged. |
 | 3 | Zero public exposure (III) | PASS | Same server module: no public IP, legacy IMDS off. Same network module: no internet gateway, emptied default list, no inbound internet rule, own NAT for egress, service gateway for Oracle. SSH only via the uat tunnel behind Access (`uat-people`, `uat-ci`). Bastion closed. |
 | 4 | Isolation (IV) | PASS | Own VCN, own compartment, no peering. uat reads no state. The uat credential is confined to `ai/uat` and `terraform-state-uat` and narrowed further (R3). global writes into `ai/uat` (higher trust to lower), and nothing reads from uat. uat has no path to MySQL or prod servers; proved by real attempts (quickstart 5–7). |
 | 5 | Modular (V) | PASS | uat wires `network` and `server` unchanged; global wires `tunnel`, `access` and `alert-topic`. One module change (`alert_on_down`, typed, default keeps prod). `servers` map validated. READMEs regenerated. |

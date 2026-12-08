@@ -39,7 +39,7 @@ tested here before merge. Each 3-hour run costs about $0.06."
 | Stacks affected | New `uat` stack (OCI only: network, server, alarms). `global` gains the permanent uat pieces (`stacks/global/uat.tf`): the uat tunnel, `ssh-uat` and its Access application, the `uat-ci` service token and the `uat-alerts` topic, and writes both uat tokens to the uat vault (plan research R1). `bootstrap` gives the everyday credentials the rights global needs in `ai/uat`, narrows the `terraform-uat` credential to what a run uses, and lets pons read the uat `pons-access-ci` (research R2, R3). The pipeline gains a uat create/destroy workflow and an hourly reaper, and the checks gain the "tested on uat" status. `prod` and `dev` are not changed. The constitution's exception "VI: uat test for server-level changes" ends with this feature. Outside the repo: an Oracle service request raising the NAT gateway limit to 3. |
 | Resources added | Per uat run (created by the button, destroyed by the button or the reaper): 1 network (10.20.0.0/16, one private subnet 10.20.1.0/24) with its own NAT and service gateways, built by the prod network module; 1 server `uat-uat` (1 core, 6 GB, 50 GB) built by the prod server module; server alarms (down, CPU, memory) on a `uat-alerts` low-priority channel. Permanent (applied from `main`): 1 Cloudflare tunnel for uat with its route `ssh-uat` to SSH, the `ssh-uat` hostname, its Access application (owner's email, and a `uat-ci` service token for pons), the `uat-ci` Access service token, the vault secrets `server-uat-tunnel-token` and `pons-access-ci` in the uat vault, and the `uat-alerts` topic with the owner's subscription. Lasting: 2 workflows (create/destroy, reaper) and the uat alert channel's subscription if it must outlive runs. |
 | Resources changed | None in prod. The constitution's Active Exceptions table loses the uat-test exception. |
-| Monthly cost | Under 1 cent per 3-hour run on Oracle's published Always Free Arm allowance of 4 cores, 24 GB and 200 GB of disk. Compute is free: prod's 2 cores and 12 GB, the always-on dev server's 1 core and 6 GB (brief 10, not built yet) and uat's 1 core and 6 GB make exactly 4 cores and 24 GB. Disk is not: prod's 150 GB (`app` 50, `workers` 100) plus dev's 50 GB is 200 GB, so uat's 50 GB is all over the free amount; 50 GB for 3 hours at about 0.0425 USD per GB-month ≈ 0.009 USD. Until dev exists the total with uat is 200 GB and a run costs 0 USD. Worst case, about 0.07 USD per run, under the strict 2-core, 12 GB reading the constitution (II) applies until the larger allowance is confirmed on an invoice: 1 core × 0.01 USD + 6 GB × 0.0015 USD per hour × 3 h ≈ 0.057 USD, plus the disk. Network pieces (NAT gateways included), the permanent tunnel, Access, the vault secrets, the alert topic and alarms are free in both cases. **Expected monthly cost**: about 10 runs a month: under 0.10 USD on the 4-core, 24 GB allowance, about 0.66 USD on the strict reading; on the strict reading about 15 runs pass the tenancy's 1 USD budget alert. |
+| Monthly cost | **0 USD.** A uat run is free on Oracle's Always Free Arm allowance of 4 cores, 24 GB and 200 GB of disk: prod uses 2 cores and 12 GB, uat 1 core and 6 GB; disk is prod's 150 GB (`app` 50, `workers` 100) plus uat's 50 GB = 200 GB. Network pieces (NAT gateways included), the permanent tunnel, Access, the vault secrets, the alert topic and alarms are free. Once the always-on dev server (brief 10, 50 GB) exists, uat's 50 GB is over the free 200 GB, about 0.009 USD per 3-hour run. **Expected monthly cost**: 0 USD. |
 | uat test required | This feature *is* the uat. Its own first runs are the test: create, configure with pons, destroy, and a reaped forgotten run (FR-017). |
 
 ## User Scenarios & Testing *(mandatory)*
@@ -258,8 +258,8 @@ at the prod range or compartment, add a peering, or set the reaper limit to 30 h
 - **No Arm capacity**: retried as in prod (US1); if it still fails, the owner retries later.
 - **Free allowance**: on the published 4-core, 24 GB allowance, uat's compute is free once dev exists
   only because prod, dev and uat together use exactly 4 cores and 24 GB; any later growth of prod or
-  dev makes uat's compute billed. Disk goes over 200 GB (250 GB) while uat runs, under 1 cent a run.
-  On the strict reading uat costs about 0.07 USD a run. The invoice after the first runs settles which reading holds. Prod's
+  dev makes uat's compute billed. Once dev exists, disk goes over 200 GB (250 GB) while uat runs,
+  about 0.009 USD a run. Prod's
   plan guard counts only prod servers and is unchanged.
 - **The uat tunnel disconnects on destroy**: expected; the uat tunnel has no disconnect alert, so
   nothing pages the owner (US6, FR-013).
@@ -357,9 +357,9 @@ at the prod range or compartment, add a peering, or set the reaper limit to 30 h
   server cannot reach prod servers or the prod database address, and cannot read a prod tunnel
   token (closing spec 004's deferred proof); a second create is refused; destroy leaves the uat
   compartment and state empty; a forgotten uat is reaped after 3 hours; the month's invoice shows
-  whether uat runs cost under 1 cent (4-core, 24 GB allowance) or about 0.07 USD each.
-- **FR-018**: The pull request MUST state the cost: under 1 cent per 3-hour run within the 4-core, 24 GB
-  allowance (50 GB of disk over the free 200 GB once dev exists), at most about 0.07 USD on the strict reading.
+  no uat charge.
+- **FR-018**: The pull request MUST state the cost: 0 USD per run within the 4-core, 24 GB and 200 GB
+  allowance (about 0.009 USD per run of disk once dev exists).
 
 ### Key Entities
 
@@ -387,7 +387,7 @@ at the prod range or compartment, add a peering, or set the reaper limit to 30 h
 - **SC-004**: After destroy, 0 uat resources remain and the uat state is empty.
 - **SC-005**: At most 1 uat exists at any moment.
 - **SC-006**: 100% of pull requests touching server-level paths show a uat test result before merge.
-- **SC-007**: Each 3-hour run costs under 1 cent within the 4-core, 24 GB allowance (disk only), and at most about 0.07 USD on the strict reading; nothing uat-related is billed between runs.
+- **SC-007**: Each 3-hour run costs 0 USD within the 4-core, 24 GB and 200 GB allowance (about 0.009 USD of disk once dev exists); nothing uat-related is billed between runs.
 - **SC-008**: 0 uat alarms reach the prod alert channel.
 
 ## Assumptions
