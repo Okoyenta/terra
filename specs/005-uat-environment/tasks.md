@@ -86,7 +86,7 @@ pons's uat secret.
   Also add one allowed case: list VCNs in `ai:uat`.
 - [X] T009 [P] Add rows for `server-uat-tunnel-token` and `pons-access-ci` (`uat-vault`) to `specs/001-bootstrap-change-pipeline/contracts/vault-secrets.md`: writer global (spec 005); readers the uat server, and pons respectively.
 - [X] T010 [P] Update `bootstrap/README.md` with the narrowed uat credential and the everyday credential's `ai:uat` rights.
-- [ ] T011 Run `pre-commit run --all-files` and `scripts/run-tests.sh`; open PR 1 "Narrow the uat credential and let global write uat's tunnel and Access secrets (no live resource)". State: cost 0 USD; no uat test needed (not server-level).
+- [X] T011 Run `pre-commit run --all-files` and `scripts/run-tests.sh`; open PR 1 "Narrow the uat credential and let global write uat's tunnel and Access secrets (no live resource)". State: cost 0 USD; no uat test needed (not server-level).
 - [ ] T012 (owner) Merge PR 1, apply `bootstrap` through the identity pipeline with the reviewed counts, then run `scope-proof.yml`. Record the uat cases in `docs/proofs/0005-uat-environment.md`. Covers research verify items 2 and 3.
 
 ---
@@ -120,7 +120,7 @@ until this is applied.
 - [X] T017 Add `ssh-uat` (owner `global:uat_tunnel`) to `records_owned_elsewhere` in `stacks/global/domain_appliedintelligent_com.tf` (research R12).
 - [X] T018 [P] Add the outputs `uat_tunnel_id`, `uat_token_secret_id` and `uat_access_secret_id` (ids only) to `stacks/global/outputs.tf`.
 - [X] T019 Add `hashicorp/random ~> 3.9` to `stacks/global/versions.tf` (used by the tunnel module), regenerate `stacks/global/.terraform.lock.hcl` for `linux_arm64` and `linux_amd64`, and regenerate `stacks/global/README.md`. T015 passes.
-- [ ] T020 Run `pre-commit run --all-files`, `scripts/run-tests.sh` and a local `terraform -chdir=stacks/global plan` if credentials allow (else rely on `plan.yml`). Open PR 2 "Add the permanent uat tunnel, ssh-uat behind Access and the uat alert topic". Expect about 10 to add and 0 to destroy. State: cost 0 USD; no uat test needed (not server-level).
+- [X] T020 Run `pre-commit run --all-files`, `scripts/run-tests.sh` and a local `terraform -chdir=stacks/global plan` if credentials allow (else rely on `plan.yml`). Open PR 2 "Add the permanent uat tunnel, ssh-uat behind Access and the uat alert topic". Expect about 10 to add and 0 to destroy. State: cost 0 USD; no uat test needed (not server-level).
 - [ ] T021 (owner) Merge PR 2, apply `global` with the reviewed counts, and confirm the `uat-alerts` subscription email. Check that a fresh global plan and `drift.yml` show no changes. Record both in `docs/proofs/0005-uat-environment.md`.
 
 **Checkpoint**: the uat tunnel exists (inactive), `ssh-uat` is behind Access, and the uat vault holds both tokens.
@@ -362,7 +362,7 @@ US6).
 - [X] T056 [P] Mention the uat tokens (`server-uat-tunnel-token` and `pons-access-ci` in `uat-vault`, rotated by an apply of global with `replace`) in `docs/runbook.md` `tunnel-token-rotate` and `access-token-rotate`.
 - [X] T057 [P] Update the uat sections of `terra Infrastructure Repository Build Guide.md` (plan.md "Guide deviations"): own NAT gateway, permanent tunnel in global, age from OCI creation time, 50 GB, handover summary, `uat-tested` status. Fix the stale "no Tunnel" line.
 - [X] T058 [P] Update `CLAUDE.md` "Current state" with spec 005 in code, its PRs, and the owner steps (NAT limit, applies, proofs).
-- [ ] T059 Run `pre-commit run --all-files` and `scripts/run-tests.sh` (all suites, including both script tests). Open PR 3 "Add the throwaway uat environment (button, reaper, uat-tested check)" with:
+- [X] T059 Run `pre-commit run --all-files` and `scripts/run-tests.sh` (all suites, including both script tests). Open PR 3 "Add the throwaway uat environment (button, reaper, uat-tested check)" with:
   - the uat plan comment;
   - cost: under 1 cent per run within the 4-core, 24 GB allowance, about 0.07 USD on the strict reading; expected monthly at about 10 runs: under 0.10 USD, or about 0.66 USD strict;
   - the constitution exception removal;
