@@ -28,6 +28,11 @@ variables {
     "Zone Read"                            = "00000000000000000000000000000012"
     "DNS Read"                             = "00000000000000000000000000000013"
     "Zone Settings Read"                   = "00000000000000000000000000000014"
+    "Notifications Write"                  = "00000000000000000000000000000015"
+    "Cloudflare Tunnel Read"               = "00000000000000000000000000000016"
+    "Access: Apps and Policies Read"       = "00000000000000000000000000000017"
+    "Access: Service Tokens Read"          = "00000000000000000000000000000018"
+    "Notifications Read"                   = "00000000000000000000000000000019"
   }
   tenancy_ocid          = "ocid1.tenancy.oc1..mock"
   region                = "eu-frankfurt-1"
@@ -253,4 +258,42 @@ run "rejects_registrar_on_everyday_token" {
   }
 
   expect_failures = [var.everyday_account_permissions]
+}
+
+# Spec 004 research R13: every everyday plan and drift run (global and prod) refreshes tunnels,
+# Access objects and notification policies with the read-only global-plan token, and the everyday
+# token writes notification policies. Neither token gains a right that reveals a tunnel credential.
+run "prod_rights_on_cloudflare_tokens" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for g in concat(var.global_plan_account_permissions, var.global_plan_zone_permissions) : endswith(g, " Read")
+    ])
+    error_message = "Every global-plan permission group must end in \" Read\" (spec 002 FR-020)."
+  }
+
+  assert {
+    condition = alltrue([
+      for g in ["Cloudflare Tunnel Read", "Access: Apps and Policies Read", "Access: Service Tokens Read", "Notifications Read"] :
+      contains(var.global_plan_account_permissions, g)
+    ])
+    error_message = "The global-plan token must read tunnels, Access apps, policies, service tokens and notifications (spec 004 R13)."
+  }
+
+  assert {
+    condition     = contains(var.everyday_account_permissions, "Notifications Write")
+    error_message = "The everyday token must write notification policies (spec 004 R11, R13)."
+  }
+}
+
+run "pons_reads_the_ci_access_token" {
+  command = plan
+
+  assert {
+    condition = anytrue([
+      for st in module.identity["pons"].policy_statements : strcontains(st, "target.secret.name = 'pons-access-ci'")
+    ])
+    error_message = "pons must read the CI Access service token secret pons-access-ci (spec 004 FR-015)."
+  }
 }

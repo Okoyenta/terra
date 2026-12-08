@@ -23,7 +23,8 @@ locals {
           resources         = { for z in var.everyday_zone_ids : "com.cloudflare.api.account.zone.${z}" => "*" }
         },
       ]
-      # Read-only token for everyday plans and the drift check (spec 002 FR-020, research.md R6).
+      # Read-only token for every everyday plan and drift run, global and prod alike (spec 002
+      # FR-020, research.md R6; spec 004 R13: it also reads tunnels, Access and notifications).
       # It reads every zone in the account, so a zone added by hand is seen, and Registrar, so
       # registration settings can be verified. Account-owned, so "all zones" means this account's.
       "global-plan" = [
