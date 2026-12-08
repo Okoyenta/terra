@@ -1,0 +1,5 @@
+# Files that run on Linux keep LF line endings in every checkout, also on Windows with
+# core.autocrlf=true. A CRLF cloud-init template reaches the server as a broken script, and the
+# server module tests reject it; shell scripts fail the same way.
+*.tftpl text eol=lf
+*.sh    text eol=lf

@@ -10,7 +10,7 @@ recover accidental changes in prod, and no chance of quietly outgrowing the free
 - **Two storage users**, prod and staging, each limited to its own bucket and created by bootstrap.
   Their S3-style keys go into the prod secret vault for pons, and terra outputs only the secret ids.
 - The S3 endpoint and bucket names as outputs.
-- A storage alarm at 15 GB.
+- A storage alarm at 8 GB.
 - Tests: buckets private, prod versioning on, cleanup rule present.
 - Checks after apply:
   - the staging key cannot read or write prod
