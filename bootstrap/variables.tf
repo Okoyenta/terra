@@ -137,6 +137,8 @@ variable "pons_secret_names" {
     "pons-r2-backup-staging",
     # CI Access service token for SSH through Access (spec 004 FR-015).
     "pons-access-ci",
+    # MySQL admin, read by pons to create databases and users (spec 006 FR-015).
+    "pons-mysql-admin",
   ]
 
   validation {
