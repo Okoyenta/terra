@@ -12,8 +12,8 @@ repos:
       - id: end-of-file-fixer
       - id: trailing-whitespace
       - id: detect-private-key
-        # Public keys, and a test that proves fake private-key text is rejected.
-        exclude: ^(bootstrap/keys/.*\.pub\.pem|modules/ci-identity/tests/ci_identity\.tftest\.hcl)$
+        # Public keys, and tests that prove fake private-key text is rejected.
+        exclude: ^(bootstrap/keys/.*\.pub\.pem|modules/(ci-identity/tests/ci_identity|server/tests/server)\.tftest\.hcl)$
 
   - repo: https://github.com/antonbabenko/pre-commit-terraform
     rev: v1.109.6
