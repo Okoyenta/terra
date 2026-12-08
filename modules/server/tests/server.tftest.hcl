@@ -203,6 +203,20 @@ run "boot_data_holds_no_credential" {
     error_message = "The boot script builds its throwaway environment under /root (not noexec /run) and waits for the package lock."
   }
 
+  # Regression (uat boot, 2026-12-08): a few seconds without name lookups right after launch stopped
+  # the script before the tunnel. Every internet step is retried.
+  assert {
+    condition = alltrue([
+      for step in [
+        "retry boot_packages\n",
+        "retry \"$BOOT_DIR/venv/bin/pip\" install",
+        "retry curl -fsSL https://pkg.cloudflare.com/",
+        "retry tunnel_packages\n",
+      ] : strcontains(base64decode(oci_core_instance.this.metadata["user_data"]), step)
+    ]) && length(regexall("(?m)^apt-get ", base64decode(oci_core_instance.this.metadata["user_data"]))) == 0
+    error_message = "Every step that needs the internet (packages, pip, Cloudflare's key) is retried; no apt-get runs unretried."
+  }
+
   assert {
     condition     = !can(regex("(?m)^\\s*set -[a-z]*x", base64decode(oci_core_instance.this.metadata["user_data"])))
     error_message = "The boot script must not trace commands (set -x), so the token never reaches the cloud-init log."
