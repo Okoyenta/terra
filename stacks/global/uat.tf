@@ -43,7 +43,7 @@ data "oci_identity_compartments" "uat" {
 
   lifecycle {
     postcondition {
-      condition     = length(self.compartments) == 1
+      condition     = length(coalesce(self.compartments, [])) == 1
       error_message = "Expected exactly one active ai/uat compartment (bootstrap)."
     }
   }
@@ -64,8 +64,8 @@ data "oci_kms_vaults" "uat" {
 
   lifecycle {
     postcondition {
-      condition     = length(self.vaults) == 1
-      error_message = "Expected exactly one active uat-vault in ai/uat (bootstrap)."
+      condition     = length(coalesce(self.vaults, [])) == 1
+      error_message = "Expected exactly one active uat-vault in ai/uat. If none is listed, this credential cannot read ai/uat vaults yet: apply bootstrap with spec 005 PR 1 first."
     }
   }
 }
@@ -81,8 +81,8 @@ data "oci_kms_keys" "uat_secrets" {
 
   lifecycle {
     postcondition {
-      condition     = length(self.keys) == 1
-      error_message = "Expected exactly one uat-secrets-key in uat-vault (bootstrap)."
+      condition     = length(coalesce(self.keys, [])) == 1
+      error_message = "Expected exactly one uat-secrets-key in uat-vault. If none is listed, this credential cannot read ai/uat keys yet: apply bootstrap with spec 005 PR 1 first."
     }
   }
 }
