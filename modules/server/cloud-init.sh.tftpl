@@ -18,11 +18,36 @@ export DEBIAN_FRONTEND=noninteractive
 # At first boot Ubuntu's own updates may hold the package lock; wait for it instead of failing.
 APT_WAIT="-o DPkg::Lock::Timeout=900"
 
+# Every step that needs the internet is retried for up to 10 minutes: right after launch, name
+# lookups can fail for a few seconds, and apt-get update only warns when it cannot fetch, so the
+# install that follows fails (found at a uat boot, 2026-12-08: the script stopped and the server
+# never got its tunnel).
+retry() {
+  local attempt=1
+  until "$@"; do
+    if [ "$attempt" -ge 20 ]; then
+      echo "terra: '$1' still failing after $attempt attempts; see docs/runbook.md#tunnel-down" >&2
+      return 1
+    fi
+    attempt=$((attempt + 1))
+    sleep 30
+  done
+}
+
+boot_packages() {
+  apt-get $APT_WAIT update -q &&
+    apt-get $APT_WAIT install -y --no-install-recommends python3-venv
+}
+
+tunnel_packages() {
+  apt-get $APT_WAIT update -q &&
+    apt-get $APT_WAIT install -y --no-install-recommends cloudflared
+}
+
 # 1. A throwaway Python environment with the OCI SDK, used once to read the vault.
-apt-get $APT_WAIT update -q
-apt-get $APT_WAIT install -y --no-install-recommends python3-venv
+retry boot_packages
 python3 -m venv "$BOOT_DIR/venv"
-"$BOOT_DIR/venv/bin/pip" install --quiet --disable-pip-version-check "oci~=2.150"
+retry "$BOOT_DIR/venv/bin/pip" install --quiet --disable-pip-version-check "oci~=2.150"
 
 # 2. Read the token with the instance principal and write it root-only. Retried, because the
 #    instance identity can take a minute to be usable after launch. No fallback: on failure the
@@ -56,11 +81,10 @@ rm -rf "$BOOT_DIR"
 
 # 3. cloudflared from Cloudflare's signed apt repository.
 mkdir -p --mode=0755 /usr/share/keyrings
-curl -fsSL https://pkg.cloudflare.com/cloudflare-public-v2.gpg -o /usr/share/keyrings/cloudflare-public-v2.gpg
+retry curl -fsSL https://pkg.cloudflare.com/cloudflare-public-v2.gpg -o /usr/share/keyrings/cloudflare-public-v2.gpg
 echo "deb [signed-by=/usr/share/keyrings/cloudflare-public-v2.gpg] https://pkg.cloudflare.com/cloudflared any main" > /etc/apt/sources.list.d/cloudflared.list
 chmod 0644 /usr/share/keyrings/cloudflare-public-v2.gpg /etc/apt/sources.list.d/cloudflared.list
-apt-get $APT_WAIT update -q
-apt-get $APT_WAIT install -y --no-install-recommends cloudflared
+retry tunnel_packages
 
 # 4. Run the tunnel. The token comes from the root-only environment file, not the unit file
 #    (unit files are world-readable) and not the command line.
