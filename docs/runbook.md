@@ -97,7 +97,8 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   without being in code, or the plan itself errored (for example an expired credential).
   A security group rule added or changed by hand shows as a plan error naming the group ("has
   rules that are not in code"): Terraform cannot see such rules as resources, so the network
-  module compares each group's live rules with code. The check covers `global` and `prod`. Bastion sessions are never drift: they are opened by hand
+  module compares each group's live rules with code. The check covers `global` and `prod`. A
+  tunnel CNAME at a hostname prod owns is not drift for global (`unmanaged-dns`). Bastion sessions are never drift: they are opened by hand
   and are not in code.
 - **Do**:
   1. Read the newest comment on the issue: root, run link, counts or the error.
@@ -119,6 +120,9 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   `domain_<name>.tf` exactly as it is, with an `import` block, and get a zero-change plan. If not,
   delete it by hand and rerun the plan. If it must stay outside code, record an exception (reason
   and end trigger) and list it in the domain's `unmanaged_record_exceptions`.
+- **Note**: names listed in a domain's `records_owned_elsewhere` are routed by another stack (prod's
+  tunnel hostnames, spec 004). A CNAME to `<uuid>.cfargotunnel.com` there is expected and never
+  fails the guard; any other record at those names still does, and is handled as above.
 
 ## registrar-change
 

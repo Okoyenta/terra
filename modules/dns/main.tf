@@ -45,7 +45,13 @@ locals {
   live_keys = var.live_record_keys != null ? var.live_record_keys : [
     for r in local.live_results : "${r.type} ${r.name} ${coalesce(r.content, jsonencode(r.data))}"
   ]
-  unmanaged_keys = sort(setsubtract(local.live_keys, local.known_keys))
+  # A live key is "<type> <name> <content>"; type and name never contain spaces, content may.
+  live_parts = [for k in local.live_keys : regex("^(\\S+) (\\S+) (.*)$", k)]
+  owned_elsewhere_keys = [
+    for p in local.live_parts : join(" ", p)
+    if contains(keys(var.records_owned_elsewhere), p[1]) && p[0] == "CNAME" && can(regex("^[0-9a-f-]{36}\\.cfargotunnel\\.com$", p[2]))
+  ]
+  unmanaged_keys = sort(setsubtract(local.live_keys, setunion(local.known_keys, local.owned_elsewhere_keys)))
 }
 
 # Live records for the unmanaged-record guard (FR-010, research.md R5). The guard itself is the

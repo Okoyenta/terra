@@ -94,3 +94,22 @@ variable "live_record_keys" {
   description = "Leave null to read the zone's live records (normal use). Tests set it to the live keys \"<type> <name> <content>\", because Terraform cannot mock the data source's nested list."
   default     = null
 }
+
+variable "records_owned_elsewhere" {
+  type        = map(string)
+  description = "Fully qualified names whose records another stack owns (name => stack), for example the tunnel hostnames of prod (spec 004 R6). The unmanaged-record guard accepts a live record at such a name only when it is a CNAME to <uuid>.cfargotunnel.com; anything else there still fails."
+  default     = {}
+
+  validation {
+    condition     = alltrue([for s in values(var.records_owned_elsewhere) : contains(["prod", "uat", "dev"], s)])
+    error_message = "records_owned_elsewhere values must be prod, uat or dev (the stacks that own tunnel hostnames)."
+  }
+
+  validation {
+    condition = alltrue([
+      for n in keys(var.records_owned_elsewhere) :
+      n == lower(n) && (n == var.zone_name || endswith(n, ".${var.zone_name}"))
+    ])
+    error_message = "records_owned_elsewhere keys must be lower-case names inside zone_name."
+  }
+}
