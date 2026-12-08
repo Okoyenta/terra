@@ -43,6 +43,17 @@ The file name must be `<identity>-<yyyymm>.pub.pem`, or `<identity>-<yyyymm>-<n>
 identity's GitHub environment (or the pons repository) after the apply, and is then deleted from
 the laptop.
 
+## Who reaches ai/uat (spec 005)
+
+- `terraform-uat` runs branch code from the uat button, so it holds only what a uat run builds:
+  network, instances, volumes, bastion and alarms, plus metadata reads of secrets and topics. It
+  cannot read a secret's contents or touch the uat vault, key, secrets or topic (research R3).
+- `terraform-ci` (global's apply) may read the uat vault, use its key and manage secrets and the
+  alert topic there, to write the permanent uat tunnel token, the `uat-ci` Access token and
+  `uat-alerts`. `terraform-ci-plan` reads their metadata only, never contents (spec 001 FR-011 as
+  amended by spec 005).
+- `pons` reads one uat secret, `pons-access-ci` (the `uat-ci` token for `ssh-uat`).
+
 ## First run (laptop, local state)
 
 `backend.tf` does not exist yet, so state is local for this one run.

@@ -32,6 +32,29 @@ locals {
   ]
   everyday_compartments = ["ai:prod", "ai:dev"]
 
+  # global writes the permanent uat pieces into ai:uat: the uat tunnel token and the uat-ci Access
+  # token (vault secrets) and the uat-alerts topic. Nothing else there (spec 001 FR-011 as amended by
+  # spec 005; spec 005 research R2). The plan credential reads secret metadata, never contents: any
+  # same-repository branch can reach it.
+  everyday_uat_apply = ["read vaults", "use keys", "manage secret-family", "manage ons-family"]
+  everyday_uat_plan  = ["read vaults", "read keys", "read secrets", "read ons-family"]
+
+  # What a uat run builds, and no more (spec 005 research R3). Branch code runs with this credential,
+  # so it may not read secret contents or touch the vault, key, secrets or topic that global owns.
+  uat_run_rights = [
+    "manage virtual-network-family",
+    "manage instance-family",
+    "manage volume-family",
+    "manage bastion-family",
+    "manage alarms",
+    "read metrics",
+    "read instance-agent-plugins",
+    "inspect work-requests",
+    "read secrets",    # find server-uat-tunnel-token and pons-access-ci by name (metadata only)
+    "read ons-topics", # find uat-alerts by name
+    "use ons-topics",  # an alarm's destination (verify at the first create; fallback use ons-family)
+  ]
+
   # A credential that can plan must also take the state lock: it may write lock objects only.
   plan_lock_rule = "Allow group GROUP to manage objects in compartment terraform where all {target.bucket.name = '%s', target.object.name = '*.lock'}"
 
@@ -50,6 +73,7 @@ locals {
           "Allow group GROUP to read instance-agent-plugins in compartment ${c}",
           "Allow group GROUP to inspect work-requests in compartment ${c}",
         ]]),
+        [for r in local.everyday_uat_apply : "Allow group GROUP to ${r} in compartment ai:uat"],
         [
           "Allow group GROUP to manage usage-budgets in tenancy",
           "Allow group GROUP to inspect compartments in tenancy",
@@ -70,6 +94,7 @@ locals {
         # every rule as deleted and plans to recreate it. Narrowed to that one list permission.
         [for c in local.everyday_compartments :
         "Allow group GROUP to use network-security-groups in compartment ${c} where request.permission = 'NETWORK_SECURITY_GROUP_LIST_SECURITY_RULES'"],
+        [for r in local.everyday_uat_plan : "Allow group GROUP to ${r} in compartment ai:uat"],
         [
           "Allow group GROUP to read usage-budgets in tenancy",
           "Allow group GROUP to inspect compartments in tenancy",
@@ -131,17 +156,16 @@ locals {
       ]
     }
 
-    # --- uat: confined to its compartment and its own store (FR-013) ---
+    # --- uat: confined to its compartment and its own store (FR-013), narrowed to a run (spec 005 R3) ---
     "terraform-uat" = {
       description = "uat create/destroy credential; held in GitHub environment uat."
       api         = true
-      statements = [
-        "Allow group GROUP to manage all-resources in compartment ai:uat",
+      statements = concat([for r in local.uat_run_rights : "Allow group GROUP to ${r} in compartment ai:uat"], [
         "Allow group GROUP to inspect compartments in tenancy",
         "Allow group GROUP to read objectstorage-namespaces in tenancy",
         "Allow group GROUP to read buckets in compartment terraform where target.bucket.name = 'terraform-state-uat'",
         "Allow group GROUP to manage objects in compartment terraform where target.bucket.name = 'terraform-state-uat'",
-      ]
+      ])
     }
 
     # --- dev operator: start and stop the dev server only (FR-014) ---
@@ -161,6 +185,8 @@ locals {
       statements = concat(
         [
           "Allow group GROUP to read secret-bundles in compartment ai:prod where any {${join(", ", [for n in var.pons_secret_names : "target.secret.name = '${n}'"])}}",
+          # The uat-ci Access token, written by global, to reach ssh-uat (spec 005 research R1, R3).
+          "Allow group GROUP to read secret-bundles in compartment ai:uat where target.secret.name = 'pons-access-ci'",
           "Allow group GROUP to inspect compartments in tenancy",
         ],
         flatten([for env in ["prod", "uat", "dev"] : [

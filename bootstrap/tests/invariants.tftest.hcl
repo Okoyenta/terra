@@ -70,11 +70,29 @@ run "everyday_has_no_identity_rights_and_no_other_state" {
   assert {
     condition = alltrue(flatten([
       for name in ["terraform-ci", "terraform-ci-plan"] : [
-        for st in module.identity[name].policy_statements :
-        !strcontains(st, "ai:uat") && !strcontains(st, "terraform-state-")
+        for st in module.identity[name].policy_statements : !strcontains(st, "terraform-state-")
       ]
     ]))
-    error_message = "The everyday credentials must not reach uat or the bootstrap/uat state stores (FR-007, FR-011)."
+    error_message = "The everyday credentials must not reach the bootstrap or uat state stores (FR-007, FR-011)."
+  }
+
+  # FR-011 as amended by spec 005 (research R2): in ai:uat only what global needs to write the
+  # permanent uat tokens and the uat-alerts topic. Nothing else, and never in a plan credential a
+  # secret's contents (any same-repository branch can reach the plan credential).
+  assert {
+    condition = (
+      toset([for st in module.identity["terraform-ci"].policy_statements : st if strcontains(st, "ai:uat")]) ==
+      toset([for r in ["read vaults", "use keys", "manage secret-family", "manage ons-family"] : "Allow group terraform-ci to ${r} in compartment ai:uat"])
+    )
+    error_message = "terraform-ci may only read vaults, use keys and manage secrets and the alert topic in ai:uat (FR-011 amended by spec 005)."
+  }
+
+  assert {
+    condition = (
+      toset([for st in module.identity["terraform-ci-plan"].policy_statements : st if strcontains(st, "ai:uat")]) ==
+      toset([for r in ["read vaults", "read keys", "read secrets", "read ons-family"] : "Allow group terraform-ci-plan to ${r} in compartment ai:uat"])
+    )
+    error_message = "terraform-ci-plan may only read vault, key, secret metadata and topics in ai:uat, never secret bundles (spec 005 research R2)."
   }
 }
 
@@ -295,5 +313,43 @@ run "pons_reads_the_ci_access_token" {
       for st in module.identity["pons"].policy_statements : strcontains(st, "target.secret.name = 'pons-access-ci'")
     ])
     error_message = "pons must read the CI Access service token secret pons-access-ci (spec 004 FR-015)."
+  }
+}
+
+# Spec 005 research R3: branch code runs with the uat credential, so it gets only what a uat run
+# builds. It cannot read secret contents, nor touch the vault, key, secrets or topic global owns.
+run "uat_credential_holds_only_what_a_run_uses" {
+  command = plan
+
+  assert {
+    condition = (
+      toset([for st in module.identity["terraform-uat"].policy_statements : st if endswith(st, "in compartment ai:uat")]) ==
+      toset([for r in [
+        "manage virtual-network-family", "manage instance-family", "manage volume-family",
+        "manage bastion-family", "manage alarms", "read metrics", "read instance-agent-plugins",
+        "inspect work-requests", "read secrets", "read ons-topics", "use ons-topics",
+      ] : "Allow group terraform-uat to ${r} in compartment ai:uat"])
+    )
+    error_message = "terraform-uat must hold exactly the run families of spec 005 research R3 in ai:uat."
+  }
+
+  assert {
+    condition = alltrue([
+      for st in module.identity["terraform-uat"].policy_statements :
+      !can(regex(" (all-resources|secret-bundles|secret-family|vaults|keys|ons-family) ", st))
+    ])
+    error_message = "terraform-uat must not read secret contents or manage the vault, key, secrets or topics (spec 005 research R3)."
+  }
+}
+
+run "pons_reads_only_the_uat_ci_token_in_uat" {
+  command = plan
+
+  assert {
+    condition = (
+      [for st in module.identity["pons"].policy_statements : st if strcontains(st, "secret-bundles in compartment ai:uat")] ==
+      ["Allow group pons to read secret-bundles in compartment ai:uat where target.secret.name = 'pons-access-ci'"]
+    )
+    error_message = "pons must read exactly one uat secret, pons-access-ci (spec 005 research R1, R3)."
   }
 }

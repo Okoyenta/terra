@@ -32,6 +32,8 @@ jobs:
       PROOF_UAT: ${{ vars.PROOF_UAT_COMPARTMENT }}
       PROOF_DEV: ${{ vars.PROOF_DEV_COMPARTMENT }}
       PROOF_PROD_VAULT: ${{ vars.PROOF_PROD_VAULT }}
+      # uat-vault OCID; the spec 005 cases are skipped until this variable is set.
+      PROOF_UAT_VAULT: ${{ vars.PROOF_UAT_VAULT }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
