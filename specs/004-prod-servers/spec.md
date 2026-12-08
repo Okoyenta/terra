@@ -34,9 +34,9 @@ servers cannot read prod tokens. The cost is zero."
 | Item | Value |
 |---|---|
 | Stacks affected | `prod` (servers, tunnels, hostnames, Access, alarms, monitors). `global` loses the adopted apex record of appliedintelligent.com, which moves to prod as the main site's tunnel route; global's check for records not in code must accept the hostnames prod owns. `bootstrap` only if a credential lacks a right this brief needs (for example a Cloudflare notification right, or the outside-monitor service's credential); the prod servers' right to read their own environment's secrets already exists (spec 001 server identities). |
-| Resources added | In prod: 2 servers (`app` 1 core, 6 GB, 47 GB disk; `workers` 1 core, 6 GB, 100 GB disk), each in the `internal` security group and `app`/`workers` also in `db-client`; 2 Cloudflare tunnels (one per server) with their routes; 2 tunnel tokens stored as secrets in the prod vault; hostnames `ssh-app`, `ssh-workers`, `grafana`, `appliedintelligent.com` and `staging.appliedintelligent.com`; Cloudflare Access applications for `ssh-app`, `ssh-workers` and `grafana` with one policy for the owner's email and one for a CI service token; one CI Access service token; OCI alarms per server (down, CPU, memory) on a prod notification topic; a tunnel-disconnected alert per tunnel; one outside uptime monitor per public site (2). |
+| Resources added | In prod: 2 servers (`app` 1 core, 6 GB, 50 GB disk; `workers` 1 core, 6 GB, 100 GB disk), each in the `internal` security group and `app`/`workers` also in `db-client`; 2 Cloudflare tunnels (one per server) with their routes; 2 tunnel tokens stored as secrets in the prod vault; hostnames `ssh-app`, `ssh-workers`, `grafana`, `appliedintelligent.com` and `staging.appliedintelligent.com`; Cloudflare Access applications for `ssh-app`, `ssh-workers` and `grafana` with one policy for the owner's email and one for a CI service token; one CI Access service token; OCI alarms per server (down, CPU, memory) on a prod notification topic; a tunnel-disconnected alert per tunnel; one outside uptime monitor per public site (2). |
 | Resources changed | The apex record of appliedintelligent.com (today an unused address record, adopted in spec 002) is replaced by the route to the app tunnel. No other existing record changes. |
-| Monthly cost | 0 USD. Servers use 2 cores, 12 GB and 147 GB in total, inside the free allowance under its strictest reading; tunnels, Access (under 50 users), notification topics and alarms within free limits, and the outside-monitor service's free plan (2 of 10 monitors) carry no charge. |
+| Monthly cost | 0 USD. Servers use 2 cores, 12 GB and 150 GB in total, inside the free allowance under its strictest reading; tunnels, Access (under 50 users), notification topics and alarms within free limits, and the outside-monitor service's free plan (2 of 10 monitors) carry no charge. |
 | uat test required | Normally yes (server-level change). Waived by the recorded constitution exception "VI: uat test for server-level changes" (first prod network and prod server changes), because the uat stack does not exist yet. The exception ends when the uat stack and its workflow are merged. |
 
 ## User Scenarios & Testing *(mandatory)*
@@ -59,7 +59,7 @@ public address and tags.
 
 **Acceptance Scenarios**:
 
-1. **Given** the servers list holds `app` (1 core, 6 GB, 47 GB) and `workers` (1 core, 6 GB,
+1. **Given** the servers list holds `app` (1 core, 6 GB, 50 GB) and `workers` (1 core, 6 GB,
    100 GB), **When** the prod stack is applied, **Then** both servers run on the free Arm shape with
    Ubuntu 24.04 for Arm, in the planned subnets, with those sizes.
 2. **Given** a change that brings the total to more than 2 cores, more than 12 GB or more than
@@ -67,7 +67,7 @@ public address and tags.
 3. **Given** a new server entry within the limits, **When** it is added to the list, **Then** its
    server, tunnel, hostnames, security-group membership, alarms and tags all appear in the plan with
    no other code change.
-4. **Given** a disk below the minimum boot size (47 GB), **When** the plan runs, **Then** it fails
+4. **Given** a disk below the minimum boot size (50 GB), **When** the plan runs, **Then** it fails
    naming the server.
 
 ---
@@ -295,16 +295,16 @@ each makes a test or the plan fail.
 **Servers and the servers list**
 
 - **FR-001**: A single server module MUST create one server from one entry of a servers list; prod
-  MUST define `app` (1 core, 6 GB, 47 GB disk) and `workers` (1 core, 6 GB, 100 GB disk) in that
+  MUST define `app` (1 core, 6 GB, 50 GB disk) and `workers` (1 core, 6 GB, 100 GB disk) in that
   list, and the list MUST be the only place servers are added, removed or resized. Each entry's
   server, tunnel, hostnames, security-group membership, alarms and tags MUST derive from it.
 - **FR-002**: Every server MUST use the free Arm shape and Ubuntu 24.04 for Arm, found by lookup, not
-  a fixed id; the disk MUST be at least 47 GB.
+  a fixed id; the disk MUST be at least 50 GB.
 - **FR-003**: The prod plan MUST fail (not merely warn) when the servers' total cores exceed the
   free-core limit (2), total memory exceeds the free-memory limit (12 GB), or total disk exceeds
   200 GB. The limits MUST be inputs the owner can raise only after confirming a larger allowance.
 - **FR-004**: Each entry's size inputs MUST be validated (whole cores at least 1, memory in whole GB
-  within the shape's allowed ratio, disk at least 47 GB), and an invalid value MUST fail the plan
+  within the shape's allowed ratio, disk at least 50 GB), and an invalid value MUST fail the plan
   with a message naming the server and input.
 - **FR-005**: Servers MUST be placed per the build guide: `app` in the app subnet, `workers` in the
   data subnet. Every server joins `internal`; `app` and `workers` also join `db-client`.
@@ -398,7 +398,7 @@ each makes a test or the plan fail.
 
 ### Measurable Outcomes
 
-- **SC-001**: After the apply, 2 prod servers run, using 2 cores, 12 GB and 147 GB in total; 100% of
+- **SC-001**: After the apply, 2 prod servers run, using 2 cores, 12 GB and 150 GB in total; 100% of
   over-limit cases in the tests fail the plan and 0 valid cases fail.
 - **SC-002**: 0 servers have a public address or the legacy metadata endpoint on.
 - **SC-003**: 0 credentials appear in any server's boot data, plan output or logs; 2 tunnel tokens

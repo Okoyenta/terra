@@ -38,7 +38,7 @@ or a capacity retry never replaces a running server.
 | ---- | ----------- | ---- | ------- | :------: |
 | alarm\_topic\_id | OCID of the notification topic the server's alarms send to. | `string` | n/a | yes |
 | availability\_domain | Availability domain name to create the server in. Ignored after creation, so a capacity retry that moved it never shows as drift (research R3, R7). | `string` | n/a | yes |
-| boot\_gb | Boot volume in GB (data-model.md Servers list.boot\_gb): whole, 47 to 200. Boot volumes can grow but never shrink. | `number` | n/a | yes |
+| boot\_gb | Boot volume in GB (data-model.md Servers list.boot\_gb): whole, 50 to 200 (OCI's minimum boot volume is 50 GB). Boot volumes can grow but never shrink. | `number` | n/a | yes |
 | compartment\_id | OCID of the environment's compartment. | `string` | n/a | yes |
 | env | Environment the server belongs to: prod, uat or dev. | `string` | n/a | yes |
 | memory\_gb | Memory in GB (data-model.md Servers list.memory\_gb): whole, from ocpus to 64 x ocpus (the A1.Flex ratio). | `number` | n/a | yes |

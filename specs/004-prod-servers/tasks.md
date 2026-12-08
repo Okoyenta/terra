@@ -136,7 +136,7 @@ over-limit change fails the plan, naming the limit (quickstart §1, §3 US1).
 - [X] T024 [P] [US1] Extend `stacks/prod/tests/prod.tftest.hcl`:
   - add `override_data` for the ADs (three), the vault and key lookups, `terraform_remote_state.global` (`zone_ids`) and the image;
   - run `servers_as_planned`;
-  - run `over_cores`, `over_memory`, `over_disk` (47 + 154), `boot_too_small` and `bad_ratio`, each with `expect_failures = [var.servers]`;
+  - run `over_cores`, `over_memory`, `over_disk` (50 + 151), `boot_too_small` and `bad_ratio`, each with `expect_failures = [var.servers]`;
   - run `raised_limits_allow`;
   - run `third_server_derives`. Here, assert only the server and the NSG membership; the later stories add their own assertions to this run.
 

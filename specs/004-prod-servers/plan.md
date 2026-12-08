@@ -74,7 +74,7 @@ changes to three roots, CI)
 - Prod plan under 5 minutes.
 
 **Constraints**:
-- 0 USD; 2 cores, 12 GB, 147/200 GB.
+- 0 USD; 2 cores, 12 GB, 150/200 GB.
 - No public IP; no inbound internet rule.
 - No credential in boot data, plans or logs.
 - Plan and drift credentials stay read-only, with the one recorded Better Stack exception.
@@ -97,7 +97,7 @@ exceptions recorded below.*
 | # | Gate | Status | Evidence |
 |---|---|---|---|
 | 1 | Only in code (I) | PASS | Every server, tunnel, record, Access object, alarm, notification and monitor is in code. The apex record is removed by code, not by hand. Prod hostnames are recognised by global's guard only by name, type and target shape (R6). After first boot, keys and boot data belong to pons and are ignored (R9), so a pons change is not drift. Owner proof steps (a test page, a stopped tunnel or server) are recorded and reverted, and are never left as state. |
-| 2 | A1, free limits, cost (II) | PASS | `VM.Standard.A1.Flex` only. A `validation` (not a `check`) refuses totals above `free_ocpus` 2, `free_memory_gb` 12 and `free_storage_gb` 200 (R1). Totals: 2 cores, 12 GB, 147 GB. Tunnels, Access (1 user), alarms, notifications, vault secrets and 2 of 10 Better Stack monitors are free: **0 USD**. |
+| 2 | A1, free limits, cost (II) | PASS | `VM.Standard.A1.Flex` only. A `validation` (not a `check`) refuses totals above `free_ocpus` 2, `free_memory_gb` 12 and `free_storage_gb` 200 (R1). Totals: 2 cores, 12 GB, 150 GB. Tunnels, Access (1 user), alarms, notifications, vault secrets and 2 of 10 Better Stack monitors are free: **0 USD**. |
 | 3 | Zero public exposure (III) | PASS | `assign_public_ip = false`, legacy IMDS off, no NSG or security-list change (spec 003 rules hold). Ingress only through tunnels. Access is in front of `ssh-app`, `ssh-workers` and `grafana`. Only the two site names are public, by spec. Route services are validated to be `localhost` only. Bastion unchanged. Proved by tests and by TERRA-OCI-008. |
 | 4 | Isolation (IV) | PASS | prod reads global (the allowed direction); global does not read prod (R6). uat and dev server rules name only their own compartments (FR-010, unchanged). No new network path. |
 | 5 | Modular (V) | PASS | Resources live in `modules/server`, `tunnel`, `access` and `uptime-monitor`; the stack only wires. Every input is typed, described and validated (sizes, routes, keys). terraform-docs READMEs. `servers` is the single place to change servers (SC-009, tested). uat and dev will reuse `server` and `tunnel` unchanged. |

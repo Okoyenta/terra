@@ -198,7 +198,7 @@ Rationale: a solo team's scarcest resource is attention.
 | Terraform | Version 1.12 or later, pinned in `.terraform-version`; `.terraform.lock.hcl` committed with `linux_arm64` and `linux_amd64` hashes |
 | State | OCI native `oci` backend with locking, bucket `terraform-state`, one key per stack; locking proven (two concurrent plans, second blocks) before the first real apply |
 | Providers | `oracle/oci` and `cloudflare/cloudflare` v5, each pinned to a minor version; upgrades in their own PR, at most monthly |
-| Compute | `VM.Standard.A1.Flex`, Ubuntu 24.04 aarch64, minimum 47 GB boot volume |
+| Compute | `VM.Standard.A1.Flex`, Ubuntu 24.04 aarch64, minimum 50 GB boot volume (OCI's lower limit, found at the first launch) |
 | Networks | prod 10.10.0.0/16, uat 10.20.0.0/16, dev 10.30.0.0/16; private subnets only |
 | Database | MySQL HeatWave Always Free (`MySQL.Free`) in prod's data subnet; no `mysql_version` set |
 | Storage | OCI Object Storage for app files (`ai-media-prod`, `ai-media-staging`); Cloudflare R2 for backups |
@@ -274,4 +274,4 @@ Complexity Tracking section.
 | VI: applies run in an Environment that requires the owner's approval | The owner approves by starting `apply.yml` by hand on `main` and typing the counts of the plan reviewed on the PR; the job refuses to apply unless its fresh plan has exactly those counts. Apply environments accept `main` only. `main` has no branch protection, so merging only after `checks` passes is the owner's discipline. | GitHub's free plan has neither required reviewers nor branch protection on private repositories (verified 2026-12-07: HTTP 422 on the reviewer rule) | the repository becomes public, or moves to a GitHub plan with required reviewers on private repositories; then restore reviewers on the `*-apply` and `identity-plan` environments and branch protection on `main` |
 | VI: uat test for server-level changes | The first prod network and prod server changes merge without a uat run | prod runs nothing yet, and the uat stack that runs the test does not exist yet | the uat stack and its workflow are merged; every later server-level change needs a uat run |
 
-**Version**: 1.1.1 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-07
+**Version**: 1.1.2 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-08

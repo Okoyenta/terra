@@ -179,7 +179,7 @@ region       = "<home region>"
 vcn_cidr     = "10.10.0.0/16"
 
 servers = {
-  app = { ocpus = 1, memory_gb = 6,  boot_gb = 47 , subnet = "app"   ,  role = "app" }
+  app = { ocpus = 1, memory_gb = 6,  boot_gb = 50 , subnet = "app"   ,  role = "app" }
   # no db server: MySQL is managed, PostgreSQL for AI runs on workers
   workers = { ocpus = 1, memory_gb = 6, boot_gb = 100, subnet = "data"   , role = "workers" }
 }
@@ -332,7 +332,7 @@ terra refuses a plan that would leave the free allowance, so a typo in `servers`
 | --- | --- | --- |
 | Arm cores across all A1 servers | `free_ocpus` variable: 2 by default, 4 once the first Pay As You Go invoice confirms it is free | OCI Always Free (see environments note) |
 | Arm memory across all A1 servers | `free_memory_gb`: 12 by default, 24 if confirmed | OCI Always Free |
-| Number of servers | 4 at most | Each boot volume is at least 47 GB, [so up to four instances fit](https://docs.oracle.com/en-us/iaas/Content/FreeTier/resourceref.htm) |
+| Number of servers | 4 at most | Each boot volume is at least 50 GB, [so up to four instances fit](https://docs.oracle.com/en-us/iaas/Content/FreeTier/resourceref.htm) |
 | Block storage (boot plus block volumes) | 200 GB total | OCI Always Free |
 | MySQL HeatWave free systems | 1 per tenancy, home region, 50 GB fixed storage | OCI Always Free |
 | Object Storage | 20 GB total (media buckets plus Terraform state) | OCI Always Free |
@@ -343,10 +343,10 @@ terra refuses a plan that would leave the free allowance, so a typo in `servers`
 
 | Server | Shape | Size | Boot volume | Cost today (2 cores, 12 GB free) | Cost if 4 cores, 24 GB is confirmed |
 | --- | --- | --- | --- | --- | --- |
-| `app` (apps prod + staging, Caddy, Keycloak, Kill Bill, cloudflared) | A1 | 1 core, 6 GB | 47 GB | free | free |
+| `app` (apps prod + staging, Caddy, Keycloak, Kill Bill, cloudflared) | A1 | 1 core, 6 GB | 50 GB | free | free |
 | `workers` (agents, jobs, PostgreSQL for AI, monitoring) | A1 | 1 core, 6 GB | 100 GB | free | free |
-| `dev` (T3 Code and coding agents) | A1 | 1 core, 6 GB | 47 GB | about $14 a month if always on; less if stopped when idle | free |
-| `uat` (temporary) | A1 | 1 core, 6 GB | 47 GB | about $0.06 per 3-hour run | free |
+| `dev` (T3 Code and coding agents) | A1 | 1 core, 6 GB | 50 GB | about $14 a month if always on; less if stopped when idle | free |
+| `uat` (temporary) | A1 | 1 core, 6 GB | 50 GB | about $0.06 per 3-hour run | free |
 | MySQL HeatWave (managed, main database) | managed | 8 GB memory, 50 GB storage | n/a | free | free |
 | **A1 total** |  | 3 cores, 18 GB (4 cores, 24 GB while UAT runs) | 194 of 200 GB free |  |  |
 

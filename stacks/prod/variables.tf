@@ -78,8 +78,8 @@ variable "free_storage_gb" {
   default     = 200
 
   validation {
-    condition     = var.free_storage_gb == floor(var.free_storage_gb) && var.free_storage_gb >= 47 && var.free_storage_gb <= 200
-    error_message = "free_storage_gb must be a whole number from 47 to 200."
+    condition     = var.free_storage_gb == floor(var.free_storage_gb) && var.free_storage_gb >= 50 && var.free_storage_gb <= 200
+    error_message = "free_storage_gb must be a whole number from 50 to 200."
   }
 }
 

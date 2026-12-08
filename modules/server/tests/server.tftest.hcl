@@ -27,7 +27,7 @@ variables {
   availability_domain = "Xyz1:EU-FRANKFURT-1-AD-1"
   ocpus               = 1
   memory_gb           = 6
-  boot_gb             = 47
+  boot_gb             = 50
   subnet_id           = "ocid1.subnet.oc1.eu-frankfurt-1.mock-app"
   nsg_ids             = ["ocid1.networksecuritygroup.oc1.eu-frankfurt-1.mock-internal"]
   ssh_public_keys     = ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMockOwnerKeyMockOwnerKeyMockOwnerKey owner"]
@@ -51,7 +51,7 @@ run "a1_ubuntu_with_the_given_size" {
     condition = (
       oci_core_instance.this.shape_config[0].ocpus == 1 &&
       oci_core_instance.this.shape_config[0].memory_in_gbs == 6 &&
-      tonumber(oci_core_instance.this.source_details[0].boot_volume_size_in_gbs) == 47
+      tonumber(oci_core_instance.this.source_details[0].boot_volume_size_in_gbs) == 50
     )
     error_message = "shape_config and the boot volume follow ocpus, memory_gb and boot_gb."
   }
@@ -119,7 +119,7 @@ run "rejects_memory_above_64_gb_per_core" {
 run "rejects_boot_below_47_gb" {
   command = plan
   variables {
-    boot_gb = 46
+    boot_gb = 49
   }
   expect_failures = [var.boot_gb]
 }

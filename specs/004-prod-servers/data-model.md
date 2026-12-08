@@ -12,7 +12,7 @@ A map keyed by **role**. This is the only place a server is added, removed or re
 | key (role) | string | `^[a-z][a-z0-9-]{1,20}$` | `app` | `workers` |
 | `ocpus` | number | whole, 1–4 | 1 | 1 |
 | `memory_gb` | number | whole, `ocpus` ≤ m ≤ `64 × ocpus` | 6 | 6 |
-| `boot_gb` | number | whole, 47–200 | 47 | 100 |
+| `boot_gb` | number | whole, 50–200 (OCI minimum 50) | 50 | 100 |
 | `subnet` | string | `app` or `data` | `app` | `data` |
 | `db_client` | bool | default `false` | `true` | `true` |
 | `routes` | map(object) | see Route | `@`, `staging` | `grafana` |
@@ -26,7 +26,7 @@ total:
 - `sum(boot_gb) ≤ var.free_storage_gb`, where `free_storage_gb` defaults to 200 and is validated
   47–200.
 
-The prod totals are 2 cores, 12 GB and 147 GB.
+The prod totals are 2 cores, 12 GB and 150 GB.
 
 ## Route (field of a servers entry)
 

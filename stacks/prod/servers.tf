@@ -25,7 +25,7 @@ variable "servers" {
     app = {
       ocpus     = 1
       memory_gb = 6
-      boot_gb   = 47
+      boot_gb   = 50
       subnet    = "app"
       db_client = true
       routes = {
@@ -63,8 +63,8 @@ variable "servers" {
   }
 
   validation {
-    condition     = alltrue([for s in values(var.servers) : s.boot_gb == floor(s.boot_gb) && s.boot_gb >= 47 && s.boot_gb <= 200])
-    error_message = "boot_gb must be a whole number from 47 (the minimum boot volume) to 200; check: ${join(", ", [for k, s in var.servers : k if !(s.boot_gb == floor(s.boot_gb) && s.boot_gb >= 47 && s.boot_gb <= 200)])}."
+    condition     = alltrue([for s in values(var.servers) : s.boot_gb == floor(s.boot_gb) && s.boot_gb >= 50 && s.boot_gb <= 200])
+    error_message = "boot_gb must be a whole number from 50 (OCI's minimum boot volume) to 200; check: ${join(", ", [for k, s in var.servers : k if !(s.boot_gb == floor(s.boot_gb) && s.boot_gb >= 50 && s.boot_gb <= 200)])}."
   }
 
   validation {

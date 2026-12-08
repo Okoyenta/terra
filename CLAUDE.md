@@ -88,7 +88,7 @@ creates databases/users inside MySQL or PostgreSQL and never holds app config or
 - **Free-tier guard:** prod must fail the plan (a `validation` on `servers` or a `precondition`,
   not a `check` block — `check` only warns) when totals exceed `free_ocpus` (2) / `free_memory_gb`
   (12), or volumes exceed 200 GB. Every server is `VM.Standard.A1.Flex`, Ubuntu 24.04 aarch64,
-  boot ≥ 47 GB.
+  boot ≥ 50 GB (OCI refuses less).
 - **Security invariants:** `assign_public_ip = false` everywhere; no inbound internet rule in any
   NSG/security list; `are_legacy_imds_endpoints_disabled = true`; all access through Cloudflare
   Tunnel + Access; OCI Bastion enabled but no standing sessions. The VCN has no internet gateway;
