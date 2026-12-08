@@ -306,6 +306,73 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
 - **uat**: `uat.yml create` uses the same retry, inside the counts of its own plan. If it gives up,
   run `destroy` (or let the reaper do it) and press create again later.
 
+## mysql-storage
+
+- **Alarm**: `prod-mysql-storage`, severity **WARNING**, topic `prod-alerts` (spec 006 FR-017).
+- **Means**: the main database uses more than 70% (35 GB) of its 50 GB. The free system's storage
+  is fixed and **cannot grow**; at 100% every write fails and every app stops.
+- **Do**:
+  1. Find what grew: through pons, list schema sizes (`information_schema.tables`, grouped by
+     schema) for prod and staging. Do not log in by hand: the admin password is never handled by a
+     person.
+  2. Clean up where safe (old logs, sessions, expired rows), through the owning app or pons.
+  3. If real data needs the room, write an ADR to move to a paid shape (constitution II, XI) and a
+     brief that states its monthly cost. Storage can grow only on a paid shape, or by restoring a
+     backup into a bigger paid system.
+- **If it is a false alarm**: the metric name is verified at the first apply (spec 006 research R9);
+  if the alarm never reports data, check its query in the console against the metrics the
+  `oci_mysql_database` namespace lists.
+
+## mysql-admin-rotate
+
+- **Means**: the MySQL admin password (`pons-mysql-admin` in `prod-vault`) must change: yearly,
+  after a suspected exposure (do this first, constitution VII), or when pons asks.
+- **Status**: **unavailable until pons ships its rotation playbook** (a linked pons change). Until
+  then, a suspected exposure is handled by restricting access (the database is reachable only from
+  `app` and `workers`) and asking the pons owner to ship the playbook.
+- **Do** (no code change; no person reads either value):
+  1. Start `apply.yml` with root `prod`, `replace = module.mysql.random_password.admin` and the
+     counts from its plan (1 to add and 1 to destroy for the password, 1 to change for the secret).
+     The vault secret gets a new CURRENT version; the old one becomes PREVIOUS. The database is
+     untouched: Terraform ignores its admin password (spec 006 research R7).
+  2. Run pons's rotation playbook. It logs in with the PREVIOUS version and runs
+     `ALTER USER dbadmin` with the CURRENT one.
+  3. Prove it: run any pons job that logs in as admin. Until step 2 runs, pons's admin login fails;
+     application users are not affected.
+- **Never**: change `admin_password` in Terraform, remove it from `ignore_changes`, or set the
+  password in the console. The provider cannot update it in place, so Terraform would rebuild the
+  database.
+
+## mysql-maintenance
+
+- **Means**: Oracle upgrades the main database (version and configuration) on its own schedule,
+  inside the weekly 2-hour window that starts **`sun 05:00` UTC**: 06:00 Sunday in Lagos (no
+  daylight saving), Saturday 00:00–01:00 Eastern and 21:00–22:00 Pacific in the US, depending on
+  daylight saving. Oracle emails notices to the owner (`customer_contacts`).
+- **Expect**: the database restarts during the window, and apps reconnect. The next plan and the
+  weekly drift check stay empty: version and configuration are ignored (spec 006 FR-007). A
+  non-empty plan for `module.mysql` after maintenance is an incident; never apply a plan that
+  replaces it (the `allow-destroy` guard blocks it).
+- **Change the window**: a one-line PR to `mysql_maintenance_window_start` in
+  `stacks/prod/variables.tf` (lower-case day, 24-hour UTC). The provider refuses to change the
+  maintenance window and the backup policy in the same request, so a backup-window change goes in
+  a separate PR.
+
+## mysql-unreachable
+
+- **Means**: an app, Keycloak, Kill Bill or a pons job cannot connect to `10.10.2.20:3306`.
+- **Do**:
+  1. Check the system: `oci mysql db-system get --db-system-id <mysql_id>` (`lifecycle-state`
+     ACTIVE; UPDATING means maintenance, see `mysql-maintenance`).
+  2. Check the network: the `mysql` NSG still has its one rule (TCP 3306 from `db-client`), and
+     the calling server is in `db-client` (`servers` map, `db_client = true`).
+  3. From `app` over Access SSH, run the greeting check; a line with the MySQL version means the
+     path and the service are up:
+     `timeout 5 bash -c 'exec 3<>/dev/tcp/10.10.2.20/3306; head -c 128 <&3' | strings`.
+  4. If the system is ACTIVE and the greeting answers, the problem is in the client's credentials
+     or configuration (pons). Otherwise look at the DB system's work requests in the console, and
+     open an Oracle support request if the system is FAILED.
+
 ## uat-test
 
 - **When**: a pull request changes a server-level path (`scripts/server-level-paths.txt`: the network

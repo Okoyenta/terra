@@ -145,6 +145,24 @@ override_resource {
   values          = { id = "ocid1.subnet.oc1.eu-frankfurt-1.data" }
 }
 
+override_resource {
+  override_during = plan
+  target          = module.network.oci_core_network_security_group.this["mysql"]
+  values          = { id = "ocid1.networksecuritygroup.oc1.eu-frankfurt-1.mysql" }
+}
+
+override_resource {
+  override_during = plan
+  target          = module.mysql.oci_mysql_mysql_db_system.this
+  values          = { id = "ocid1.mysqldbsystem.oc1.eu-frankfurt-1.prod-mysql" }
+}
+
+override_resource {
+  override_during = plan
+  target          = module.alerts.oci_ons_notification_topic.this
+  values          = { id = "ocid1.onstopic.oc1.eu-frankfurt-1.prod-alerts" }
+}
+
 # --- Network (spec 003) -------------------------------------------------------------------------
 
 run "prod_ranges_and_names" {
@@ -476,4 +494,58 @@ run "availability_domain_offset_moves_servers" {
     condition     = alltrue([for s in module.server : s.settings.availability_domain == "Xyz1:EU-FRANKFURT-1-AD-2"])
     error_message = "availability_domain_offset = 1 selects the second availability domain (research R7)."
   }
+}
+
+# --- Main database (spec 006) -------------------------------------------------------------------
+
+run "mysql_wiring" {
+  command = plan
+
+  assert {
+    condition = (
+      module.mysql.endpoint.host == "10.10.2.20" &&
+      module.mysql.endpoint.port == 3306
+    )
+    error_message = "The main database must be at 10.10.2.20:3306 in the data subnet (spec 006 FR-003)."
+  }
+
+  assert {
+    condition     = module.mysql.endpoint == output.mysql_endpoint
+    error_message = "mysql_endpoint must be the module's endpoint (data-model.md Outputs)."
+  }
+
+  assert {
+    condition = (
+      output.mysql_admin_secret_id == module.mysql.admin_secret_id &&
+      output.mysql_id == module.mysql.id
+    )
+    error_message = "mysql_admin_secret_id and mysql_id must be the module's ids (data-model.md Outputs)."
+  }
+}
+
+run "mysql_only_from_db_client" {
+  command = plan
+
+  # The database is in the mysql NSG only. That NSG's single rule (3306 from db-client) is proved
+  # by modules/network/tests run "mysql_only_from_db_client" (spec 003 FR-008; spec 006 FR-011).
+  assert {
+    condition     = module.mysql.nsg_ids == toset([module.network.nsg_ids["mysql"]]) && module.network.nsg_ids["mysql"] == "ocid1.networksecuritygroup.oc1.eu-frankfurt-1.mysql"
+    error_message = "The main database must be in prod's mysql NSG and no other (spec 006 FR-002, FR-011)."
+  }
+
+  # Today's db-client members: app and workers (spec 004).
+  assert {
+    condition     = var.servers["app"].db_client && var.servers["workers"].db_client
+    error_message = "app and workers must both be db-client members, the database's only clients (spec 006 FR-011)."
+  }
+}
+
+run "mysql_window_input" {
+  command = plan
+
+  variables {
+    mysql_maintenance_window_start = "Sunday 05:00"
+  }
+
+  expect_failures = [var.mysql_maintenance_window_start]
 }

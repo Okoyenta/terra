@@ -29,7 +29,15 @@ permanent uat tunnel, `ssh-uat` Access, `uat-ci` token and `uat-alerts` topic in
 `uat-reaper.yml` (age from OCI creation time), the `uat-required` job in `checks.yml`, and the
 narrowed `terraform-uat` credential (spec 001 FR-011 amended so everyday may write the uat secrets
 and topic). Owner steps: raise the NAT gateway limit to 3, the `uat` GitHub environment, the
-bootstrap and global applies, and the proofs. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
+bootstrap and global applies, and the proofs. Spec 006 (`specs/006-prod-mysql`) is in code: `modules/mysql`
+and `stacks/prod/mysql.tf` (the `MySQL.Free` main database at 10.10.2.20 in the data subnet, `mysql`
+NSG only, deletion-protected, maintenance `sun 05:00` UTC, version/configuration/admin
+password/AD in `ignore_changes`), the generated admin password in the prod vault as
+`pons-mysql-admin` (pons may read it), the 70% storage alarm, trivy TERRA-OCI-009 and
+`scripts/tests/mysql-lifecycle.test.sh`; bootstrap narrows every server's secret read to `server-*`.
+Owner steps: the bootstrap apply and its uat check, the prod apply, the proofs
+(`docs/proofs/0006-prod-mysql.md`). Linked pons work: databases and users, `mysqld_exporter`, the
+admin rotation playbook. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the
 guide's "Build order" section, each milestone through Spec Kit:
@@ -101,8 +109,9 @@ creates databases/users inside MySQL or PostgreSQL and never holds app config or
   Tunnel + Access; OCI Bastion enabled but no standing sessions. The VCN has no internet gateway;
   egress via NAT, Oracle services via the service gateway.
 - **`ignore_changes`:** instances ignore `source_details[0].source_id` and `metadata["user_data"]`;
-  MySQL ignores `mysql_version` and `configuration_id`. Never set `mysql_version` (a change forces
-  recreation).
+  MySQL ignores `mysql_version`, `configuration_id`, `admin_password` and `availability_domain`.
+  Never set `mysql_version`, and never change the admin password in Terraform: both force
+  recreation (rotation is runbook `mysql-admin-rotate`).
 - `prevent_destroy` cannot take a variable — prod is protected by the `allow-destroy` label guard
   in `plan.yml` and the approval on `apply.yml`.
 - Cloudflare provider is **v5** (a rewrite): most online examples use v4 resource names — check the

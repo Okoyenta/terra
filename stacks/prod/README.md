@@ -67,6 +67,7 @@ secret for the Access token). The instances are never replaced.
 | ---- | ------ | ------- |
 | access | ../../modules/access | n/a |
 | alerts | ../../modules/alert-topic | n/a |
+| mysql | ../../modules/mysql | n/a |
 | network | ../../modules/network | n/a |
 | server | ../../modules/server | n/a |
 | site\_monitors | ../../modules/uptime-monitor | n/a |
@@ -96,6 +97,7 @@ secret for the Access token). The instances are never replaced.
 | free\_memory\_gb | Free Arm memory in GB across prod servers (constitution II). Raise only after an invoice confirms a larger free allowance. | `number` | `12` | no |
 | free\_ocpus | Free Arm cores across prod servers (constitution II). Raise only after an invoice confirms a larger free allowance. | `number` | `2` | no |
 | free\_storage\_gb | Free boot and block volume GB across always-on servers (constitution II). | `number` | `200` | no |
+| mysql\_maintenance\_window\_start | Weekly start of the main database's 2-hour maintenance window, UTC, as '<day> <HH:MM>' in lower case. sun 05:00 is 06:00 in Lagos and Saturday night in the US (spec 006 clarification, FR-008). Change it in its own PR, never with a backup-window change (runbook mysql-maintenance). | `string` | `"sun 05:00"` | no |
 | oci\_profile | Profile in ~/.oci/config used to authenticate; CI writes the CI profile. | `string` | `"DEFAULT"` | no |
 | servers | Servers keyed by role (data-model.md Servers list.key, .ocpus, .memory\_gb, .boot\_gb, .subnet, .db\_client, .routes). | <pre>map(object({<br/>    ocpus     = number<br/>    memory_gb = number<br/>    boot_gb   = number<br/>    subnet    = string<br/>    db_client = optional(bool, false)<br/>    # Hostname label (@ = the zone apex) => local service and who may reach it. Every server also<br/>    # gets ssh-<role> (people and CI) without listing it here.<br/>    routes = optional(map(object({<br/>      service = string<br/>      access  = string<br/>    })), {})<br/>  }))</pre> | <pre>{<br/>  "app": {<br/>    "boot_gb": 50,<br/>    "db_client": true,<br/>    "memory_gb": 6,<br/>    "ocpus": 1,<br/>    "routes": {<br/>      "@": {<br/>        "access": "public",<br/>        "service": "http://localhost:80"<br/>      },<br/>      "staging": {<br/>        "access": "public",<br/>        "service": "http://localhost:80"<br/>      }<br/>    },<br/>    "subnet": "app"<br/>  },<br/>  "workers": {<br/>    "boot_gb": 100,<br/>    "db_client": true,<br/>    "memory_gb": 6,<br/>    "ocpus": 1,<br/>    "routes": {<br/>      "grafana": {<br/>        "access": "people",<br/>        "service": "http://localhost:3000"<br/>      }<br/>    },<br/>    "subnet": "data"<br/>  }<br/>}</pre> | no |
 | sites\_monitored | Turns the outside uptime monitors of the public sites on. False (paused) until pons serves the sites; the pons brief that serves them sets it (spec 004 FR-022). | `bool` | `false` | no |
@@ -111,6 +113,9 @@ secret for the Access token). The instances are never replaced.
 | bastion\_client\_cidrs | Addresses currently allowed to open a prod bastion session. |
 | bastion\_id | OCID of the prod break-glass bastion. |
 | hostnames | Hostnames by role, then route label. |
+| mysql\_admin\_secret\_id | OCID of the prod vault secret pons-mysql-admin; pons reads the value with its own credential. |
+| mysql\_endpoint | Private address and port of the main database, for pons (apps, Keycloak, Kill Bill). |
+| mysql\_id | OCID of the main database's DB system (proofs; pons's mysqld\_exporter). |
 | nat\_gateway\_id | OCID of the prod NAT gateway. |
 | nsg\_ids | Prod network security group OCIDs by key (internal, db-client, mysql). |
 | server\_ids | Server OCIDs by role. |

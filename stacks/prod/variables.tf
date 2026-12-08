@@ -105,3 +105,14 @@ variable "ssh_public_keys" {
   description = "Leave null (normal use): the public keys in stacks/prod/keys/*.pub are used. Tests set it."
   default     = null
 }
+
+variable "mysql_maintenance_window_start" {
+  type        = string
+  description = "Weekly start of the main database's 2-hour maintenance window, UTC, as '<day> <HH:MM>' in lower case. sun 05:00 is 06:00 in Lagos and Saturday night in the US (spec 006 clarification, FR-008). Change it in its own PR, never with a backup-window change (runbook mysql-maintenance)."
+  default     = "sun 05:00"
+
+  validation {
+    condition     = can(regex("^(mon|tue|wed|thu|fri|sat|sun) ([01][0-9]|2[0-3]):[0-5][0-9]$", var.mysql_maintenance_window_start))
+    error_message = "mysql_maintenance_window_start must look like 'sun 05:00': a lower-case three-letter day and a 24-hour UTC time."
+  }
+}
