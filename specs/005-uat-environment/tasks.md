@@ -87,7 +87,7 @@ pons's uat secret.
 - [X] T009 [P] Add rows for `server-uat-tunnel-token` and `pons-access-ci` (`uat-vault`) to `specs/001-bootstrap-change-pipeline/contracts/vault-secrets.md`: writer global (spec 005); readers the uat server, and pons respectively.
 - [X] T010 [P] Update `bootstrap/README.md` with the narrowed uat credential and the everyday credential's `ai:uat` rights.
 - [X] T011 Run `pre-commit run --all-files` and `scripts/run-tests.sh`; open PR 1 "Narrow the uat credential and let global write uat's tunnel and Access secrets (no live resource)". State: cost 0 USD; no uat test needed (not server-level).
-- [ ] T012 (owner) Merge PR 1, apply `bootstrap` through the identity pipeline with the reviewed counts, then run `scope-proof.yml`. Record the uat cases in `docs/proofs/0005-uat-environment.md`. Covers research verify items 2 and 3.
+- [X] T012 (owner) Merge PR 1, apply `bootstrap` through the identity pipeline with the reviewed counts, then run `scope-proof.yml`. Record the uat cases in `docs/proofs/0005-uat-environment.md`. Covers research verify items 2 and 3.
 
 ---
 
