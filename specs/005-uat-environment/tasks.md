@@ -121,7 +121,7 @@ until this is applied.
 - [X] T018 [P] Add the outputs `uat_tunnel_id`, `uat_token_secret_id` and `uat_access_secret_id` (ids only) to `stacks/global/outputs.tf`.
 - [X] T019 Add `hashicorp/random ~> 3.9` to `stacks/global/versions.tf` (used by the tunnel module), regenerate `stacks/global/.terraform.lock.hcl` for `linux_arm64` and `linux_amd64`, and regenerate `stacks/global/README.md`. T015 passes.
 - [X] T020 Run `pre-commit run --all-files`, `scripts/run-tests.sh` and a local `terraform -chdir=stacks/global plan` if credentials allow (else rely on `plan.yml`). Open PR 2 "Add the permanent uat tunnel, ssh-uat behind Access and the uat alert topic". Expect about 10 to add and 0 to destroy. State: cost 0 USD; no uat test needed (not server-level).
-- [ ] T021 (owner) Merge PR 2, apply `global` with the reviewed counts, and confirm the `uat-alerts` subscription email. Check that a fresh global plan and `drift.yml` show no changes. Record both in `docs/proofs/0005-uat-environment.md`.
+- [X] T021 (owner) Merge PR 2, apply `global` with the reviewed counts, and confirm the `uat-alerts` subscription email. Check that a fresh global plan and `drift.yml` show no changes. Record both in `docs/proofs/0005-uat-environment.md`.
 
 **Checkpoint**: the uat tunnel exists (inactive), `ssh-uat` is behind Access, and the uat vault holds both tokens.
 

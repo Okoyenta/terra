@@ -54,7 +54,7 @@ Created: the uat tunnel and its config, `ssh-uat` CNAME, Access application, `ua
 notification (disabled), `uat-alerts` topic and email subscription, and the secrets
 `server-uat-tunnel-token` and `pons-access-ci` in `uat-vault`.
 
-Still to confirm: the `uat-alerts` subscription email (owner).
+The owner confirmed the `uat-alerts` subscription email on 2026-12-08.
 
 ## GitHub environment `uat` (T033)
 
