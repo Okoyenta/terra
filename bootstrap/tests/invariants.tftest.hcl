@@ -82,9 +82,9 @@ run "everyday_has_no_identity_rights_and_no_other_state" {
   assert {
     condition = (
       toset([for st in module.identity["terraform-ci"].policy_statements : st if strcontains(st, "ai:uat")]) ==
-      toset([for r in ["read vaults", "use keys", "manage secret-family", "manage ons-family"] : "Allow group terraform-ci to ${r} in compartment ai:uat"])
+      toset([for r in ["use vaults", "use keys", "manage secret-family", "manage ons-family"] : "Allow group terraform-ci to ${r} in compartment ai:uat"])
     )
-    error_message = "terraform-ci may only read vaults, use keys and manage secrets and the alert topic in ai:uat (FR-011 amended by spec 005)."
+    error_message = "terraform-ci may only use vaults and keys and manage secrets and the alert topic in ai:uat (FR-011 amended by spec 005)."
   }
 
   assert {

@@ -41,7 +41,7 @@
 
 | Identity | Statements added or replaced |
 |---|---|
-| `terraform-ci` | `read vaults`, `use keys`, `manage secret-family`, `manage ons-family` in `compartment ai:uat` |
+| `terraform-ci` | `use vaults`, `use keys`, `manage secret-family`, `manage ons-family` in `compartment ai:uat` |
 | `terraform-ci-plan` | `read vaults`, `read keys`, `read secrets`, `read ons-family` in `compartment ai:uat` (never `secret-bundles`: any same-repository branch can reach this credential) |
 | `terraform-uat` | replace `manage all-resources in compartment ai:uat` with: `manage virtual-network-family`, `manage instance-family`, `manage volume-family`, `manage bastion-family`, `manage alarms`, `read metrics`, `read instance-agent-plugins`, `inspect work-requests`, `read secrets`, `read ons-topics`, `use ons-topics` in `compartment ai:uat` |
 | `pons` | `read secret-bundles in compartment ai:uat where target.secret.name = 'pons-access-ci'` |

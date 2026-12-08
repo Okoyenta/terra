@@ -39,7 +39,7 @@ uat (constitution IV). A uat run then needs no Cloudflare credential at all (cla
 
 **Decision**: bootstrap adds to `terraform-ci` (everyday apply):
 
-- `read vaults`, `use keys`, `manage secret-family` in `ai:uat` (write the two secrets);
+- `use vaults`, `use keys`, `manage secret-family` in `ai:uat` (write the two secrets; creating a secret needs `use vaults`, found on the first global apply);
 - `manage ons-family` in `ai:uat` (the `uat-alerts` topic and its subscription).
 
 `terraform-ci-plan` gets `read vaults`, `read keys`, `read secrets` and `read ons-family` in
