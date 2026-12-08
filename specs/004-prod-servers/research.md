@@ -36,7 +36,7 @@ marked **verify** are settled as decisions here but rest on a provider detail th
 - **Validation** (FR-004), per entry:
   - `ocpus` is a whole number from 1 to 4;
   - `memory_gb` is a whole number from `ocpus` to `64 × ocpus` (A1.Flex allows 1–64 GB per OCPU);
-  - `boot_gb` is a whole number from 47 to 200;
+  - `boot_gb` is a whole number from 50 to 200 (OCI refuses a boot volume under 50 GB);
   - `subnet` is `app` or `data`;
   - the key matches `^[a-z][a-z0-9-]{1,20}$`;
   - route labels are `@` or DNS labels; `access` is one of the three values; `service` matches

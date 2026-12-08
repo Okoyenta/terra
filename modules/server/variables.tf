@@ -60,11 +60,11 @@ variable "memory_gb" {
 
 variable "boot_gb" {
   type        = number
-  description = "Boot volume in GB (data-model.md Servers list.boot_gb): whole, 47 to 200. Boot volumes can grow but never shrink."
+  description = "Boot volume in GB (data-model.md Servers list.boot_gb): whole, 50 to 200 (OCI's minimum boot volume is 50 GB). Boot volumes can grow but never shrink."
 
   validation {
-    condition     = var.boot_gb == floor(var.boot_gb) && var.boot_gb >= 47 && var.boot_gb <= 200
-    error_message = "boot_gb must be a whole number from 47 to 200."
+    condition     = var.boot_gb == floor(var.boot_gb) && var.boot_gb >= 50 && var.boot_gb <= 200
+    error_message = "boot_gb must be a whole number from 50 to 200 (OCI's minimum boot volume)."
   }
 }
 

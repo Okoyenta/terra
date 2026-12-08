@@ -43,18 +43,18 @@ Changing any of these outputs later needs a linked pons change.
 
 ### Prod tests (FR-021)
 
-- `servers_as_planned`: exactly `app` (1/6/47, subnet app) and `workers` (1/6/100, subnet data);
+- `servers_as_planned`: exactly `app` (1/6/50, subnet app) and `workers` (1/6/100, subnet data);
   both in `internal` and `db-client`.
 - One run per limit, using `expect_failures = [var.servers]`:
   - `over_cores`: 2 + 1 cores;
   - `over_memory`: 6 + 7 GB;
-  - `over_disk`: 47 + 154 GB, where each disk is valid but the total is 201 GB;
+  - `over_disk`: 50 + 151 GB, where each disk is valid but the total is 201 GB;
   - `boot_too_small`: 46 GB;
   - `bad_ratio`: 1 core with 65 GB;
   - `duplicate_hostname`: the same route label on two servers.
 - `raised_limits_allow`: with `free_ocpus = 4` and `free_memory_gb = 24`, a 2/12 + 2/12 list
   plans.
-- `third_server_derives`: adding `ci = {1, 6, 47, "app", false, {}}` within raised limits adds
+- `third_server_derives`: adding `ci = {1, 6, 50, "app", false, {}}` within raised limits adds
   the following, and nothing else changes:
   - a server;
   - a tunnel;

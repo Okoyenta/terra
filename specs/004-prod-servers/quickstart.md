@@ -49,7 +49,7 @@ After PR 3's apply, confirm the `prod-alerts` subscription from its email.
 
 | Story | Command / action | Expected |
 |---|---|---|
-| US1 | `oci compute instance list -c <prod> --query 'data[].{n:"display-name",s:"shape-config"}'` | `prod-app` 1/6, `prod-workers` 1/6; boot 47/100 GB |
+| US1 | `oci compute instance list -c <prod> --query 'data[].{n:"display-name",s:"shape-config"}'` | `prod-app` 1/6, `prod-workers` 1/6; boot 50/100 GB |
 | US2 | `oci compute instance list-vnics --instance-id <id>` per server | `public-ip` null; `instance-options.are-legacy-imds-endpoints-disabled` true |
 | US3 | `oci compute instance get --instance-id <id> --query 'data.metadata."user_data"' \| base64 -d` | a script with the secret OCID and region; no token |
 | US3 | Cloudflare dashboard (read-only) or API: tunnel status | both tunnels HEALTHY, one connector each |

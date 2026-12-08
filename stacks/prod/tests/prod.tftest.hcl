@@ -191,10 +191,10 @@ run "servers_as_planned" {
 
   assert {
     condition = (
-      module.server["app"].settings.ocpus == 1 && module.server["app"].settings.memory_gb == 6 && module.server["app"].settings.boot_gb == 47 &&
+      module.server["app"].settings.ocpus == 1 && module.server["app"].settings.memory_gb == 6 && module.server["app"].settings.boot_gb == 50 &&
       module.server["workers"].settings.ocpus == 1 && module.server["workers"].settings.memory_gb == 6 && module.server["workers"].settings.boot_gb == 100
     )
-    error_message = "app is 1 core, 6 GB, 47 GB; workers is 1 core, 6 GB, 100 GB (FR-001, SC-001)."
+    error_message = "app is 1 core, 6 GB, 50 GB; workers is 1 core, 6 GB, 100 GB (FR-001, SC-001)."
   }
 
   assert {
@@ -230,7 +230,7 @@ run "over_cores" {
   command = plan
   variables {
     servers = {
-      app     = { ocpus = 2, memory_gb = 6, boot_gb = 47, subnet = "app", db_client = true }
+      app     = { ocpus = 2, memory_gb = 6, boot_gb = 50, subnet = "app", db_client = true }
       workers = { ocpus = 1, memory_gb = 6, boot_gb = 100, subnet = "data", db_client = true }
     }
   }
@@ -241,7 +241,7 @@ run "over_memory" {
   command = plan
   variables {
     servers = {
-      app     = { ocpus = 1, memory_gb = 6, boot_gb = 47, subnet = "app", db_client = true }
+      app     = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "app", db_client = true }
       workers = { ocpus = 1, memory_gb = 7, boot_gb = 100, subnet = "data", db_client = true }
     }
   }
@@ -253,8 +253,8 @@ run "over_disk" {
   command = plan
   variables {
     servers = {
-      app     = { ocpus = 1, memory_gb = 6, boot_gb = 47, subnet = "app", db_client = true }
-      workers = { ocpus = 1, memory_gb = 6, boot_gb = 154, subnet = "data", db_client = true }
+      app     = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "app", db_client = true }
+      workers = { ocpus = 1, memory_gb = 6, boot_gb = 151, subnet = "data", db_client = true }
     }
   }
   expect_failures = [var.servers]
@@ -264,7 +264,7 @@ run "boot_too_small" {
   command = plan
   variables {
     servers = {
-      app = { ocpus = 1, memory_gb = 6, boot_gb = 46, subnet = "app" }
+      app = { ocpus = 1, memory_gb = 6, boot_gb = 49, subnet = "app" }
     }
   }
   expect_failures = [var.servers]
@@ -275,7 +275,7 @@ run "bad_ratio" {
   variables {
     free_memory_gb = 24
     servers = {
-      app = { ocpus = 1, memory_gb = 65, boot_gb = 47, subnet = "app" }
+      app = { ocpus = 1, memory_gb = 65, boot_gb = 50, subnet = "app" }
     }
   }
   expect_failures = [var.servers]
@@ -286,7 +286,7 @@ run "duplicate_hostname" {
   variables {
     servers = {
       app = {
-        ocpus  = 1, memory_gb = 6, boot_gb = 47, subnet = "app"
+        ocpus  = 1, memory_gb = 6, boot_gb = 50, subnet = "app"
         routes = { grafana = { service = "http://localhost:3000", access = "people" } }
       }
       workers = {
@@ -305,7 +305,7 @@ run "raised_limits_allow" {
     free_ocpus     = 4
     free_memory_gb = 24
     servers = {
-      app     = { ocpus = 2, memory_gb = 12, boot_gb = 47, subnet = "app", db_client = true }
+      app     = { ocpus = 2, memory_gb = 12, boot_gb = 50, subnet = "app", db_client = true }
       workers = { ocpus = 2, memory_gb = 12, boot_gb = 100, subnet = "data", db_client = true }
     }
   }
@@ -324,9 +324,9 @@ run "third_server_derives" {
     free_ocpus     = 4
     free_memory_gb = 24
     servers = {
-      app     = { ocpus = 1, memory_gb = 6, boot_gb = 47, subnet = "app", db_client = true }
+      app     = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "app", db_client = true }
       workers = { ocpus = 1, memory_gb = 6, boot_gb = 100, subnet = "data", db_client = true }
-      ci      = { ocpus = 1, memory_gb = 6, boot_gb = 47, subnet = "app" }
+      ci      = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "app" }
     }
   }
 
