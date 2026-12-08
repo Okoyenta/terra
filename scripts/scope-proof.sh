@@ -72,6 +72,8 @@ denied_object_put() { # bucket
 
 list_objects() { oci_ os object list -ns "$PROOF_NAMESPACE" -bn "$1" --limit 1; }
 list_instances() { oci_ compute instance list -c "$1" --limit 1; }
+# Spec 005 cases need the uat vault's OCID (vars.PROOF_UAT_VAULT); they are skipped until it is set.
+uat_vault_set() { [[ -n "${PROOF_UAT_VAULT:-}" ]]; }
 
 case "$who" in
   everyday|everyday-plan)
@@ -83,6 +85,14 @@ case "$who" in
     allowed "read terraform-state" list_objects terraform-state
     allowed "list instances in ai:prod" list_instances "$PROOF_PROD"
     if [[ "$who" == "everyday-plan" ]]; then denied_object_put terraform-state; fi
+    # spec 001 FR-011 as amended by spec 005: global reads the uat vault; the plan credential never
+    # reads a secret's contents there.
+    if uat_vault_set; then
+      allowed "read uat-vault" oci_ kms management vault get --vault-id "$PROOF_UAT_VAULT"
+      if [[ "$who" == "everyday-plan" ]]; then
+        denied "read server-uat-tunnel-token contents" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_UAT_VAULT" --secret-name server-uat-tunnel-token
+      fi
+    fi
     ;;
   identity)
     denied "read terraform-state" list_objects terraform-state
@@ -104,6 +114,15 @@ case "$who" in
     denied "list instances in ai:prod" list_instances "$PROOF_PROD"
     allowed "read terraform-state-uat" list_objects terraform-state-uat
     allowed "list instances in ai:uat" list_instances "$PROOF_UAT"
+    # Narrowed to a run (spec 005 research R3): network yes; vault, keys and secret contents no.
+    # Reading the vault stands in for deleting it: no case writes on purpose.
+    allowed "list VCNs in ai:uat" oci_ network vcn list -c "$PROOF_UAT" --limit 1
+    allowed "list secret metadata in ai:uat" oci_ vault secret list -c "$PROOF_UAT" --limit 1
+    if uat_vault_set; then
+      denied "read uat-vault (no vault rights, so no deletion)" oci_ kms management vault get --vault-id "$PROOF_UAT_VAULT"
+      denied "read server-uat-tunnel-token contents" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_UAT_VAULT" --secret-name server-uat-tunnel-token
+      denied "read uat pons-access-ci contents" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_UAT_VAULT" --secret-name pons-access-ci
+    fi
     ;;
   dev-operator)
     denied "list instances in ai:prod" list_instances "$PROOF_PROD"
@@ -116,6 +135,11 @@ case "$who" in
     denied "read terraform-state" list_objects terraform-state
     allowed "read pons-media-prod-s3 (value discarded)" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_PROD_VAULT" --secret-name pons-media-prod-s3
     allowed "list instances in ai:prod" list_instances "$PROOF_PROD"
+    # The uat-ci Access token (spec 005 research R1, R3); exists once global's uat.tf is applied.
+    if uat_vault_set; then
+      allowed "read uat pons-access-ci (value discarded)" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_UAT_VAULT" --secret-name pons-access-ci
+      denied "read server-uat-tunnel-token" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_UAT_VAULT" --secret-name server-uat-tunnel-token
+    fi
     ;;
   anonymous)
     for b in terraform-state terraform-state-bootstrap terraform-state-uat; do

@@ -4,7 +4,8 @@ Naming rule: every secret in an environment's vault is readable by that environm
 (research.md V3); `pons-*` secrets are readable by pons when listed in `pons_secret_names`.
 `server-*` remains the naming convention for secrets meant for servers. Nothing else may read a vault except the owner, the
 identity credential (writer) and, for prod and dev, the everyday credential (which manages those
-stacks).
+stacks). In `uat-vault` the everyday credential writes the two secrets global owns and its plan
+credential reads their metadata only; the uat credential reads metadata only (spec 005 R2, R3).
 
 | Secret | Vault | Content (JSON) | Writer | Readers |
 |---|---|---|---|---|
@@ -15,6 +16,8 @@ stacks).
 | `server-app-tunnel-token` | `prod-vault` | Cloudflare tunnel run token (base64) | prod stack (spec 004) | prod servers (first boot) |
 | `server-workers-tunnel-token` | `prod-vault` | Cloudflare tunnel run token (base64) | prod stack (spec 004) | prod servers (first boot) |
 | `pons-access-ci` | `prod-vault` | `{"client_id","client_secret"}` of Access service token `prod-ci` | prod stack (spec 004) | pons, CI deploys |
+| `server-uat-tunnel-token` | `uat-vault` | Cloudflare tunnel run token (base64) of the permanent uat tunnel | global stack (spec 005) | the uat server (first boot) |
+| `pons-access-ci` | `uat-vault` | `{"client_id","client_secret"}` of Access service token `uat-ci` (opens `ssh-uat` only) | global stack (spec 005) | pons (named grant), the uat server |
 
 Later briefs add `server-<role>-tunnel-token` (brief 4, uat 5, dev 10), `pons-mysql-admin`
 (brief 6) and `pons-betterstack-heartbeat` (brief 9); each `pons-*` addition also extends
