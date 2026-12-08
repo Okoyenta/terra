@@ -23,7 +23,7 @@ init() {
     -backend-config="config_file_profile=CI" >/dev/null
 }
 
-resources="$(terraform -chdir=stacks/uat show -json | jq '[.values.root_module // {} | .. | .resources? // empty | .[]] | length')"
+resources="$(terraform -chdir=stacks/uat show -json | jq '[.values.root_module // {} | .. | .resources? // empty | .[] | select(.mode == "managed")] | length')"
 if ((resources == 0)); then
   echo "Nothing to destroy: the uat state is empty." | tee -a "$summary"
 else
@@ -46,7 +46,7 @@ else
   terraform -chdir="$src/stacks/uat" apply -input=false -no-color -lock-timeout=5m tfplan
   rm -f "$src/stacks/uat/tfplan"
   git worktree remove --force "$src"
-  echo "Destroyed ${resources} resources." | tee -a "$summary"
+  echo "Destroyed ${resources} managed resources." | tee -a "$summary"
 fi
 
 left="$(bash "$here/uat-age.sh" list "$compartment")"

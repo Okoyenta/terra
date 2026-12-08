@@ -7,8 +7,9 @@ are UTC. Secret contents, the account email and keys are left out.
 
 The limits listing shows `nat-gateway-count` = 1, scope REGION, in eu-frankfurt-1 (read
 2026-12-08). The owner's limit-increase request was not accepted by the console ("service
-identifier invalid"), and the owner reads OCI's limit as 1 NAT gateway per VCN. No request is
-filed: the first uat create is the test. If it fails on the NAT gateway, runbook `uat-nat-limit`.
+identifier invalid"), and the owner read OCI's limit as 1 NAT gateway per VCN. The first uat create
+settled it: `uat-nat` was created in `uat-vcn` while prod's NAT gateway exists (run 48085291671). No
+increase is needed for uat or dev.
 
 ## Credentials (PR #33, fix #36; T012)
 
@@ -66,4 +67,17 @@ repository-level secrets. The uat plan on PR #35 (run 48080391189) used it:
 
 ## Real runs (T060)
 
-To do after PR #35 merges and the `uat` GitHub environment exists (T033): quickstart.md "Real runs".
+| # | Step | Run | Result |
+|---|---|---|---|
+| — | First create from `main` | 48083953341 | stopped before planning: the runners have no OCI CLI, and the empty `ai/uat` lookup did not fail; nothing created. Fixed by #37 |
+| 1 | Create from the PR #37 branch (no approval click) | 48085291671 | `21 added`; attempt 1, no capacity retry; `uat-nat` created; commit marked `uat-tested` = success |
+| — | Read-back (OCI CLI) | — | `uat-uat` RUNNING, `VM.Standard.A1.Flex`; `uat-vcn` 10.20.0.0/16; created 14:47 UTC |
+| 2 | Owner SSH to `ssh-uat.appliedintelligent.com` through `cloudflared access` after email login | — | shell on `uat-uat`, Ubuntu 24.04.5 aarch64, private address 10.20.1.85 only, 50 GB boot disk. The server read its tunnel token from the vault at first boot, and the tunnel left through `uat-nat` |
+| 3, 4 | CI SSH with the `uat-ci` token; pons playbook | — | **deferred**: pons is not built yet. Run on the first uat after pons exists; it also proves pons reads the uat `pons-access-ci` |
+| — | Second create from `main` (before #37) | 48088744339 | failed on the missing OCI CLI, not counted |
+| 5 | Second create from `main` while the uat exists | 48089007964 | refused, nothing changed: "A uat already exists (branch 005-uat-oci-cli, commit b8a5fc8, created 2026-12-08T14:47:09Z); the reaper destroys it after 2026-12-08T17:47:09Z. Run destroy first." |
+| 6 | Destroy from `main` | 48089381153 | checked out b8a5fc8, the commit that created the uat; `21 destroyed`; "ai/uat holds no VCN or instance". The summary said "Destroyed 32 resources" because it counted data sources; fixed to count managed resources only |
+| — | Read-back after destroy | — | `uat-uat` TERMINATED; global's `server-uat-tunnel-token`, `pons-access-ci` and `uat-alerts` still ACTIVE |
+
+Still to prove: the reaper removing a uat older than 3 hours, the uat alarms on `uat-alerts`, and
+pons over the `uat-ci` token. Cost: 0 USD (within the 4-core, 24 GB and 200 GB allowance).

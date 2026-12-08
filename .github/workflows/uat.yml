@@ -97,7 +97,7 @@ jobs:
       - name: Refuse if a uat exists
         if: inputs.action == 'create'
         run: |
-          resources="$(terraform -chdir=stacks/uat show -json | jq '[.values.root_module // {} | .. | .resources? // empty | .[]] | length')"
+          resources="$(terraform -chdir=stacks/uat show -json | jq '[.values.root_module // {} | .. | .resources? // empty | .[] | select(.mode == "managed")] | length')"
           left="$(bash scripts/uat-age.sh list "$UAT_COMPARTMENT")"
           if (( resources > 0 )) || [[ -n "$left" ]]; then
             branch="$(terraform -chdir=stacks/uat output -raw branch 2>/dev/null || echo unknown)"
