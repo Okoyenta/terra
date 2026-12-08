@@ -32,11 +32,14 @@ locals {
   ]
   everyday_compartments = ["ai:prod", "ai:dev"]
 
+  # Creating a secret needs `use vaults` as well as `use keys` (OCI Vault policy reference); `read
+  # vaults` alone returns 404-NotAuthorizedOrNotFound (global apply 2026-12-08). `use vaults` cannot
+  # create, delete or move a vault.
   # global writes the permanent uat pieces into ai:uat: the uat tunnel token and the uat-ci Access
   # token (vault secrets) and the uat-alerts topic. Nothing else there (spec 001 FR-011 as amended by
   # spec 005; spec 005 research R2). The plan credential reads secret metadata, never contents: any
   # same-repository branch can reach it.
-  everyday_uat_apply = ["read vaults", "use keys", "manage secret-family", "manage ons-family"]
+  everyday_uat_apply = ["use vaults", "use keys", "manage secret-family", "manage ons-family"]
   everyday_uat_plan  = ["read vaults", "read keys", "read secrets", "read ons-family"]
 
   # What a uat run builds, and no more (spec 005 research R3). Branch code runs with this credential,
