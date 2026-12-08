@@ -104,3 +104,83 @@ run "rejects_bad_setting_value" {
 
   expect_failures = [var.settings]
 }
+
+# Hostnames owned by another stack (spec 004 R6, FR-014): only a tunnel CNAME at an owned name is
+# accepted; anything else at that name, or a tunnel CNAME elsewhere, still fails the guard.
+run "tunnel_cname_at_owned_name_passes" {
+  command = plan
+
+  variables {
+    records_owned_elsewhere = { "ssh-app.example.com" = "prod" }
+    live_record_keys = [
+      "A example.com 192.0.2.1",
+      "MX example.com mx.example.net",
+      "CNAME ssh-app.example.com 0b4c3c1e-7a1d-4c3e-9f55-2f1f9c1d2e3f.cfargotunnel.com",
+    ]
+  }
+}
+
+run "a_record_at_owned_name_fails" {
+  command = plan
+
+  variables {
+    records_owned_elsewhere = { "ssh-app.example.com" = "prod" }
+    live_record_keys = [
+      "A example.com 192.0.2.1",
+      "MX example.com mx.example.net",
+      "A ssh-app.example.com 192.0.2.7",
+    ]
+  }
+
+  expect_failures = [output.record_ids]
+}
+
+run "other_cname_at_owned_name_fails" {
+  command = plan
+
+  variables {
+    records_owned_elsewhere = { "ssh-app.example.com" = "prod" }
+    live_record_keys = [
+      "A example.com 192.0.2.1",
+      "MX example.com mx.example.net",
+      "CNAME ssh-app.example.com attacker.example.net",
+    ]
+  }
+
+  expect_failures = [output.record_ids]
+}
+
+run "tunnel_cname_at_unowned_name_fails" {
+  command = plan
+
+  variables {
+    records_owned_elsewhere = { "ssh-app.example.com" = "prod" }
+    live_record_keys = [
+      "A example.com 192.0.2.1",
+      "MX example.com mx.example.net",
+      "CNAME grafana.example.com 0b4c3c1e-7a1d-4c3e-9f55-2f1f9c1d2e3f.cfargotunnel.com",
+    ]
+  }
+
+  expect_failures = [output.record_ids]
+}
+
+run "rejects_owned_name_outside_the_zone" {
+  command = plan
+
+  variables {
+    records_owned_elsewhere = { "ssh-app.example.org" = "prod" }
+  }
+
+  expect_failures = [var.records_owned_elsewhere]
+}
+
+run "rejects_unknown_owning_stack" {
+  command = plan
+
+  variables {
+    records_owned_elsewhere = { "ssh-app.example.com" = "global" }
+  }
+
+  expect_failures = [var.records_owned_elsewhere]
+}

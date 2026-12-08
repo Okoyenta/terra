@@ -1,6 +1,7 @@
 # appliedintelligent.com: adopted exactly as live (spec 002 FR-006). Values come from the inventory in
 # docs/proofs/0002-global-adoption/ (2026-12-07T11:26:52Z); nothing is tidied (FR-011). Record ids are
-# used only by the import blocks in imports.tf.
+# used only by the import blocks in imports.tf. The apex A record (204.168.176.4, unused) was removed in
+# spec 004: the apex is now prod's route to the app tunnel.
 locals {
   domain_appliedintelligent_com = {
     zone_id   = "03ae8100378edd2e7c4174de49984350"
@@ -12,6 +13,15 @@ locals {
     }
     # Registered at Spaceship, not Cloudflare Registrar: not verified here (plan.md exception E3).
     registration = null
+    # Tunnel hostnames owned by the prod stack (spec 004 R6, FR-014). global's guard accepts only a
+    # CNAME to <uuid>.cfargotunnel.com at these names; any other record there still fails.
+    records_owned_elsewhere = {
+      "appliedintelligent.com"             = "prod"
+      "staging.appliedintelligent.com"     = "prod"
+      "ssh-app.appliedintelligent.com"     = "prod"
+      "ssh-workers.appliedintelligent.com" = "prod"
+      "grafana.appliedintelligent.com"     = "prod"
+    }
     records = {
       "a-admin" = {
         id      = "35f9abbfbdcb349f83f3226d51c97d2d"
@@ -20,14 +30,6 @@ locals {
         content = "204.168.176.4"
         ttl     = 1
         proxied = true
-      }
-      "a-root" = {
-        id      = "bc116fe20b216eed01db84d4cf22ecf3"
-        name    = "appliedintelligent.com"
-        type    = "A"
-        content = "204.168.176.4"
-        ttl     = 1
-        proxied = false
       }
       "a-auth" = {
         id      = "c6f9ec59fa7db2175a5cd135ab47e015"

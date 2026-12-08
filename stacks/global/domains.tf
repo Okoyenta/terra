@@ -22,6 +22,8 @@ module "dns" {
   records = each.value.records
   # A live record deliberately left out of code; each needs a plan.md Complexity Tracking row.
   unmanaged_record_exceptions = try(each.value.unmanaged_record_exceptions, [])
+  # Hostnames another stack routes to its tunnels (spec 004 R6); only tunnel CNAMEs are accepted there.
+  records_owned_elsewhere = try(each.value.records_owned_elsewhere, {})
 }
 
 module "domains" {

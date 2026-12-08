@@ -81,7 +81,32 @@ run "domains_are_wired_and_outputs_keyed_by_name" {
   }
 
   assert {
-    condition     = length(local.import_records) == 21 && length(local.import_settings) == 2
-    error_message = "Every inventoried record and the two settings are imported (24 imports with the zone)."
+    condition     = length(local.import_records) == 20 && length(local.import_settings) == 2
+    error_message = "Every inventoried record but the apex A record (moved to prod, spec 004) and the two settings are imported."
+  }
+}
+
+# Spec 004 R6, FR-013, FR-014: the apex belongs to prod's app tunnel, and global accepts exactly
+# the five prod tunnel hostnames.
+run "prod_owns_the_tunnel_hostnames" {
+  command = plan
+
+  assert {
+    condition = length([
+      for r in values(local.domain_appliedintelligent_com.records) : r
+      if r.name == "appliedintelligent.com" && contains(["A", "AAAA", "CNAME"], r.type)
+    ]) == 0
+    error_message = "global holds no address or CNAME record at the apex; prod routes it to the app tunnel (spec 004 FR-013)."
+  }
+
+  assert {
+    condition = local.domain_appliedintelligent_com.records_owned_elsewhere == {
+      "appliedintelligent.com"             = "prod"
+      "staging.appliedintelligent.com"     = "prod"
+      "ssh-app.appliedintelligent.com"     = "prod"
+      "ssh-workers.appliedintelligent.com" = "prod"
+      "grafana.appliedintelligent.com"     = "prod"
+    }
+    error_message = "Exactly the five prod tunnel hostnames are owned elsewhere (spec 004 FR-014)."
   }
 }
