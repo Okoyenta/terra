@@ -67,4 +67,4 @@ Trivy's raw input has no nested blocks (research R4, settled). So deletion prote
 `modules/mysql/tests` (run `protection`), and the four `lifecycle.ignore_changes` names by
 `scripts/tests/mysql-lifecycle.test.sh`.
 
-The fixture `.trivy/fixtures/mysql-unprotected/main.tf` must trigger every deny. 
+The fixture `.trivy/fixtures/mysql-unprotected/main.tf` must trigger every deny.
