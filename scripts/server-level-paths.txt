@@ -1,0 +1,5 @@
+# Paths whose change is server-level: such a pull request needs a successful uat create on its
+# head commit before merge (constitution VI; spec 005 FR-014, research R10). One prefix per line.
+modules/network/
+modules/server/
+stacks/uat/

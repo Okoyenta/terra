@@ -191,6 +191,9 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
      tunnel is down too.
   4. If the instance is gone or broken beyond repair, recreate it by PR (a `replace` plan needs the
      `allow-destroy` label); pons then rebuilds the software.
+- **uat**: `uat-uat-down` alarms come from a throwaway uat server and arrive on the low-priority
+  `uat-alerts` topic (spec 005 FR-013). Check whether a uat run is going (the `uat` workflow); if
+  none is, ignore it, the reaper will remove any leftover. Never act on prod for a uat alarm.
 
 ## server-cpu
 
@@ -200,6 +203,9 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   expected and lasting, resize through the `servers` list in `stacks/prod/servers.tf` by PR: a
   resize reboots the server, and the plan refuses totals over the free limits (`free_ocpus`).
   Otherwise fix the cause in pons or fabrica.
+- **uat**: `uat-uat-cpu` alarms come from a throwaway uat server and arrive on the low-priority
+  `uat-alerts` topic (spec 005 FR-013). Check whether a uat run is going (the `uat` workflow); if
+  none is, ignore it, the reaper will remove any leftover. Never act on prod for a uat alarm.
 
 ## server-memory
 
@@ -208,6 +214,9 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
 - **Means**: the server is close to running out of memory; the kernel may start killing processes.
 - **Do**: as `server-cpu`, with `free -m` and `ps aux --sort=-rss | head` over SSH, and
   `free_memory_gb` as the limit.
+- **uat**: `uat-uat-memory` alarms come from a throwaway uat server and arrive on the low-priority
+  `uat-alerts` topic (spec 005 FR-013). Check whether a uat run is going (the `uat` workflow); if
+  none is, ignore it, the reaper will remove any leftover. Never act on prod for a uat alarm.
 
 ## tunnel-down
 
@@ -238,6 +247,10 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
      script (`/var/lib/cloud/instance/scripts/part-001` writes `/etc/cloudflared/tunnel.env`), then
      `systemctl restart cloudflared`. pons may automate this step later.
   4. Check the tunnel shows healthy in the Cloudflare dashboard and the hostnames answer.
+- **uat** (spec 005): the uat token `server-uat-tunnel-token` lives in `uat-vault` and is written by
+  global. Rotate it with `apply.yml` root `global`,
+  `replace = module.uat_tunnel.random_bytes.secret`, between uat runs. The next uat server reads the
+  new token at first boot, so no step 3 is needed.
 
 ## access-token-rotate
 
@@ -251,6 +264,10 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   2. The vault secret `pons-access-ci` gets a new version with the new client id and secret; pons
      reads the latest version on its next run. Nothing else changes.
   3. Run a pons job that SSHs to a server to prove the new token works.
+- **uat** (spec 005): the `uat-ci` token is written to `pons-access-ci` in `uat-vault` by global, and
+  its expiry alert names `uat-ci`. Rotate it with `apply.yml` root `global`,
+  `replace = module.uat_access.cloudflare_zero_trust_access_service_token.ci`, and prove it on the
+  next uat run.
 
 ## site-down
 
@@ -286,3 +303,60 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   3. Keep the reviewed PR as it is. Do not shrink or reshape the `servers` list to dodge capacity:
      that changes what was reviewed for a transient problem.
   4. If it refused a re-plan, read why: anything other than capacity is a real problem to fix by PR.
+- **uat**: `uat.yml create` uses the same retry, inside the counts of its own plan. If it gives up,
+  run `destroy` (or let the reaper do it) and press create again later.
+
+## uat-test
+
+- **When**: a pull request changes a server-level path (`scripts/server-level-paths.txt`: the network
+  and server modules and `stacks/uat`). The `checks` job `uat-required` sets the commit status
+  `uat-tested` to failure "needs uat create on <sha>" (constitution VI; spec 005 FR-014).
+- **Do**:
+  1. Actions, `uat`, "Run workflow", "Use workflow from" the PR branch, action `create`. It refuses if
+     a uat exists; destroy that one first.
+  2. Read the handover in the run summary (SSH hostname, private IP, tags, compartment, the uat
+     `pons-access-ci` secret id) and run pons against the uat server.
+  3. Put the create run and the pons run links in the PR's "Server-level change" box.
+  4. Run `uat` with action `destroy` from any branch (the destroy uses the commit that created the
+     uat). If you forget, the reaper destroys it after 3 hours.
+- **Reading the status**: `uat-tested` success "uat create succeeded on this commit" means a create
+  ran on the PR's head commit; success "not server-level" means no test is needed. A new push
+  needs a new create. A cost of about 0.07 USD per run at most is stated in spec 005.
+
+## uat-nat-limit
+
+- **When**: `uat.yml create` failed with the NAT gateway limit (the run names this entry).
+- **Means**: the tenancy's NAT gateway limit in the region is used up (prod holds one; uat needs its
+  own, spec 005 research R4).
+- **Do**:
+  1. Run `destroy` to remove what the failed create made.
+  2. OCI Console, Governance, Limits, Quotas and Usage, service VCN, "NAT gateway count": if the limit
+     is 1, file "Request a service limit increase" for 3 (prod, uat, dev). Record the dates in
+     `docs/proofs/0005-uat-environment.md`.
+  3. Never route uat through prod's NAT gateway or give uat an internet gateway.
+
+## uat-reaper-failed
+
+- **When**: a `uat-reaper` run failed (GitHub emails the last editor of its schedule; the Actions tab
+  shows it red).
+- **Means**: an expired uat may still be running and costing money.
+- **Do**:
+  1. Read the run: the step "How old is the uat" lists what ai/uat holds with OCI's creation times.
+  2. Re-run the reaper, or run `uat.yml destroy`. If a destroy fails, read its error: a lock held by
+     another uat run clears when that run ends (`lock-stuck` if not).
+  3. If Terraform cannot destroy something, follow `uat-orphan`.
+
+## uat-orphan
+
+- **When**: a uat destroy ended with "ai/uat still holds a VCN or instance".
+- **Means**: something exists in ai/uat that the uat state does not hold (a failed create, or a
+  manual change). It keeps costing money and blocks the next create.
+- **Do**:
+  1. The run lists the orphans with their names and creation times.
+  2. If the uat state still holds them, run `destroy` again.
+  3. If not, bring them into the uat state with `import` blocks on a branch (never `terraform state`
+     or a real-backend import from a laptop), press create from that branch, then destroy.
+  4. Only if that fails: delete them in the OCI Console, compartment `ai/uat` only (instances first,
+     then the VCN and its gateways), and record the date and why here (constitution I exception
+     record). Never touch `uat-vault`, its key, the secrets or `uat-alerts`: they are global's.
+

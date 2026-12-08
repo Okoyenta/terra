@@ -96,7 +96,7 @@ terra/
 └── README.md
 ```
 
-Why separate stacks instead of Terraform workspaces: prod and UAT have different shapes (UAT is one server, no Tunnel, no Pages), each gets its own state file so a UAT destroy can never touch production, and plans stay small and fast.
+Why separate stacks instead of Terraform workspaces: prod and UAT have different shapes (UAT is one server and no Pages; its tunnel is permanent, in global), each gets its own state file so a UAT destroy can never touch production, and plans stay small and fast.
 
 Each module folder holds `main.tf`, `variables.tf`, `outputs.tf`, `versions.tf` and a generated `README.md`.
 
@@ -165,7 +165,7 @@ Four stacks, applied in order: `global` first, then `prod`, and `uat` only when 
 | --- | --- | --- | --- |
 | **global** | OCI budget with four alert rules; Cloudflare zones and records for every domain, plus zone settings (always HTTPS, minimum TLS 1.2); registration settings verified, not written; R2 buckets `ai-backups-prod` and `ai-backups-staging`; Pages projects for the company site and blogs | Rarely | CI after approval |
 | **prod** | VCN `prod`, private app and data subnets, NAT and service gateways, security rules; servers `app` and `workers`; MySQL HeatWave DB system (main database); OCI Object Storage buckets ai-media-prod and ai-media-staging; Cloudflare Tunnel with routes and DNS records for `appliedintelligent.com`, `staging.appliedintelligent.com` and app subdomains | When servers are added or resized | CI after approval |
-| **uat** | VCN `uat` (separate from prod), one private subnet with a NAT gateway, one A1 server set up like a prod server; no DNS beyond an optional `uat-<id>.appliedintelligent.com` record | Created and destroyed per test | The UAT workflow |
+| **uat** | VCN `uat` (separate from prod), one private subnet with its own NAT gateway (tenancy NAT limit 3), one A1 server built with prod's modules. The uat tunnel, `ssh-uat` behind Access, its tokens and the `uat-alerts` topic are permanent and live in `stacks/global/uat.tf` (spec 005) | Created and destroyed per test | The UAT workflow |
 | **dev** | VCN dev (10.30.0.0/16, separate from prod, no route to the prod databases), one private subnet with a NAT gateway, one A1 server (1 core, 6 GB, 47 GB) for T3 Code and coding agents, its tunnel, and Access apps for ssh-dev and code.appliedintelligent.com | Rarely; the server can be stopped when idle | CI after approval |
 
 Why staging is in `prod`: staging is not separate infrastructure, it is a second Compose project on the prod servers. terra only adds its DNS record; everything else about staging belongs to pons.
@@ -292,7 +292,7 @@ Visitors reach the app server only through the Tunnel; you and GitHub Actions re
 | prod VCN | 10.10.0.0/16 | All production servers; one NAT gateway for outbound traffic |
 | prod app subnet (private) | 10.10.1.0/24 | `app` server |
 | prod data subnet (private) | 10.10.2.0/24 | `workers`, MySQL HeatWave |
-| uat VCN | 10.20.0.0/16 | The throwaway UAT server; outbound path decided in the uat brief (the region allows one NAT gateway, held by prod) |
+| uat VCN | 10.20.0.0/16 | The throwaway UAT server; outbound through its own NAT gateway (the NAT limit is raised to 3, spec 005) |
 | uat subnet (private) | 10.20.1.0/24 | `uat` server |
 | dev VCN, one private subnet | 10.30.0.0/16, subnet 10.30.1.0/24 | dev server; outbound path decided in the dev brief (one NAT gateway per region); no peering to prod |
 
@@ -346,7 +346,7 @@ terra refuses a plan that would leave the free allowance, so a typo in `servers`
 | `app` (apps prod + staging, Caddy, Keycloak, Kill Bill, cloudflared) | A1 | 1 core, 6 GB | 50 GB | free | free |
 | `workers` (agents, jobs, PostgreSQL for AI, monitoring) | A1 | 1 core, 6 GB | 100 GB | free | free |
 | `dev` (T3 Code and coding agents) | A1 | 1 core, 6 GB | 50 GB | about $14 a month if always on; less if stopped when idle | free |
-| `uat` (temporary) | A1 | 1 core, 6 GB | 50 GB | about $0.06 per 3-hour run | free |
+| `uat` (temporary) | A1 | 1 core, 6 GB | 50 GB | under 1 cent per 3-hour run on the 4-core/24 GB allowance; about $0.07 at most otherwise (spec 005) | free |
 | MySQL HeatWave (managed, main database) | managed | 8 GB memory, 50 GB storage | n/a | free | free |
 | **A1 total** |  | 3 cores, 18 GB (4 cores, 24 GB while UAT runs) | 194 of 200 GB free |  |  |
 
@@ -433,7 +433,7 @@ Monitoring is self-hosted Prometheus, Grafana and Loki, run on `workers` and ins
 
 **Access.** Grafana is published at `grafana.appliedintelligent.com` through the `workers` tunnel, behind Cloudflare Access: only the emails in the policy can reach it, and every request is checked by Cloudflare before it touches the server. Grafana keeps its own login as a second layer.
 
-**What one stack watches.** Prod and staging, labelled `env=prod` and `env=staging`. The UAT server is not monitored.
+**What one stack watches.** Prod and staging, labelled `env=prod` and `env=staging`. The UAT server gets the same OCI alarms as a prod server, sent to the low-priority `uat-alerts` topic (spec 005).
 
 **Memory limits on `workers`** (6 GB): Prometheus 512 MB, Loki 512 MB, Grafana 256 MB, Alertmanager 64 MB, PostgreSQL 1 GB, Alloy 128 MB; the rest is for agents and jobs. Retention: metrics 15 days, logs 7 days. These are starting limits to tune once real usage is visible.
 
@@ -447,14 +447,14 @@ Four GitHub Actions workflows. Nobody runs `terraform apply` against `global` or
 | --- | --- | --- |
 | `plan.yml` | Pull request touching `stacks/**` or `modules/**` | Detects which stacks changed; runs `fmt -check`, `validate`, `tflint`, `trivy config`, then `terraform plan` per changed stack; posts the plan as a PR comment; fails if the plan destroys anything in `prod` unless the PR has the label `allow-destroy` |
 | `apply.yml` | Push to `main` | Re-plans each changed stack and applies it inside the GitHub Environment `infra-prod` (required reviewer: you, wait timer optional). `global` before `prod` |
-| `uat.yml` | Manual (`workflow_dispatch`) with input `action: create` or `destroy`, plus optional branch | Applies or destroys `stacks/uat` from the chosen branch; on create, outputs the UAT IP and triggers pons's infra-test workflow |
-| `uat-reaper.yml` | Schedule, every hour | Destroys `stacks/uat` if its created\_at tag (set by a time\_static resource when the server is made) is more than 3 hours old, so a forgotten test never eats the free allowance |
+| `uat.yml` | Manual (`workflow_dispatch`, "Use workflow from" the branch) with input `action: create` or `destroy` | Applies `stacks/uat` from that branch with the `terraform-uat` credential only; on create, lists the handover pons needs (SSH hostname, private IP, tags, compartment, Access token secret id) and sets the commit status `uat-tested`. Destroy uses the commit that created the uat |
+| `uat-reaper.yml` | Schedule, every hour | Destroys `stacks/uat` if any VCN or instance in `ai/uat` is more than 3 hours old by OCI's own creation time (the `created_at` tag is informative only: a branch could rewrite it), so a forgotten test never eats the free allowance |
 
 **Infra change flow**
 
 1. Open a PR in terra (or a server-level PR in pons).
-2. Run `uat.yml` with `create` on that branch. terra builds the throwaway server.
-3. pons runs its full playbook against the UAT server, then its smoke checks.
+2. Run `uat.yml` with `create` on that branch. terra builds the throwaway server and marks the commit `uat-tested` (the `uat-required` check marks a server-level PR red until then).
+3. pons runs its full playbook against the UAT server, using the handover in the run summary, then its smoke checks.
 4. Run `uat.yml` with `destroy` (or let the reaper do it).
 5. Merge. `apply.yml` waits for your approval, then applies to prod.
 

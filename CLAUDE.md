@@ -22,7 +22,14 @@ validation; one tunnel per server whose token lives only in the prod vault
 `prod-ci` (token in the vault as `pons-access-ci`); alarms, tunnel and token-expiry alerts and paused
 site monitors; and the capacity retry in `apply.yml`. Prod owns the apex and the tunnel hostnames
 (global accepts them through `records_owned_elsewhere`). Its three PRs, applies and proofs are owner
-steps. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
+steps. Spec 005 (`specs/005-uat-environment`) is in code: `stacks/uat` (prod's network and server
+modules, its own NAT gateway, one server `uat`, no Cloudflare provider, no remote state), the
+permanent uat tunnel, `ssh-uat` Access, `uat-ci` token and `uat-alerts` topic in
+`stacks/global/uat.tf`, `uat.yml` (create/destroy from any branch, handover, `uat-tested` status),
+`uat-reaper.yml` (age from OCI creation time), the `uat-required` job in `checks.yml`, and the
+narrowed `terraform-uat` credential (spec 001 FR-011 amended so everyday may write the uat secrets
+and topic). Owner steps: raise the NAT gateway limit to 3, the `uat` GitHub environment, the
+bootstrap and global applies, and the proofs. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the
 guide's "Build order" section, each milestone through Spec Kit:
