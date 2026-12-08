@@ -86,7 +86,8 @@ resource "cloudflare_notification_policy" "down" {
   name        = "[CRITICAL] ${local.name} tunnel down - runbook tunnel-down"
   description = "CRITICAL. Runbook: docs/runbook.md#tunnel-down. ${local.tag_marker}"
   alert_type  = "tunnel_health_event"
-  enabled     = true
+  # Off only for a tunnel that is idle by design (spec 005 R11); the policy stays visible in code.
+  enabled = var.alert_on_down
 
   filters = {
     tunnel_id  = [cloudflare_zero_trust_tunnel_cloudflared.this.id]

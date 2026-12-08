@@ -39,7 +39,7 @@ record that is neither in `records` nor in `unmanaged_record_exceptions`, naming
 | zone\_name | The zone's domain name, lower case (data-model.md Domain.name). | `string` | n/a | yes |
 | live\_record\_keys | Leave null to read the zone's live records (normal use). Tests set it to the live keys "<type> <name> <content>", because Terraform cannot mock the data source's nested list. | `list(string)` | `null` | no |
 | max\_live\_records | Upper bound on records read for the unmanaged-record guard; keep it above the zone's record count. | `number` | `1000` | no |
-| records\_owned\_elsewhere | Fully qualified names whose records another stack owns (name => stack), for example the tunnel hostnames of prod (spec 004 R6). The unmanaged-record guard accepts a live record at such a name only when it is a CNAME to <uuid>.cfargotunnel.com; anything else there still fails. | `map(string)` | `{}` | no |
+| records\_owned\_elsewhere | Fully qualified names routed to a tunnel created outside this module (name => the environment whose tunnel serves it), for example the tunnel hostnames of prod (spec 004 R6) and ssh-uat (spec 005 R12). The unmanaged-record guard accepts a live record at such a name only when it is a CNAME to <uuid>.cfargotunnel.com; anything else there still fails. | `map(string)` | `{}` | no |
 | unmanaged\_record\_exceptions | Live records deliberately left out of code, as keys "<type> <name> <content>" (data-model.md Domain.unmanaged\_record\_exceptions). Each needs a row in plan.md Complexity Tracking. | `list(string)` | `[]` | no |
 | zone\_type | Cloudflare zone type as it is today (data-model.md Domain.zone\_type). | `string` | `"full"` | no |
 

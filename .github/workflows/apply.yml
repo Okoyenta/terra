@@ -20,7 +20,7 @@ on:
         type: string
         required: true
       replace:
-        description: "Rotate now: resource addresses to replace, one per line (bootstrap: README 'Rotating keys'; prod: README 'Rotating credentials')"
+        description: "Rotate now: resource addresses to replace, one per line (bootstrap: README 'Rotating keys'; prod: README 'Rotating credentials'; global: runbook tunnel-token-rotate, uat)"
         type: string
         required: false
         default: ""
@@ -96,12 +96,15 @@ jobs:
             addr="${addr#"${addr%%[![:space:]]*}"}"
             addr="${addr%"${addr##*[![:space:]]}"}"
             [[ -z "$addr" ]] && continue
-            # bootstrap: resource addresses inside its modules. prod: only the two credentials that
-            # rotate without a code change (a tunnel secret, the CI Access token). Nothing else.
+            # bootstrap: resource addresses inside its modules. prod and global: only the credentials
+            # that rotate without a code change (a tunnel secret, the CI Access token). Nothing else.
             ok=0
             if [[ "$ROOT_DIR" == "bootstrap" && "$addr" =~ ^module\.[a-z_]+(\[\"[a-z0-9-]+\"\])?(\.module\.[a-z_]+)?\.[a-z_]+\.[a-z_]+(\[[0-9]+\])?$ ]]; then ok=1; fi
             if [[ "$ROOT_DIR" == "stacks/prod" && "$addr" =~ ^module\.tunnel\[\"[a-z][a-z0-9-]*\"\]\.random_bytes\.secret$ ]]; then ok=1; fi
             if [[ "$ROOT_DIR" == "stacks/prod" && "$addr" =~ ^module\.access\.cloudflare_zero_trust_access_service_token\.ci$ ]]; then ok=1; fi
+            # global: the two permanent uat credentials (spec 005; runbook tunnel- and access-token-rotate).
+            if [[ "$ROOT_DIR" == "stacks/global" && "$addr" =~ ^module\.uat_tunnel\.random_bytes\.secret$ ]]; then ok=1; fi
+            if [[ "$ROOT_DIR" == "stacks/global" && "$addr" =~ ^module\.uat_access\.cloudflare_zero_trust_access_service_token\.ci$ ]]; then ok=1; fi
             if (( ok == 0 )); then
               echo "::error::Refusing replace address: $addr"; exit 1
             fi

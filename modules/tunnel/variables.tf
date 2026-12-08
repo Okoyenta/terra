@@ -127,3 +127,9 @@ variable "tags" {
     error_message = "tags must include env and stack (constitution X)."
   }
 }
+
+variable "alert_on_down" {
+  type        = bool
+  description = "Whether the tunnel-down alert is on. True for every server's own tunnel; false only for a tunnel that is disconnected by design between uses, such as the permanent uat tunnel (spec 005 FR-013, research R11)."
+  default     = true
+}

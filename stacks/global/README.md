@@ -61,6 +61,13 @@ through `terraform_remote_state`; it reads no other stack.
 | cloudflare | ~> 5.30 |
 | http | ~> 3.5 |
 | oci | ~> 9.15 |
+| random | ~> 3.9 |
+
+## Providers
+
+| Name | Version |
+| ---- | ------- |
+| oci | 9.15.0 |
 
 ## Modules
 
@@ -69,6 +76,18 @@ through `terraform_remote_state`; it reads no other stack.
 | budget | ../../modules/budget | n/a |
 | dns | ../../modules/dns | n/a |
 | domains | ../../modules/domains | n/a |
+| uat\_access | ../../modules/access | n/a |
+| uat\_alerts | ../../modules/alert-topic | n/a |
+| uat\_tunnel | ../../modules/tunnel | n/a |
+
+## Resources
+
+| Name | Type |
+| ---- | ---- |
+| [oci_identity_compartments.ai](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/identity_compartments) | data source |
+| [oci_identity_compartments.uat](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/identity_compartments) | data source |
+| [oci_kms_keys.uat_secrets](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/kms_keys) | data source |
+| [oci_kms_vaults.uat](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/kms_vaults) | data source |
 
 ## Inputs
 
@@ -87,5 +106,8 @@ through `terraform_remote_state`; it reads no other stack.
 | ---- | ----------- |
 | budget\_id | OCID of the tenancy budget. |
 | domain\_names | Sorted list of managed domain names. |
+| uat\_access\_secret\_id | OCID of pons-access-ci in uat-vault, the uat-ci Access token's credentials (never the value). |
+| uat\_token\_secret\_id | OCID of server-uat-tunnel-token in uat-vault (never the token). |
+| uat\_tunnel\_id | UUID of the permanent uat tunnel. |
 | zone\_ids | Map of managed domain name to Cloudflare zone id. |
 <!-- END_TF_DOCS -->

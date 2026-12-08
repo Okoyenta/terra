@@ -12,6 +12,12 @@ terraform {
       source  = "cloudflare/cloudflare"
       version = "~> 5.30"
     }
+    # Tunnel secrets inside modules/tunnel for the permanent uat tunnel (spec 005 R1); the root pins it.
+    # tflint-ignore: terraform_unused_required_providers
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.9"
+    }
     # Reads registration settings from Cloudflare Registrar (spec 002 research.md R1).
     http = {
       source  = "hashicorp/http"

@@ -213,11 +213,31 @@ run "tunnel_down_alert" {
   }
 
   assert {
+    condition     = cloudflare_notification_policy.down.enabled == true
+    error_message = "The tunnel-down alert is on by default, so prod is unchanged (spec 005 research R11)."
+  }
+
+  assert {
     condition = (
       strcontains(cloudflare_notification_policy.down.name, "CRITICAL") &&
       strcontains(cloudflare_notification_policy.down.name, "tunnel-down") &&
       strcontains(cloudflare_notification_policy.down.description, "managed_by=terra env=prod stack=prod role=app")
     )
     error_message = "The alert names its severity and runbook entry, and carries the tag marker (FR-019, plan.md gate 10)."
+  }
+}
+
+# Spec 005 FR-013, research R11: the permanent uat tunnel is disconnected whenever no uat runs, so
+# its down alert exists in code but is switched off.
+run "tunnel_down_alert_can_be_switched_off" {
+  command = plan
+
+  variables {
+    alert_on_down = false
+  }
+
+  assert {
+    condition     = cloudflare_notification_policy.down.enabled == false
+    error_message = "alert_on_down = false must disable the tunnel-down alert (spec 005 FR-013)."
   }
 }

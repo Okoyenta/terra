@@ -1,10 +1,53 @@
 # Global stack invariants on a plan with mocked providers (spec 002 US1). The exactly-one-budget
 # check is also the guard that the budget is never removed from code (constitution II).
 
-mock_provider "oci" {}
+mock_provider "oci" {
+  override_during = plan
+
+  # The uat vault and key, found by name for the permanent uat pieces (spec 005 research R1).
+  mock_data "oci_kms_vaults" {
+    defaults = {
+      vaults = [{
+        id                  = "ocid1.vault.oc1.eu-frankfurt-1.mock-uat"
+        display_name        = "uat-vault"
+        management_endpoint = "https://mock-uat-management.kms.eu-frankfurt-1.oraclecloud.com"
+      }]
+    }
+  }
+
+  mock_data "oci_kms_keys" {
+    defaults = {
+      keys = [{ id = "ocid1.key.oc1.eu-frankfurt-1.mock-uat-secrets", display_name = "uat-secrets-key" }]
+    }
+  }
+
+  mock_resource "oci_vault_secret" {
+    defaults = { id = "ocid1.vaultsecret.oc1.eu-frankfurt-1.mock" }
+  }
+
+  mock_resource "oci_ons_notification_topic" {
+    defaults = { id = "ocid1.onstopic.oc1.eu-frankfurt-1.mock-uat" }
+  }
+}
 
 mock_provider "cloudflare" {
   override_during = plan
+
+  mock_resource "cloudflare_zero_trust_tunnel_cloudflared" {
+    defaults = { id = "5d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d" }
+  }
+
+  mock_resource "cloudflare_zero_trust_access_service_token" {
+    defaults = { client_secret = "mock-client-secret-value", client_id = "mock-client-id.access" }
+  }
+}
+
+mock_provider "random" {
+  override_during = plan
+
+  mock_resource "random_bytes" {
+    defaults = { base64 = "bW9jay10dW5uZWwtc2VjcmV0LW1vY2stdHVubmVsLXNlY3JldA==" }
+  }
 }
 
 mock_provider "http" {}
@@ -27,6 +70,18 @@ override_module {
 override_data {
   target = module.dns["appliedintelligent.com"].data.cloudflare_dns_records.live[0]
   values = {}
+}
+
+override_data {
+  override_during = plan
+  target          = data.oci_identity_compartments.ai
+  values          = { compartments = [{ id = "ocid1.compartment.oc1..mock-ai", name = "ai" }] }
+}
+
+override_data {
+  override_during = plan
+  target          = data.oci_identity_compartments.uat
+  values          = { compartments = [{ id = "ocid1.compartment.oc1..mock-uat", name = "uat" }] }
 }
 
 # Mock providers cannot import; the adopted objects are overridden instead.
@@ -106,7 +161,64 @@ run "prod_owns_the_tunnel_hostnames" {
       "ssh-app.appliedintelligent.com"     = "prod"
       "ssh-workers.appliedintelligent.com" = "prod"
       "grafana.appliedintelligent.com"     = "prod"
+      "ssh-uat.appliedintelligent.com"     = "uat"
     }
-    error_message = "Exactly the five prod tunnel hostnames are owned elsewhere (spec 004 FR-014)."
+    error_message = "Exactly the five prod tunnel hostnames and ssh-uat (global's uat tunnel, spec 005 R12) are routed to tunnels outside module.dns (spec 004 FR-014)."
+  }
+}
+
+# --- Spec 005: the permanent uat pieces (research R1, R11, R12; FR-011, FR-013) -------------------
+# The tunnel, access and alert-topic modules test their own resources (secret names, the disabled
+# alert, the Access policies per route); here global's uat values and wiring are checked.
+
+run "uat_tunnel_routes_only_ssh_behind_access" {
+  command = plan
+
+  assert {
+    condition = module.uat_tunnel.routes == {
+      "ssh-uat" = {
+        hostname = "ssh-uat.appliedintelligent.com"
+        service  = "ssh://localhost:22"
+        access   = "people-and-ci"
+      }
+    }
+    error_message = "The uat tunnel routes exactly ssh-uat to the uat server's SSH, for people and CI (spec 005 FR-011)."
+  }
+
+  assert {
+    condition     = length(module.uat_tunnel.public_hostnames) == 0 && keys(module.uat_tunnel.access_app_ids) == ["ssh-uat"]
+    error_message = "ssh-uat sits behind Access, and the uat tunnel serves nothing public (spec 005 FR-011, FR-012)."
+  }
+}
+
+run "uat_tunnel_down_alert_is_off" {
+  command = plan
+
+  assert {
+    condition     = local.uat_tunnel_alert_on_down == false
+    error_message = "The permanent uat tunnel is idle between runs, so its down alert is off (spec 005 FR-013)."
+  }
+}
+
+run "uat_secrets_and_topic_live_in_ai_uat" {
+  command = plan
+
+  assert {
+    condition = (
+      local.uat_vault.vault_id == "ocid1.vault.oc1.eu-frankfurt-1.mock-uat" &&
+      local.uat_vault.key_id == "ocid1.key.oc1.eu-frankfurt-1.mock-uat-secrets" &&
+      local.uat_vault.compartment_id == "ocid1.compartment.oc1..mock-uat"
+    )
+    error_message = "The uat tunnel token and the uat-ci token go to uat-vault in ai/uat (spec 005 research R1)."
+  }
+
+  assert {
+    condition     = output.uat_token_secret_id != null && output.uat_access_secret_id != null && output.uat_tunnel_id == "5d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+    error_message = "global outputs the uat tunnel and the two uat secret ids (ids only)."
+  }
+
+  assert {
+    condition     = local.uat_tags == { env = "uat", stack = "global" }
+    error_message = "The uat pieces are tagged env = uat, stack = global (constitution X)."
   }
 }
