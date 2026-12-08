@@ -42,4 +42,14 @@ for root in "${roots[@]}"; do
   echo "::endgroup::"
 done
 
-echo "All ${#roots[@]} test suites passed."
+# Script table tests (spec 004 capacity retry, spec 005 uat age, server-level paths, uat root).
+scripts_run=0
+for t in scripts/tests/*.test.sh; do
+  [[ -f "$t" ]] || continue
+  echo "::group::${t}"
+  bash "$t"
+  echo "::endgroup::"
+  scripts_run=$((scripts_run + 1))
+done
+
+echo "All ${#roots[@]} test suites and ${scripts_run} script tests passed."

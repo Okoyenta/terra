@@ -35,10 +35,12 @@ jobs:
       fail-fast: false
       matrix:
         root: ${{ fromJSON(needs.detect.outputs.roots) }}
-    # bootstrap plans use identity-plan, stacks everyday-plan; both hold read-only credentials.
-    environment: ${{ matrix.root == 'bootstrap' && 'identity-plan' || 'everyday-plan' }}
+    # bootstrap plans use identity-plan, stacks everyday-plan; both hold read-only credentials. uat
+    # plans with its own credential in environment uat, the only one that reads terraform-state-uat,
+    # and queues with the uat button and the reaper (spec 005 research R9).
+    environment: ${{ matrix.root == 'bootstrap' && 'identity-plan' || (matrix.root == 'uat' && 'uat' || 'everyday-plan') }}
     concurrency:
-      group: tfstate-${{ matrix.root }}
+      group: ${{ matrix.root == 'uat' && 'uat' || format('tfstate-{0}', matrix.root) }}
       cancel-in-progress: false
     env:
       TF_IN_AUTOMATION: "true"

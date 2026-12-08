@@ -30,6 +30,14 @@ plan_tainted='Terraform will perform the following actions:
 
 Plan: 2 to add, 0 to change, 1 to destroy.'
 
+plan_uat_tainted='Terraform will perform the following actions:
+
+  # module.server["uat"].oci_core_instance.this is tainted, so must be replaced
+-/+ resource "oci_core_instance" "this" {
+    }
+
+Plan: 14 to add, 0 to change, 1 to destroy.'
+
 plan_fewer_adds='Terraform will perform the following actions:
 
   # module.server["workers"].oci_core_instance.this will be created
@@ -110,6 +118,7 @@ case_ "a fourth attempt stops"               stop  "$capacity_log" 3
 
 # After the re-plan: apply only within the reviewed bounds.
 case_ "tainted instance replace is applied"  apply "$capacity_log" 1 "$plan_tainted" "$reviewed"
+case_ "uat tainted instance is applied"     apply "$capacity_log" 1 "$plan_uat_tainted" "$reviewed"
 case_ "fewer adds are applied"               apply "$capacity_log" 1 "$plan_fewer_adds" "$reviewed"
 case_ "extra adds are refused"               stop  "$capacity_log" 1 "$plan_more_adds" "$reviewed"
 case_ "extra changes are refused"            stop  "$capacity_log" 1 "$plan_more_changes" "$reviewed"

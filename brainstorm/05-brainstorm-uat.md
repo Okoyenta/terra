@@ -30,14 +30,14 @@ A dedicated, confined key and separate state mean even a badly wrong branch can 
 reaper stops a forgotten test from eating the free allowance.
 
 ## Prompt for /specify
-Provide a throwaway uat environment that the owner can create or destroy with a button, from any
-branch, to test infrastructure changes on a real server before they reach production. It is built
-from exactly the same network and server building blocks as prod, in its own separate network, and
-it can never reach prod. It uses its own credential, confined to the uat compartment, and keeps its
-state in its own store that cannot be used to read prod. Pressing the button is the approval, so no
-extra click is needed. The server joins its own tunnel, is reachable over SSH only through
-Cloudflare Access, and has the same alarms as prod, sent to a separate low-priority channel. Only
-one uat exists at a time. An hourly job destroys any uat older than 3 hours, so a forgotten test
-never keeps costing money. On creation, the run lists what the configuration tool needs to reach
-the server. Once this exists, every server-level change must be tested here before merge. Each
-3-hour run costs about $0.06.
+  Provide a throwaway uat environment that the owner can create or destroy with a button, from any
+  branch, to test infrastructure changes on a real server before they reach production. It is built
+  from exactly the same network and server building blocks as prod, in its own separate network, and
+  it can never reach prod. It uses its own credential, confined to the uat compartment, and keeps its
+  state in its own store that cannot be used to read prod. Pressing the button is the approval, so no
+  extra click is needed. The server joins its own tunnel, is reachable over SSH only through
+  Cloudflare Access, and has the same alarms as prod, sent to a separate low-priority channel. Only
+  one uat exists at a time. An hourly job destroys any uat older than 3 hours, so a forgotten test
+  never keeps costing money. On creation, the run lists what the configuration tool needs to reach
+  the server. Once this exists, every server-level change must be tested here before merge. Each
+  3-hour run costs about $0.06.

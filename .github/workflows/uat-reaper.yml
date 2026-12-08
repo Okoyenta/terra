@@ -1,0 +1,84 @@
+# The uat reaper (spec 005 US4, FR-003; constitution VI): every hour, destroys any uat older than
+# 3 hours, so a forgotten test never keeps costing money. Age comes from OCI's own creation time of
+# the VCNs and instances in ai/uat, which a branch cannot rewrite (research R6). The destroy uses the
+# code that created the uat (scripts/uat-destroy.sh, research R8). A failed run fails visibly, and
+# GitHub notifies the last editor of this schedule (runbook uat-reaper-failed).
+name: uat-reaper
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uat
+  cancel-in-progress: false
+
+jobs:
+  reap:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: uat
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      TF_VAR_oci_profile: CI
+      TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+      TF_VAR_region: ${{ secrets.OCI_REGION }}
+      OCI_NAMESPACE: ${{ secrets.OCI_NAMESPACE }}
+      OCI_REGION: ${{ secrets.OCI_REGION }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read Terraform version
+        id: tfver
+        run: echo "version=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ steps.tfver.outputs.version }}
+          terraform_wrapper: false
+
+      - name: OCI credentials
+        run: scripts/ci-oci-config.sh
+        env:
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+          OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
+
+      - name: How old is the uat
+        id: age
+        run: |
+          compartment="$(bash scripts/uat-age.sh compartment "$TF_VAR_tenancy_ocid")"
+          echo "UAT_COMPARTMENT=$compartment" >> "$GITHUB_ENV"
+          listing="$(bash scripts/uat-age.sh list "$compartment")"
+          mapfile -t times < <(awk 'NF { print $NF }' <<<"$listing")
+          result="$(bash scripts/uat-age.sh decide "$(date -u +%FT%TZ)" "${times[@]}")"
+          decision="$(head -1 <<<"$result")"
+          echo "decision=$decision" >> "$GITHUB_OUTPUT"
+          {
+            echo "### uat reaper: $decision"
+            sed -n '2,$p' <<<"$result"
+            [[ -n "$listing" ]] && { echo '```'; echo "$listing"; echo '```'; }
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: init
+        if: steps.age.outputs.decision == 'expired'
+        run: >
+          terraform -chdir=stacks/uat init -input=false
+          -backend-config="namespace=${OCI_NAMESPACE}"
+          -backend-config="region=${OCI_REGION}"
+          -backend-config="config_file_profile=CI"
+
+      - name: destroy
+        if: steps.age.outputs.decision == 'expired'
+        run: bash scripts/uat-destroy.sh "$UAT_COMPARTMENT"
+
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/oci_api_key.pem" "$HOME/.oci/config"

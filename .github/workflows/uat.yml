@@ -1,0 +1,164 @@
+# The uat button (spec 005 US1, US4, US5; contracts/uat-workflows.md). The owner starts it by hand
+# from any branch ("Use workflow from"): `create` builds a uat network and server from that branch's
+# code, `destroy` removes it. Starting the run is the approval (constitution VI): uat runs use only
+# the terraform-uat credential, confined to ai/uat and terraform-state-uat, so an unmerged branch can
+# never change or read prod. The run holds no Cloudflare credential: the uat tunnel, ssh-uat and
+# Access are permanent, in global (spec 005 research R1). The hourly uat-reaper.yml destroys any uat
+# older than 3 hours.
+name: uat
+
+run-name: uat ${{ inputs.action }} ${{ github.ref_name }} ${{ github.sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: create or destroy the uat (the branch is "Use workflow from")
+        type: choice
+        options: [create, destroy]
+        required: true
+
+permissions:
+  contents: read
+
+# One uat at a time: create, destroy and the reaper never run together (FR-002, research R7).
+concurrency:
+  group: uat
+  cancel-in-progress: false
+
+jobs:
+  uat:
+    runs-on: ubuntu-24.04
+    # 90: the capacity retry may wait 2 x 10 minutes between attempts (spec 004 research R7).
+    timeout-minutes: 90
+    # deployment branches: all; no reviewer. Holds only terraform-uat and the uat store's config.
+    environment: uat
+    permissions:
+      contents: read
+      statuses: write
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+      TF_VAR_oci_profile: CI
+      TF_VAR_tenancy_ocid: ${{ secrets.OCI_TENANCY_OCID }}
+      TF_VAR_region: ${{ secrets.OCI_REGION }}
+      TF_VAR_run_branch: ${{ github.ref_name }}
+      TF_VAR_run_commit: ${{ github.sha }}
+      OCI_NAMESPACE: ${{ secrets.OCI_NAMESPACE }}
+      OCI_REGION: ${{ secrets.OCI_REGION }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Read Terraform version
+        id: tfver
+        run: echo "version=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ steps.tfver.outputs.version }}
+          terraform_wrapper: false
+
+      - name: OCI credentials
+        run: scripts/ci-oci-config.sh
+        env:
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+          OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
+
+      - name: Find ai/uat
+        run: echo "UAT_COMPARTMENT=$(bash scripts/uat-age.sh compartment "$TF_VAR_tenancy_ocid")" >> "$GITHUB_ENV"
+
+      - name: init
+        run: >
+          terraform -chdir=stacks/uat init -input=false
+          -backend-config="namespace=${OCI_NAMESPACE}"
+          -backend-config="region=${OCI_REGION}"
+          -backend-config="config_file_profile=CI"
+
+      # --- create --------------------------------------------------------------------------------
+
+      # Only one uat: refuse, changing nothing, if the uat state or ai/uat holds anything (FR-002).
+      # Never a `terraform state` subcommand (constitution I).
+      - name: Refuse if a uat exists
+        if: inputs.action == 'create'
+        run: |
+          resources="$(terraform -chdir=stacks/uat show -json | jq '[.values.root_module // {} | .. | .resources? // empty | .[]] | length')"
+          left="$(bash scripts/uat-age.sh list "$UAT_COMPARTMENT")"
+          if (( resources > 0 )) || [[ -n "$left" ]]; then
+            branch="$(terraform -chdir=stacks/uat output -raw branch 2>/dev/null || echo unknown)"
+            commit="$(terraform -chdir=stacks/uat output -raw commit 2>/dev/null || echo unknown)"
+            created="$(terraform -chdir=stacks/uat output -raw created_at 2>/dev/null || echo unknown)"
+            deadline="$(date -u -d "$created + 3 hours" +%FT%TZ 2>/dev/null || echo "3 hours after creation")"
+            msg="A uat already exists (branch ${branch}, commit ${commit:0:7}, created ${created}); the reaper destroys it after ${deadline}. Run destroy first."
+            echo "::error::$msg"
+            { echo "### uat create refused"; echo "$msg"; [[ -n "$left" ]] && { echo '```'; echo "$left"; echo '```'; }; } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - name: plan
+        if: inputs.action == 'create'
+        run: |
+          terraform -chdir=stacks/uat plan -input=false -no-color -lock-timeout=5m -out=tfplan
+          terraform -chdir=stacks/uat show -no-color tfplan > "$RUNNER_TEMP/plan.txt"
+          scripts/plan-comment.sh uat < "$RUNNER_TEMP/plan.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      # Applies the saved plan; on "Out of host capacity" re-plans in the next availability domain,
+      # inside this plan's own counts (scripts/capacity-retry.sh, spec 004 research R7).
+      - name: apply
+        if: inputs.action == 'create'
+        run: |
+          pattern='[0-9]+ to import, [0-9]+ to add, [0-9]+ to change, [0-9]+ to destroy'
+          counts="$(scripts/plan-comment.sh uat < "$RUNNER_TEMP/plan.txt" | grep -oE "$pattern" | head -1)"
+          if bash scripts/capacity-retry.sh run stacks/uat "$counts"; then exit 0; fi
+          if grep -qiE 'nat.?gateway' "$RUNNER_TEMP/apply.log" && grep -qiE 'LimitExceeded|limit' "$RUNNER_TEMP/apply.log"; then
+            echo "::error::The tenancy's NAT gateway limit is reached: uat needs its own NAT gateway (limit 3). See docs/runbook.md#uat-nat-limit. Run destroy to remove what was created."
+          else
+            echo "::error::The uat apply failed. Run destroy (or wait for the reaper) to remove what was created."
+          fi
+          exit 1
+
+      # What pons needs to reach the server (FR-004, research R13). Ids only, never a secret.
+      - name: Handover
+        if: inputs.action == 'create'
+        run: |
+          out="$(terraform -chdir=stacks/uat output -json)"
+          created="$(jq -r '.created_at.value' <<<"$out")"
+          {
+            echo "### uat ready"
+            echo
+            echo "| What | Value |"
+            echo "|---|---|"
+            echo "| SSH (through Access) | \`$(jq -r '.ssh_hostname.value' <<<"$out")\` |"
+            jq -r '.private_ips.value | to_entries[] | "| Private IP (\(.key)) | `\(.value)` |"' <<<"$out"
+            jq -r '.instance_ids.value | to_entries[] | "| Instance (\(.key)) | `\(.value)` |"' <<<"$out"
+            echo "| Inventory tags | \`$(jq -c '.tags.value' <<<"$out")\` + \`role\` |"
+            echo "| Compartment | \`$(jq -r '.compartment.value.name' <<<"$out")\` \`$(jq -r '.compartment.value.id' <<<"$out")\` |"
+            echo "| pons Access token secret (uat-vault) | \`$(jq -r '.access_secret_id.value' <<<"$out")\` |"
+            echo "| Alarms go to | \`$(jq -r '.alert_topic.value.name' <<<"$out")\` |"
+            echo "| Branch / commit | \`$(jq -r '.branch.value' <<<"$out")\` \`$(jq -r '.commit.value' <<<"$out" | cut -c1-7)\` |"
+            echo "| Created | \`${created}\` |"
+            echo "| Reaped after | \`$(date -u -d "$created + 3 hours" +%FT%TZ)\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Marks this commit as tested on uat for the server-level check (FR-014, research R10).
+      - name: Mark the commit uat-tested
+        if: inputs.action == 'create'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}"
+          -f state=success -f context=uat-tested
+          -f description="uat create succeeded on this commit"
+          -f target_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+      # --- destroy -------------------------------------------------------------------------------
+
+      - name: destroy
+        if: inputs.action == 'destroy'
+        run: bash scripts/uat-destroy.sh "$UAT_COMPARTMENT"
+
+      - name: Remove credentials and plan
+        if: always()
+        run: rm -f "$RUNNER_TEMP/oci_api_key.pem" "$HOME/.oci/config" stacks/uat/tfplan "$RUNNER_TEMP/plan.txt" "$RUNNER_TEMP/apply.log" "$RUNNER_TEMP/replan.txt"

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Applies a saved, count-checked prod plan, and survives OCI running out of Arm capacity (spec 004
+# Applies a saved, count-checked prod or uat plan, and survives OCI running out of Arm capacity (spec 004
 # research R7, US7). On "Out of host capacity" it waits, re-plans in the next availability domain
 # and applies again, at most 3 attempts in all. A re-plan is applied only if it stays inside the
 # counts the owner reviewed: 0 to import, no more adds or changes, and no destroy or replace other
 # than an instance a failed launch left tainted. Anything else stops at once.
 #
-#   usage: scripts/capacity-retry.sh run <root dir> <reviewed counts>      (apply.yml, prod only)
+#   usage: scripts/capacity-retry.sh run <root dir> <reviewed counts>      (apply.yml for prod; uat.yml for uat, spec 005)
 #          scripts/capacity-retry.sh decide <apply log> <attempts done> [<re-plan text> <reviewed>]
 #
 # `decide` prints retry, stop or apply on its first line, then the reason. It is pure, so
