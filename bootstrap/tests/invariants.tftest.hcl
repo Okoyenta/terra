@@ -364,3 +364,24 @@ run "pons_reads_only_the_uat_ci_token_in_uat" {
     error_message = "pons must read exactly one uat secret, pons-access-ci (spec 005 research R1, R3)."
   }
 }
+
+# Spec 006: prod's MySQL DB systems may only join prod's NSGs and manage their VNIC, in ai:prod.
+run "mysql_db_systems_hold_only_nsg_and_vnic_in_prod" {
+  command = plan
+
+  override_resource {
+    target          = module.compartment_env["prod"].oci_identity_compartment.this
+    override_during = plan
+    values          = { id = "ocid1.compartment.oc1..mockprod" }
+  }
+
+  assert {
+    condition = alltrue([
+      for st in module.mysql_identity.policy_statements :
+      startswith(st, "Allow any-user to {") &&
+      strcontains(st, "} in compartment ai:prod where all {request.principal.type = 'mysqldbsystem', request.resource.compartment.id = ") &&
+      !can(regex("(manage|use|read|inspect) [a-z-]+ in", st))
+    ])
+    error_message = "MySQL DB systems may hold only named NSG and VNIC permissions in ai:prod, never a family verb (spec 006)."
+  }
+}
