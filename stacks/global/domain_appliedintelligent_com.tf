@@ -22,10 +22,6 @@ locals {
       "ssh-workers.appliedintelligent.com" = "prod"
       "grafana.appliedintelligent.com"     = "prod"
     }
-    # TEMPORARY (spec 004 US5): the apex A record removed from `records` below is still live until
-    # this change is applied, and the guard reads live records before the destroy. Remove this line
-    # in a follow-up PR once the record is gone; a stale entry matches nothing.
-    unmanaged_record_exceptions = ["A appliedintelligent.com 204.168.176.4"]
     records = {
       "a-admin" = {
         id      = "35f9abbfbdcb349f83f3226d51c97d2d"
