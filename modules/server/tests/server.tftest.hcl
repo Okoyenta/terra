@@ -184,11 +184,23 @@ run "boot_data_holds_no_credential" {
 
   assert {
     condition = (
-      length(regexall("apt-get install", base64decode(oci_core_instance.this.metadata["user_data"]))) == 2 &&
-      toset(regexall("apt-get install -y --no-install-recommends ([a-z0-9.-]+)\n", base64decode(oci_core_instance.this.metadata["user_data"]))) ==
+      length(regexall("apt-get \\$APT_WAIT install", base64decode(oci_core_instance.this.metadata["user_data"]))) == 2 &&
+      length(regexall("apt-get install", base64decode(oci_core_instance.this.metadata["user_data"]))) == 0 &&
+      toset(regexall("apt-get \\$APT_WAIT install -y --no-install-recommends ([a-z0-9.-]+)\n", base64decode(oci_core_instance.this.metadata["user_data"]))) ==
       toset([["python3-venv"], ["cloudflared"]])
     )
-    error_message = "The boot step installs only python3-venv (to read the vault) and cloudflared (constitution VIII, FR-009)."
+    error_message = "The boot step installs only python3-venv (to read the vault) and cloudflared (constitution VIII, FR-009), each waiting for the package lock."
+  }
+
+  # Regression (first prod boot): /run is mounted noexec on Ubuntu, so nothing may be built or run
+  # from there; and Ubuntu's own first-boot updates may hold the package lock.
+  assert {
+    condition = (
+      !strcontains(base64decode(oci_core_instance.this.metadata["user_data"]), "/run/") &&
+      strcontains(base64decode(oci_core_instance.this.metadata["user_data"]), "mktemp -d /root/terra-boot.") &&
+      strcontains(base64decode(oci_core_instance.this.metadata["user_data"]), "APT_WAIT=\"-o DPkg::Lock::Timeout=900\"")
+    )
+    error_message = "The boot script builds its throwaway environment under /root (not noexec /run) and waits for the package lock."
   }
 
   assert {

@@ -9,14 +9,18 @@ umask 077
 
 REGION="${region}"
 SECRET_ID="${token_secret_id}"
-BOOT_DIR=/run/terra-boot
+# Not under /run: Ubuntu mounts it noexec, so nothing built there can run (found at the first
+# prod boot). A root-only directory on the boot disk, removed when done.
+BOOT_DIR="$(mktemp -d /root/terra-boot.XXXXXX)"
 ENV_FILE=/etc/cloudflared/tunnel.env
 
 export DEBIAN_FRONTEND=noninteractive
+# At first boot Ubuntu's own updates may hold the package lock; wait for it instead of failing.
+APT_WAIT="-o DPkg::Lock::Timeout=900"
 
 # 1. A throwaway Python environment with the OCI SDK, used once to read the vault.
-apt-get update -q
-apt-get install -y --no-install-recommends python3-venv
+apt-get $APT_WAIT update -q
+apt-get $APT_WAIT install -y --no-install-recommends python3-venv
 python3 -m venv "$BOOT_DIR/venv"
 "$BOOT_DIR/venv/bin/pip" install --quiet --disable-pip-version-check "oci~=2.150"
 
@@ -55,8 +59,8 @@ mkdir -p --mode=0755 /usr/share/keyrings
 curl -fsSL https://pkg.cloudflare.com/cloudflare-public-v2.gpg -o /usr/share/keyrings/cloudflare-public-v2.gpg
 echo "deb [signed-by=/usr/share/keyrings/cloudflare-public-v2.gpg] https://pkg.cloudflare.com/cloudflared any main" > /etc/apt/sources.list.d/cloudflared.list
 chmod 0644 /usr/share/keyrings/cloudflare-public-v2.gpg /etc/apt/sources.list.d/cloudflared.list
-apt-get update -q
-apt-get install -y --no-install-recommends cloudflared
+apt-get $APT_WAIT update -q
+apt-get $APT_WAIT install -y --no-install-recommends cloudflared
 
 # 4. Run the tunnel. The token comes from the root-only environment file, not the unit file
 #    (unit files are world-readable) and not the command line.

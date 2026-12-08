@@ -85,12 +85,14 @@ resource "oci_core_instance" "this" {
   freeform_tags = local.tags
 
   lifecycle {
-    # A new image, boot script or key list never replaces or reboots a running server (FR-007);
-    # after first boot keys belong to pons (research R9). The availability domain may differ from
-    # the input after a capacity retry (research R7).
+    # A new image or key list never replaces or reboots a running server (FR-007); after first
+    # boot keys belong to pons (research R9). The availability domain may differ from the input
+    # after a capacity retry (research R7).
+    # TEMPORARY: metadata["user_data"] is not ignored for one apply, so the servers whose first
+    # boot failed (venv under noexec /run) are replaced and boot with the fixed script. A
+    # follow-up PR puts it back; then a boot-script change never replaces a server again.
     ignore_changes = [
       source_details[0].source_id,
-      metadata["user_data"],
       metadata["ssh_authorized_keys"],
       availability_domain,
     ]
