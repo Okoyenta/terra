@@ -374,6 +374,55 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
      or configuration (pons). Otherwise look at the DB system's work requests in the console, and
      open an Oracle support request if the system is FAILED.
 
+## media-storage
+
+- **Alarm**: `prod-media-storage`, severity **WARNING**, topic `prod-alerts` (spec 007 FR-016).
+- **Means**: the buckets in `ai/prod` (`ai-media-prod`, `ai-media-staging`) hold more than 15 GiB
+  together, kept previous versions of prod files included. The free allowance is 20 GiB across the
+  tenancy; past it Oracle charges by use.
+- **Do**:
+  1. Find which store grew: `oci os bucket get -bn <bucket> --fields approximateSize` for each.
+  2. Find what grew: `oci os object list -bn <bucket> --all --prefix <prefix>` for current files,
+     and `oci os object list-object-versions -bn ai-media-prod --all` for kept versions. Large
+     files overwritten often fill prod's history: each version is kept for 30 days.
+  3. Clean up with the app owners (staging test data first). To free space at once, remove old
+     prod versions early with an owner credential (the app key cannot):
+     `oci os object delete -bn ai-media-prod --name <name> --version-id <version>`. Never remove a
+     current version this way.
+  4. Unfinished uploads are abandoned after 7 days by the lifecycle rule and are not in the
+     alarm's metric; `oci os multipart list -bn <bucket>` shows any in progress.
+  5. If the data is real and still growing, record an ADR to pay for storage (constitution II)
+     before 20 GiB, in its own brief with its monthly cost.
+- **Note**: the alarm sums `StoredBytes` over the compartment (research R7). If the first check
+  after real data showed the sum wrong and the per-bucket fallback is in use, it fires when one
+  store alone passes 15 GiB; check both stores either way.
+
+## media-restore
+
+- **Means**: a prod file was overwritten or deleted by mistake and must come back. Prod keeps every
+  previous version for 30 days after it stops being current; staging keeps none.
+- **Do**:
+  1. List the file's versions: `oci os object list-object-versions -bn ai-media-prod --prefix <name>`.
+     A deleted file shows a delete marker as its latest entry.
+  2. Copy the chosen version back as the current one (owner credential):
+     `oci os object copy -bn ai-media-prod --source-object-name <name> --source-version-id <version> --destination-bucket ai-media-prod --destination-object-name <name>`.
+     pons or the app can do the same with the prod key through the S3 API (`CopyObject` with
+     `versionId`).
+  3. Check the content, then tell the app owners; nothing in Terraform changes.
+- **Limits**: after 30 days the version is gone; older files come only from backups (pons). The
+  app key can delete current files but not previous versions, so a stolen key cannot erase the
+  history either (spec 007 FR-007a).
+
+## media-key-rotate
+
+- **Means**: a media-storage S3 key is due (yearly) or may be exposed (`key-exposure`: rotate
+  first).
+- **Do**: follow the root README "Rotating keys" row for `app-storage-*`: a bootstrap `apply` with
+  `replace` on the identity's customer secret key revokes the old key and writes a new version of
+  `pons-media-prod-s3` or `pons-media-staging-s3`; then re-run pons so the apps read it. No code
+  change, and no person sees the key.
+- **Check**: `PONS_PROFILE=<pons> scripts/media-proof.sh` passes with the new key.
+
 ## uat-test
 
 - **When**: a pull request changes a server-level path (`scripts/server-level-paths.txt`: the network

@@ -101,3 +101,22 @@ output "mysql_id" {
   description = "OCID of the main database's DB system (proofs; pons's mysqld_exporter)."
   value       = module.mysql.id
 }
+
+# --- Media storage (spec 007): names and the endpoint only. The S3 keys are bootstrap's and pons
+# reads them from the prod vault (pons-media-prod-s3, pons-media-staging-s3), never from an output
+# (FR-004, FR-014). Changing any of these needs a linked pons change.
+
+output "media_buckets" {
+  description = "Media bucket per app environment: { prod = \"ai-media-prod\", staging = \"ai-media-staging\" }."
+  value       = module.media.bucket_names
+}
+
+output "media_s3_endpoint" {
+  description = "S3-compatible endpoint of the media buckets (path-style addressing, signing region = the region id)."
+  value       = module.media.s3_endpoint
+}
+
+output "object_storage_namespace" {
+  description = "The tenancy's Object Storage namespace."
+  value       = module.media.namespace
+}
