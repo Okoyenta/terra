@@ -406,8 +406,9 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
      A deleted file shows a delete marker as its latest entry.
   2. Copy the chosen version back as the current one (owner credential):
      `oci os object copy -bn ai-media-prod --source-object-name <name> --source-version-id <version> --destination-bucket ai-media-prod --destination-object-name <name>`.
-     pons or the app can do the same with the prod key through the S3 API (`CopyObject` with
-     `versionId`).
+     pons or the app can do the same with the prod key through the S3 API: `CopyObject` with
+     `versionId` and `MetadataDirective=REPLACE` (OCI refuses a copy onto the same name that keeps
+     the metadata, `InvalidArgument`).
   3. Check the content, then tell the app owners; nothing in Terraform changes.
 - **Limits**: after 30 days the version is gone; older files come only from backups (pons). The
   app key can delete current files but not previous versions, so a stolen key cannot erase the
