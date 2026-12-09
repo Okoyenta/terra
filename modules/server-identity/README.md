@@ -16,7 +16,7 @@ environment's vault lives. Servers can never read another environment's secrets.
 
 | Name | Version |
 | ---- | ------- |
-| oci | 9.15.0 |
+| oci | 9.16.0 |
 
 ## Resources
 

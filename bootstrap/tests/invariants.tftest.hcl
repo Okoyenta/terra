@@ -200,7 +200,9 @@ run "narrow_identities_stay_narrow" {
   assert {
     condition = alltrue(flatten([
       for name, bucket in { "app-storage-prod" = "ai-media-prod", "app-storage-staging" = "ai-media-staging" } : [
-        for st in module.identity[name].policy_statements : endswith(st, "target.bucket.name = '${bucket}'")
+        for st in module.identity[name].policy_statements :
+        strcontains(st, "in compartment ai:prod where") && strcontains(st, "target.bucket.name = '${bucket}'") &&
+        length(regexall("target\\.bucket\\.name", st)) == 1
       ]
     ]))
     error_message = "Each media-storage identity reaches only its own bucket (FR-015)."
@@ -383,5 +385,51 @@ run "mysql_db_systems_hold_only_nsg_and_vnic_in_prod" {
       !can(regex("(manage|use|read|inspect) [a-z-]+ in", st))
     ])
     error_message = "MySQL DB systems may hold only named NSG and VNIC permissions in ai:prod, never a family verb (spec 006)."
+  }
+}
+
+# Spec 007: the prod media key cannot delete previous versions, so the 30-day history survives a
+# leaked key (FR-007a, research R4); neither media key may share or reconfigure a bucket (FR-007);
+# Object Storage may run lifecycle rules on the two media buckets only (FR-011, research R6).
+run "media_keys_cannot_purge_history_or_share" {
+  command = plan
+
+  assert {
+    condition = contains(module.identity["app-storage-prod"].policy_statements,
+    "Allow group app-storage-prod to manage objects in compartment ai:prod where all {target.bucket.name = 'ai-media-prod', request.permission != 'OBJECT_VERSION_DELETE'}")
+    error_message = "The prod media key must not hold OBJECT_VERSION_DELETE on ai-media-prod (spec 007 FR-007a)."
+  }
+
+  assert {
+    condition = module.identity["app-storage-staging"].policy_statements == tolist([
+      "Allow group app-storage-staging to read buckets in compartment ai:prod where target.bucket.name = 'ai-media-staging'",
+      "Allow group app-storage-staging to manage objects in compartment ai:prod where target.bucket.name = 'ai-media-staging'",
+    ])
+    error_message = "The staging media key is unchanged by spec 007."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for name in ["app-storage-prod", "app-storage-staging"] : [
+        for st in module.identity[name].policy_statements :
+        !strcontains(st, "PAR_MANAGE") && !strcontains(st, "manage buckets") && !strcontains(st, "object-family")
+      ]
+    ]))
+    error_message = "No media key may create share links or change bucket settings (spec 007 FR-007)."
+  }
+
+  assert {
+    condition = alltrue([
+      for name in ["app-storage-prod", "app-storage-staging"] : length(module.identity[name].api_key_fingerprints) == 0
+    ])
+    error_message = "Media identities hold no API key, so they cannot call the native API to create share links (spec 007 FR-007)."
+  }
+
+  assert {
+    condition = module.storage_service_identity.policy_statements == tolist([
+      "Allow service objectstorage-eu-frankfurt-1 to manage objects in compartment ai:prod where target.bucket.name = 'ai-media-prod'",
+      "Allow service objectstorage-eu-frankfurt-1 to manage objects in compartment ai:prod where target.bucket.name = 'ai-media-staging'",
+    ])
+    error_message = "Object Storage may run lifecycle rules on the two prod media buckets only (spec 007 FR-011)."
   }
 }

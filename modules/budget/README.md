@@ -17,7 +17,7 @@ alerts email their recipients directly; there is no subscription to confirm. The
 
 | Name | Version |
 | ---- | ------- |
-| oci | 9.15.0 |
+| oci | 9.16.0 |
 
 ## Resources
 

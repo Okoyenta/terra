@@ -22,7 +22,7 @@ or a capacity retry never replaces a running server.
 
 | Name | Version |
 | ---- | ------- |
-| oci | 9.15.0 |
+| oci | 9.16.0 |
 
 ## Resources
 
