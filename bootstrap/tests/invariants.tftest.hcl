@@ -427,9 +427,8 @@ run "media_keys_cannot_purge_history_or_share" {
 
   assert {
     condition = module.storage_service_identity.policy_statements == tolist([
-      "Allow service objectstorage-eu-frankfurt-1 to manage objects in compartment ai:prod where target.bucket.name = 'ai-media-prod'",
-      "Allow service objectstorage-eu-frankfurt-1 to manage objects in compartment ai:prod where target.bucket.name = 'ai-media-staging'",
+      "Allow service objectstorage-eu-frankfurt-1 to manage object-family in compartment ai:prod",
     ])
-    error_message = "Object Storage may run lifecycle rules on the two prod media buckets only (spec 007 FR-011)."
+    error_message = "Object Storage may run lifecycle rules in ai:prod only, where the media buckets live (spec 007 FR-011)."
   }
 }

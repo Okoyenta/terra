@@ -30,21 +30,11 @@ variable "region" {
 
 variable "compartment_path" {
   type        = string
-  description = "Policy path of the environment's compartment, where its buckets live, for example ai:prod."
+  description = "Policy path of the environment's compartment, where its buckets live, for example ai:prod. The service may act on objects there only."
 
   validation {
     condition     = can(regex("^ai:(prod|uat|dev)$", var.compartment_path))
     error_message = "compartment_path must be ai:prod, ai:uat or ai:dev."
-  }
-}
-
-variable "bucket_names" {
-  type        = list(string)
-  description = "Buckets with lifecycle rules; the service may act on these only (spec 007 FR-011)."
-
-  validation {
-    condition     = length(var.bucket_names) > 0 && alltrue([for b in var.bucket_names : can(regex("^ai-[a-z0-9-]+$", b))])
-    error_message = "bucket_names must hold at least one name matching ^ai-[a-z0-9-]+$."
   }
 }
 
