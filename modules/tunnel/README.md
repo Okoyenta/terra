@@ -22,7 +22,7 @@ descriptions carry `managed_by=terra env=… stack=… role=…`.
 | Name | Version |
 | ---- | ------- |
 | cloudflare | 5.30.0 |
-| oci | 9.15.0 |
+| oci | 9.16.0 |
 | random | 3.9.1 |
 
 ## Resources

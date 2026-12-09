@@ -19,7 +19,7 @@ alerted. Each Access application (in `modules/tunnel`) refers to these policies 
 | Name | Version |
 | ---- | ------- |
 | cloudflare | 5.30.0 |
-| oci | 9.15.0 |
+| oci | 9.16.0 |
 
 ## Resources
 

@@ -35,7 +35,7 @@ with this module fails at apply until uat and dev egress is decided in their own
 
 | Name | Version |
 | ---- | ------- |
-| oci | 9.15.0 |
+| oci | 9.16.0 |
 
 ## Resources
 
