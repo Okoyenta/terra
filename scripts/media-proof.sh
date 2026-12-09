@@ -56,8 +56,10 @@ s3() {
   local which="$1"; shift
   local id secret
   if [[ "$which" == prod ]]; then id="$prod_id" secret="$prod_secret"; else id="$staging_id" secret="$staging_secret"; fi
-  AWS_ACCESS_KEY_ID="$id" AWS_SECRET_ACCESS_KEY="$secret" AWS_SESSION_TOKEN="" \
-    AWS_CONFIG_FILE="$work/aws-config" AWS_SHARED_CREDENTIALS_FILE=/dev/null AWS_PROFILE="" \
+  # Unset, not empty: aws CLI v2 reads AWS_PROFILE="" as a profile named "" and fails.
+  env -u AWS_PROFILE -u AWS_DEFAULT_PROFILE -u AWS_SESSION_TOKEN \
+    AWS_ACCESS_KEY_ID="$id" AWS_SECRET_ACCESS_KEY="$secret" \
+    AWS_CONFIG_FILE="$work/aws-config" AWS_SHARED_CREDENTIALS_FILE=/dev/null \
     AWS_EC2_METADATA_DISABLED=true AWS_PAGER="" \
     aws --endpoint-url "$endpoint" --region "$PROOF_REGION" s3api "$@"
 }
@@ -89,7 +91,7 @@ jqr() { jq -r "$@" | tr -d '\r'; }
 read_secret() { # name -> the decoded JSON on stdout, captured by the caller, never shown
   oci --profile "$PONS_PROFILE" secrets secret-bundle get-secret-bundle-by-name \
     --vault-id "$PROOF_PROD_VAULT" --secret-name "$1" \
-    --query 'data."secret-bundle-content".content' --raw-output | base64 -d
+    --query 'data."secret-bundle-content".content' --raw-output | tr -d '\r' | base64 -d # \r: Windows CLI
 }
 
 if ! prod_json="$(read_secret pons-media-prod-s3)" || ! staging_json="$(read_secret pons-media-staging-s3)"; then
@@ -173,7 +175,7 @@ allowed "prod key: delete the current file" prod delete-object --bucket "$prod_b
 kept="$(s3 prod list-object-versions --bucket "$prod_bucket" --prefix "$hkey" 2>/dev/null | jqr '[.Versions // [] | .[]] | length')"
 [[ "${kept:-0}" -ge 2 ]] && r=yes || r="no (${kept:-none})"
 record "prod: both earlier versions kept after overwrite and delete" yes "$r"
-allowed "prod key: restore v1 by copy" prod copy-object --bucket "$prod_bucket" --key "$hkey" --copy-source "$prod_bucket/$hkey?versionId=$v1"
+allowed "prod key: restore v1 by copy" prod copy-object --bucket "$prod_bucket" --key "$hkey" --copy-source "$prod_bucket/$hkey?versionId=$v1" --metadata-directive REPLACE
 s3 prod get-object --bucket "$prod_bucket" --key "$hkey" "$work/restored" >/dev/null 2>&1
 cmp -s "$work/v1" "$work/restored" && r=yes || r=no
 record "prod: restored file has v1's content" yes "$r"
