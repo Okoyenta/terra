@@ -78,8 +78,7 @@ Neither has an API key or `PAR_MANAGE`. Each secret holds `access_key_id`, `secr
 | Field | Value |
 |---|---|
 | name | `prod-objectstorage-lifecycle-policy` (tenancy) |
-| statements | `Allow service objectstorage-<region> to manage objects in compartment ai:prod where target.bucket.name = '<bucket>'`, for `ai-media-prod` and `ai-media-staging` |
-| fallback | `… manage object-family in compartment ai:prod` (R6 verify) |
+| statement | `Allow service objectstorage-<region> to manage object-family in compartment ai:prod` (R6 fallback, taken: OCI refused the bucket-scoped form) |
 
 ## Object version lifecycle (prod bucket)
 

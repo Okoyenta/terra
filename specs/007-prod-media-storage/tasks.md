@@ -328,7 +328,7 @@ their own buckets. The runbook has the rotation steps.
   - the T039 results.
 
   Confirm the `allow-destroy` guard reports nothing destroyed or replaced.
-- [ ] T045 (owner) Before merging, check that neither bucket name already exists: `oci os bucket get -bn ai-media-prod` and `-bn ai-media-staging` both return 404. If one exists, adopt it with an `import` block in a follow-up PR (constitution I). Then merge PR 2 and start `apply.yml` with root `prod` and counts `5/0/0`. If the apply fails on a verify item (research R3, R6), apply that item's fallback in a follow-up PR and note it in research.md.
+- [X] T045 (owner) Before merging, check that neither bucket name already exists: `oci os bucket get -bn ai-media-prod` and `-bn ai-media-staging` both return 404. If one exists, adopt it with an `import` block in a follow-up PR (constitution I). Then merge PR 2 and start `apply.yml` with root `prod` and counts `5/0/0`. If the apply fails on a verify item (research R3, R6), apply that item's fallback in a follow-up PR and note it in research.md. Done 2026-12-09: R6's fallback was needed (#49); see research.md R6 outcome.
 - [ ] T046 (owner) Run quickstart §4.1–4.5 and fill in `docs/proofs/0007-prod-media-storage.md`:
   - settings and lifecycle read back, and the service-gateway route (spec FR-005);
   - `PONS_PROFILE=<pons> scripts/media-proof.sh`, with every row passing and no key on screen;

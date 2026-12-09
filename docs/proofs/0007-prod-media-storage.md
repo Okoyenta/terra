@@ -17,7 +17,7 @@ prod vault into memory only and prints cases and results, never values.
 | # | Check (quickstart.md §4) | Expected | Actual |
 |---|---|---|---|
 | 0 | `oci os bucket get` for both names before the apply (T045) | 404 for both | |
-| 1 | `apply.yml` root `prod` | 5 added, 0 changed, 0 destroyed | |
+| 1 | `apply.yml` root `prod` | 5 added, 0 changed, 0 destroyed | Run 48320159736: 3 added (both buckets, the alarm); both lifecycle policies refused (`400-InsufficientServicePermissions`). After #49 and bootstrap run 48322527725 (1 changed), run 48322833961: 2 added. Total 5 added. |
 | 2 | `oci os bucket get -bn ai-media-prod` | `NoPublicAccess`, `versioning: Enabled`, `Standard`, auto-tiering `Disabled`, tags | |
 | 3 | `oci os bucket get -bn ai-media-staging` | `NoPublicAccess`, `versioning: Disabled`, `Standard`, auto-tiering `Disabled`, tags | |
 | 4 | `oci os object-lifecycle-policy get` for both | prod: `previous-object-versions DELETE 30 DAYS` and `multipart-uploads ABORT 7 DAYS`; staging: the abort rule only | |
@@ -39,7 +39,7 @@ fallback taken with its follow-up PR.
 |---|---|
 | R3 staging's `versioning` reads back `Disabled` and the next plan is empty | |
 | R4 the prod key's version-delete exclusion accepted, and refused in the proof | |
-| R6 the bucket-scoped lifecycle service policy accepted | |
+| R6 the bucket-scoped lifecycle service policy accepted | Refused. Fallback taken in #49: `manage object-family in compartment ai:prod`; accepted |
 | R7 the alarm's summed value matches both buckets' `approximateSize` (with versions) | |
 | R10 ACL case: denied or `NotImplemented` | |
 

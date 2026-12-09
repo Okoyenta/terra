@@ -135,6 +135,14 @@ one statement:
 statement. **Fallback** is Oracle's documented form, `Allow service objectstorage-<region> to manage
 object-family in compartment ai:prod`, still confined to the prod compartment.
 
+**Outcome (2026-12-09)**: OCI refused the bucket-scoped form. The first prod apply (run
+48320159736) created the buckets and the alarm, but both lifecycle policies failed with
+`400-InsufficientServicePermissions`. The fallback is in place: #49 changed the policy to
+`Allow service objectstorage-<region> to manage object-family in compartment ai:prod`, bootstrap
+applied it (run 48322527725), and the prod re-apply created both lifecycle policies (run
+48322833961). `ai:prod` holds only the media buckets; the state stores are in the `terraform`
+compartment.
+
 **Alternatives**:
 - Putting the policy in the prod stack was rejected: the everyday credential has no identity
   rights (spec 001 FR-011).
