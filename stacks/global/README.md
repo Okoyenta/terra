@@ -15,6 +15,13 @@ through `terraform_remote_state`; it reads no other stack.
   plan. Registration settings (auto-renew, lock, privacy) are verified, not written (exception E1):
   a change to them is made in the Cloudflare dashboard, then in code. Domains registered elsewhere
   are in `registration_exceptions` (E3: appliedintelligent.com, at Spaceship).
+- **Backup stores** (`modules/r2`, `backups.tf`, spec 008): `ai-backups-prod` (deleted at 30 days,
+  locked for those 30 days) and `ai-backups-staging` (deleted at 7 days, no lock); both abandon
+  unfinished uploads after 7 days, and neither is public. The keys are bootstrap's, in the prod vault
+  as `pons-r2-backup-prod` / `pons-r2-backup-staging`. Prod backups cannot be deleted or overwritten
+  before day 30 (docs/runbook.md#backup-restore).
+- **R2 usage check**: `drift.yml` compares total R2 storage with `r2_usage_alert_gb` (8) every
+  Monday (docs/runbook.md#r2-usage); Cloudflare has no usage alert for R2 on this plan.
 
 ## How it changes
 
@@ -22,8 +29,10 @@ through `terraform_remote_state`; it reads no other stack.
   reviewed on the pull request (root `global`).
 - **Drift**: `drift.yml` plans this stack every Monday with read-only credentials. A non-empty or
   failed plan comments on the single `drift` issue and fails (docs/runbook.md#drift).
-- **Built in four PRs** (spec 002): read-only plan token (bootstrap), budget and drift check,
-  zero-change adoption, then secure transport on its own.
+- **Guard**: a plan that destroys or replaces a backup store (bucket, lifecycle or lock) or a Pages
+  project (spec 008 PR 2b) fails on the pull request unless it carries the `allow-destroy` label
+  (docs/runbook.md#allow-destroy). Records and settings are not guarded.
+
 
 ## Adopting a new domain
 
@@ -52,6 +61,9 @@ through `terraform_remote_state`; it reads no other stack.
 `zone_ids` (domain → zone id), `domain_names`, `budget_id`
 (specs/002-global-budget-domains/contracts/global-outputs.md).
 
+For pons (specs/008-r2-backups-pages/contracts/global-and-bootstrap.md): `r2_buckets`, `r2_endpoint`.
+The drift run uses `r2_usage_alert_bytes`. None carries a key or token.
+
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
 
@@ -73,6 +85,7 @@ through `terraform_remote_state`; it reads no other stack.
 
 | Name | Source | Version |
 | ---- | ------ | ------- |
+| backups | ../../modules/r2 | n/a |
 | budget | ../../modules/budget | n/a |
 | dns | ../../modules/dns | n/a |
 | domains | ../../modules/domains | n/a |
@@ -99,6 +112,7 @@ through `terraform_remote_state`; it reads no other stack.
 | region | Home region identifier, for example eu-frankfurt-1. | `string` | n/a | yes |
 | tenancy\_ocid | OCID of the tenancy (the root compartment); the budget covers all of it. | `string` | n/a | yes |
 | oci\_profile | Profile in ~/.oci/config used to authenticate; CI writes the CI profile. | `string` | `"DEFAULT"` | no |
+| r2\_usage\_alert\_gb | Total R2 storage, in GB, above which the weekly drift run fails and opens an issue (spec 008 FR-016, research R4). The free tier is 10 GB. | `number` | `8` | no |
 
 ## Outputs
 
@@ -106,6 +120,9 @@ through `terraform_remote_state`; it reads no other stack.
 | ---- | ----------- |
 | budget\_id | OCID of the tenancy budget. |
 | domain\_names | Sorted list of managed domain names. |
+| r2\_buckets | Backup store names keyed prod and staging, for pons's backup jobs. |
+| r2\_endpoint | The account's S3-compatible R2 endpoint (also in each pons-r2-backup-* vault secret). |
+| r2\_usage\_alert\_bytes | Total R2 storage in bytes above which the weekly drift run fails (r2\_usage\_alert\_gb x 1024^3; spec 008 research R4). |
 | uat\_access\_secret\_id | OCID of pons-access-ci in uat-vault, the uat-ci Access token's credentials (never the value). |
 | uat\_token\_secret\_id | OCID of server-uat-tunnel-token in uat-vault (never the token). |
 | uat\_tunnel\_id | UUID of the permanent uat tunnel. |
