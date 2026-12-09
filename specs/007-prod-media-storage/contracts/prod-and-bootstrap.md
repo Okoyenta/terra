@@ -7,7 +7,7 @@
   `Allow group GROUP to manage objects in compartment ai:prod where all {target.bucket.name = 'ai-media-prod', request.permission != 'OBJECT_VERSION_DELETE'}`.
   The `read buckets` statement is unchanged. `app-storage-staging` is unchanged.
 - `bootstrap/server-identities.tf`: `module "storage_service_identity"` (env `prod`,
-  `compartment_path = "ai:prod"`, `bucket_names = ["ai-media-prod", "ai-media-staging"]`, `region = var.region`),
+  `compartment_path = "ai:prod"`, `region = var.region`; `bucket_names` was removed with the R6 fallback, #49),
   with `depends_on = [module.compartment_env]`.
 - `bootstrap/tests/invariants.tftest.hcl`: asserts both changes, and that no storage identity
   gains `PAR_MANAGE`, `manage buckets` or an API key.

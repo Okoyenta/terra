@@ -62,12 +62,12 @@ No output carries a key or any secret.
 | `tenancy_ocid` | `string` | starts with `ocid1.tenancy.` |
 | `region` | `string` | region id format |
 | `compartment_path` | `string` | for example `ai:prod` |
-| `bucket_names` | `list(string)` | at least one, `^ai-[a-z0-9-]+$` |
 | `tags` | `map(string)` | (none) |
 
 The module creates one `oci_identity_policy` in the tenancy, named
-`<env>-objectstorage-lifecycle-policy`. It has one statement for each bucket:
-`Allow service objectstorage-<region> to manage objects in compartment <path> where target.bucket.name = '<bucket>'`.
+`<env>-objectstorage-lifecycle-policy`, with one statement:
+`Allow service objectstorage-<region> to manage object-family in compartment <path>`. (The first
+version had one bucket-scoped statement per bucket; OCI refused it, research R6 outcome, #49.)
 
-Output: `policy_id`. Tests assert the statements' service, compartment and bucket condition, and that
-no other verb or family appears.
+Outputs: `policy_id`, `policy_statements`. Tests assert the exact statement, that it stays in the
+compartment, and that no tenancy-wide or `all-resources` right appears.
