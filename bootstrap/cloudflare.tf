@@ -44,8 +44,9 @@ locals {
           resources         = local.cf_account_resource
         },
       ]
-      # Site deploys from fabrica. Cloudflare cannot scope Pages to named projects (plan.md
-      # Complexity Tracking); brief 8 checks whether Pages' Git integration removes this token.
+      # Site deploys from fabrica. Cloudflare cannot scope Pages to named projects or to deploys
+      # only (plan.md Complexity Tracking; spec 008 research R8). Pages' Git integration is ruled
+      # out (spec 008: no dashboard connection), so this token stays.
       "pages-deploy" = [
         {
           permission_groups = ["Pages Write"]

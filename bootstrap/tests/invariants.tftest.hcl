@@ -33,6 +33,8 @@ variables {
     "Access: Apps and Policies Read"       = "00000000000000000000000000000017"
     "Access: Service Tokens Read"          = "00000000000000000000000000000018"
     "Notifications Read"                   = "00000000000000000000000000000019"
+    "Workers R2 Storage Read"              = "00000000000000000000000000000020"
+    "Pages Read"                           = "00000000000000000000000000000021"
   }
   tenancy_ocid          = "ocid1.tenancy.oc1..mock"
   region                = "eu-frankfurt-1"
@@ -299,6 +301,13 @@ run "prod_rights_on_cloudflare_tokens" {
       contains(var.global_plan_account_permissions, g)
     ])
     error_message = "The global-plan token must read tunnels, Access apps, policies, service tokens and notifications (spec 004 R13)."
+  }
+
+  assert {
+    condition = alltrue([
+      for g in ["Workers R2 Storage Read", "Pages Read"] : contains(var.global_plan_account_permissions, g)
+    ])
+    error_message = "The global-plan token must read R2 buckets and Pages projects, for global plans and the R2 usage check (spec 008 research R4, R5)."
   }
 
   assert {

@@ -87,6 +87,9 @@ variable "global_plan_account_permissions" {
     "Access: Apps and Policies Read",
     "Access: Service Tokens Read",
     "Notifications Read",
+    # R2 and Pages refresh in global plans and the R2 usage check (spec 008 research R4, R5).
+    "Workers R2 Storage Read",
+    "Pages Read",
   ]
 
   validation {
