@@ -27,3 +27,20 @@ module "mysql_identity" {
   compartment_path = "ai:prod"
   tags             = merge(local.tags, { env = "prod" })
 }
+
+# What Object Storage itself may do: carry out the lifecycle rules on prod's media buckets (spec 007
+# FR-011, research R6). Oracle refuses an object lifecycle policy without it, so this must be applied
+# before the prod stack creates the buckets' rules.
+module "storage_service_identity" {
+  source = "../modules/storage-service-identity"
+
+  # The policy names its compartment by path ("ai:prod"), which Terraform cannot see as a dependency.
+  depends_on = [module.compartment_env]
+
+  env              = "prod"
+  tenancy_ocid     = var.tenancy_ocid
+  region           = var.region
+  compartment_path = "ai:prod"
+  bucket_names     = ["ai-media-prod", "ai-media-staging"]
+  tags             = merge(local.tags, { env = "prod" })
+}

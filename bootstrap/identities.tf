@@ -205,7 +205,11 @@ locals {
       api         = false
       statements = [
         "Allow group GROUP to read buckets in compartment ai:prod where target.bucket.name = 'ai-media-prod'",
-        "Allow group GROUP to manage objects in compartment ai:prod where target.bucket.name = 'ai-media-prod'",
+        # Everything on objects except deleting a previous version, so the 30-day history survives a
+        # leaked key; only the lifecycle rule and the owner remove old versions (spec 007 FR-007a,
+        # research R4). Fallback if OCI refuses `!=`: {OBJECT_INSPECT, OBJECT_READ, OBJECT_CREATE,
+        # OBJECT_OVERWRITE, OBJECT_DELETE} with the same bucket condition.
+        "Allow group GROUP to manage objects in compartment ai:prod where all {target.bucket.name = 'ai-media-prod', request.permission != 'OBJECT_VERSION_DELETE'}",
       ]
     }
 

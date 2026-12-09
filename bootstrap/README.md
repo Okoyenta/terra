@@ -126,6 +126,7 @@ the state as above.
 | mysql\_identity | ../modules/mysql-identity | n/a |
 | server\_identity | ../modules/server-identity | n/a |
 | state\_store | ../modules/state-store | n/a |
+| storage\_service\_identity | ../modules/storage-service-identity | n/a |
 | vault | ../modules/vault | n/a |
 
 ## Resources
