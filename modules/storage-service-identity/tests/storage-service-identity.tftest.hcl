@@ -1,5 +1,5 @@
-# The lifecycle service may manage objects only in the named media buckets, in the environment's
-# compartment only, and nothing else (spec 007 FR-011, research R6).
+# The lifecycle service may act on objects in the environment's compartment only, and nothing
+# tenancy-wide (spec 007 FR-011, research R6 fallback: OCI refused the bucket-scoped form).
 
 mock_provider "oci" {}
 
@@ -8,27 +8,25 @@ variables {
   tenancy_ocid     = "ocid1.tenancy.oc1..mock"
   region           = "eu-frankfurt-1"
   compartment_path = "ai:prod"
-  bucket_names     = ["ai-media-prod", "ai-media-staging"]
   tags             = { env = "prod", stack = "bootstrap" }
 }
 
-run "one_bucket_scoped_statement_per_bucket" {
+run "one_compartment_scoped_statement" {
   command = plan
 
   assert {
     condition = oci_identity_policy.this.statements == tolist([
-      "Allow service objectstorage-eu-frankfurt-1 to manage objects in compartment ai:prod where target.bucket.name = 'ai-media-prod'",
-      "Allow service objectstorage-eu-frankfurt-1 to manage objects in compartment ai:prod where target.bucket.name = 'ai-media-staging'",
+      "Allow service objectstorage-eu-frankfurt-1 to manage object-family in compartment ai:prod",
     ])
-    error_message = "The lifecycle service may manage objects only in each named bucket in ai:prod."
+    error_message = "The lifecycle service may manage the object family in ai:prod only."
   }
 
   assert {
     condition = alltrue([
       for st in oci_identity_policy.this.statements :
-      !strcontains(st, "object-family") && !strcontains(st, " buckets ") && !strcontains(st, "tenancy")
+      strcontains(st, " in compartment ai:prod") && !strcontains(st, "tenancy") && !strcontains(st, "all-resources")
     ])
-    error_message = "No family-wide, bucket-management or tenancy-wide right."
+    error_message = "No tenancy-wide or all-resources right."
   }
 
   assert {
@@ -37,14 +35,14 @@ run "one_bucket_scoped_statement_per_bucket" {
   }
 }
 
-run "rejects_empty_bucket_list" {
+run "rejects_other_compartment" {
   command = plan
 
   variables {
-    bucket_names = []
+    compartment_path = "ai"
   }
 
-  expect_failures = [var.bucket_names]
+  expect_failures = [var.compartment_path]
 }
 
 run "rejects_bad_region" {
