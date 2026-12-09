@@ -549,3 +549,55 @@ run "mysql_window_input" {
 
   expect_failures = [var.mysql_maintenance_window_start]
 }
+
+# --- Media storage (spec 007) ---------------------------------------------------------------------
+
+run "media" {
+  command = plan
+
+  # The other half of these names is bootstrap/identities.tf (storage_secrets): each key and its
+  # vault secret name the bucket, so the two must never drift apart (research R9).
+  assert {
+    condition     = output.media_buckets == { prod = "ai-media-prod", staging = "ai-media-staging" }
+    error_message = "The media buckets must be ai-media-prod and ai-media-staging, as in bootstrap's storage_secrets (spec 007 FR-001)."
+  }
+
+  # Prod keeps versions for 30 days; both abandon unfinished uploads after 7 days (spec 007 FR-008
+  # to FR-010a). The module's own tests check each rule's every field.
+  assert {
+    condition = jsonencode(module.media.settings.buckets) == jsonencode({
+      prod = {
+        name        = "ai-media-prod"
+        access_type = "NoPublicAccess"
+        versioning  = "Enabled"
+        rules       = ["multipart-uploads ABORT 7 DAYS", "previous-object-versions DELETE 30 DAYS"]
+      }
+      staging = {
+        name        = "ai-media-staging"
+        access_type = "NoPublicAccess"
+        versioning  = "Disabled"
+        rules       = ["multipart-uploads ABORT 7 DAYS"]
+      }
+    })
+    error_message = "Prod: private, versioned, 30-day versions and 7-day uploads; staging: private, unversioned, 7-day uploads only (spec 007 FR-002, FR-008 to FR-010a)."
+  }
+
+  assert {
+    condition = (
+      module.media.settings.alarm_destinations == tolist(["ocid1.onstopic.oc1.eu-frankfurt-1.prod-alerts"]) &&
+      endswith(module.media.settings.alarm_query, "> 16106127360")
+    )
+    error_message = "The media storage alarm fires at 15 GiB to prod-alerts (spec 007 FR-016)."
+  }
+
+  # No key in any output (spec 007 FR-014): the media outputs are names and addresses, not sensitive.
+  assert {
+    condition = (
+      !issensitive(output.media_buckets) && !issensitive(output.media_s3_endpoint) && !issensitive(output.object_storage_namespace) &&
+      startswith(output.media_s3_endpoint, "https://mockns.compat.objectstorage.") &&
+      alltrue([for v in concat(values(output.media_buckets), [output.media_s3_endpoint, output.object_storage_namespace]) :
+      !can(regex("(?i)secret|access_key|key_id", v))])
+    )
+    error_message = "Media outputs are names and the endpoint only; no key or secret (spec 007 FR-014)."
+  }
+}

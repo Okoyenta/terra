@@ -37,7 +37,16 @@ password/AD in `ignore_changes`), the generated admin password in the prod vault
 `scripts/tests/mysql-lifecycle.test.sh`; bootstrap narrows every server's secret read to `server-*`.
 Owner steps: the bootstrap apply and its uat check, the prod apply, the proofs
 (`docs/proofs/0006-prod-mysql.md`). Linked pons work: databases and users, `mysqld_exporter`, the
-admin rotation playbook. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
+admin rotation playbook. Spec 007 (`specs/007-prod-media-storage`) is in code: `modules/storage` and
+`stacks/prod/media.tf` (private `ai-media-prod`, versioned with previous versions deleted after 30
+days, and `ai-media-staging`, unversioned; both abandon unfinished uploads after 7 days; the
+`prod-media-storage` alarm at 15 GiB), outputs `media_buckets` / `media_s3_endpoint` /
+`object_storage_namespace`, and `scripts/media-proof.sh`. In bootstrap,
+`modules/storage-service-identity` lets Object Storage run those rules, and the prod media key can no
+longer delete previous versions. The S3 keys stay bootstrap's, in the prod vault as
+`pons-media-prod-s3` / `pons-media-staging-s3`, never outputs. Owner steps: the bootstrap apply (before
+prod), the prod apply, the proofs (`docs/proofs/0007-prod-media-storage.md`) and the day-32 cleanup
+check. Linked pons work: the apps' S3 configuration per Compose project. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the
 guide's "Build order" section, each milestone through Spec Kit:

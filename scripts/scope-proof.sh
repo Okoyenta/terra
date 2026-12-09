@@ -72,6 +72,15 @@ denied_object_put() { # bucket
 
 list_objects() { oci_ os object list -ns "$PROOF_NAMESPACE" -bn "$1" --limit 1; }
 list_instances() { oci_ compute instance list -c "$1" --limit 1; }
+# Spec 007 FR-013: only pons reads the media keys. Servers are covered by spec 006's server-*
+# narrowing (docs/proofs/0006-prod-mysql.md); terra's own CI credentials can read prod secrets and
+# are not counted (spec 006 FR-015).
+media_keys_denied() {
+  local s
+  for s in pons-media-prod-s3 pons-media-staging-s3; do
+    denied "read $s contents" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_PROD_VAULT" --secret-name "$s"
+  done
+}
 # Spec 005 cases need the uat vault's OCID (vars.PROOF_UAT_VAULT); they are skipped until it is set.
 uat_vault_set() { [[ -n "${PROOF_UAT_VAULT:-}" ]]; }
 
@@ -123,12 +132,14 @@ case "$who" in
       denied "read server-uat-tunnel-token contents" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_UAT_VAULT" --secret-name server-uat-tunnel-token
       denied "read uat pons-access-ci contents" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_UAT_VAULT" --secret-name pons-access-ci
     fi
+    media_keys_denied
     ;;
   dev-operator)
     denied "list instances in ai:prod" list_instances "$PROOF_PROD"
     denied "read terraform-state" list_objects terraform-state
     denied "list vaults in ai:dev" oci_ kms management vault list -c "$PROOF_DEV" --limit 1
     allowed "list instances in ai:dev" list_instances "$PROOF_DEV"
+    media_keys_denied
     ;;
   pons)
     denied "read a secret not granted (server-*)" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_PROD_VAULT" --secret-name server-proof-not-granted
@@ -142,7 +153,8 @@ case "$who" in
     fi
     ;;
   anonymous)
-    for b in terraform-state terraform-state-bootstrap terraform-state-uat; do
+    # The state stores (spec 001) and the media stores (spec 007 FR-002, SC-003).
+    for b in terraform-state terraform-state-bootstrap terraform-state-uat ai-media-prod ai-media-staging; do
       code="$(curl -s -o /dev/null -w '%{http_code}' "https://objectstorage.${PROOF_REGION}.oraclecloud.com/n/${PROOF_NAMESPACE}/b/${b}/o/")"
       if [[ "$code" =~ ^40[134]$ ]]; then record "anonymous list $b" denied denied; else record "anonymous list $b" denied "HTTP $code"; fi
     done

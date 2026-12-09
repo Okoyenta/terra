@@ -83,10 +83,10 @@ This is its own PR, applied before PR 2 (contracts/prod-and-bootstrap.md PR 1).
   - `depends_on = [module.compartment_env]`;
   - a comment explaining why it exists.
 - [X] T008 Generate `modules/storage-service-identity/README.md` with terraform-docs and regenerate `bootstrap/README.md`. Run `scripts/run-tests.sh` and `pre-commit run --all-files`; T004 and T005 now pass.
-- [ ] T009 Open PR 1, titled "Let Object Storage expire old prod media versions; stop the prod media key deleting them (no spend)".
+- [X] T009 Open PR 1, titled "Let Object Storage expire old prod media versions; stop the prod media key deleting them (no spend)".
   - Check the bootstrap plan counts: `1 to add, 1 to change, 0 to destroy`. The change is `app-storage-prod-policy`, in place.
   - The PR body states: the reason for each change, rollback by revert, no uat test (no server-level change), and cost 0 USD.
-- [ ] T010 (owner) Merge PR 1 and run the bootstrap apply with the reviewed counts. If OCI refuses `!=` on `request.permission`, apply research R4's fallback in a follow-up PR and note it in research.md.
+- [X] T010 (owner) Merge PR 1 and run the bootstrap apply with the reviewed counts. If OCI refuses `!=` on `request.permission`, apply research R4's fallback in a follow-up PR and note it in research.md.
 
 **Checkpoint**: PR 1 applied. The lifecycle service policy exists, and the prod key no longer has `OBJECT_VERSION_DELETE`.
 
@@ -281,7 +281,7 @@ their own buckets. The runbook has the rotation steps.
   - every bucket and the alarm carry the input `env` and `stack`, plus `role == "media"` and `managed_by == "terra"`;
   - each bucket's `serves` equals its input (data-model.md Media bucket.freeform_tags).
 - [ ] T038 [US7] Generate `modules/storage/README.md` and regenerate `stacks/prod/README.md` with terraform-docs. Run `scripts/run-tests.sh` and `pre-commit run --all-files`; all pass, with no new high or critical trivy findings.
-- [ ] T039 [US7] SC-008 sweep (local only, not committed). Remove or change each guard one at a time, confirm a failing test or trivy deny each time, then restore:
+- [X] T039 [US7] SC-008 sweep (local only, not committed). Remove or change each guard one at a time, confirm a failing test or trivy deny each time, then restore:
   - `NoPublicAccess`;
   - prod versioning;
   - the rule's days;

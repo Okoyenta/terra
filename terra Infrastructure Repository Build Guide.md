@@ -203,7 +203,7 @@ Ten small modules. Each does one thing, takes plain inputs, and returns ids and 
 | **budget** | `compartment_id`, `amount`, `alert_email` | One tenancy budget of 20 USD a month, with alerts at 1 USD (any spend at all), 50% and 100%, plus a forecast alert | budget id |
 | **mysql** | `env`, `compartment_id`, `availability_domain`, `subnet_id`, `subnet_cidr`, `host_number`, `nsg_ids`, `maintenance_window_start`, `backup_window_start`, `vault`, `alarm_topic_id`, `storage_alarm_percent`, `contact_email`, `tags` | The MySQL HeatWave DB system (`MySQL.Free`, 50 GB, at `.20` of the data subnet, `mysql` NSG only, deletion protection on, final backup required); the generated admin password and its vault secret `pons-mysql-admin`; the storage alarm at 70% (spec 006) | `id`, `endpoint`, `admin_secret_id`, `nsg_ids`, `alarm_ids` |
 | monitoring | compartment\_id, alert\_email, server\_ids, mysql\_id, zone\_id | OCI Notifications topic, alarms per server and for MySQL storage, Cloudflare notification policies | topic\_id |
-| storage | compartment\_id, buckets (name, versioning, lifecycle days) | Private OCI Object Storage buckets for app files, a dedicated storage user limited to those buckets, and its S3-compatible access key | bucket names, S3 endpoint, access key (sensitive) |
+| **storage** | `env`, `compartment_id`, `region`, `buckets` (name, serves, versioning, previous\_version\_days), `abort_multipart_days`, `alarm_topic_id`, `storage_alarm_gb`, `tags` | Private OCI Object Storage buckets for app files, their lifecycle rules and one storage alarm for the compartment. No user or key: those are bootstrap's (spec 007) | `bucket_names`, `namespace`, `s3_endpoint`, `alarm_id`, `settings` |
 
 The eighth module, **tunnel**, takes `account_id`, `zone_id` and a list of hostnames with the local service each one points to (for example `appliedintelligent.com` to `http://localhost:80`, where Caddy listens). It creates the Cloudflare Tunnel, its routing config and a proxied DNS record per hostname, and outputs the tunnel tokens as sensitive values. It makes one tunnel per server (app, workers, and dev, and uat while it exists), the SSH hostnames (ssh-app, ssh-workers, ssh-dev, ssh-uat), Grafana's hostname, T3 Code's hostname (code.appliedintelligent.com), and the Cloudflare Access applications and policies in front of them: your email for people, a service token for CI. Domain registration settings (auto-renew, lock, privacy) are verified, not written: `cloudflare_registrar_domain` existed only in Cloudflare provider v4, and v5 has no registrar resource, so the **domains** module reads them from the Registrar API and fails the plan on a mismatch (spec 002, exception E1).
 
@@ -220,12 +220,12 @@ The eighth module, **tunnel**, takes `account_id`, `zone_id` and a list of hostn
 **Storage module notes**
 
 - App files (uploads, media, exports, files the agents and media jobs work on) go to OCI Object Storage, never to a server's disk, so any server can handle any request. Backups stay on Cloudflare R2, with a different company from the servers.
-- Two private buckets, `ai-media-prod` and `ai-media-staging`, so staging can never touch prod files. Versioning on for prod.
+- Two private buckets, `ai-media-prod` and `ai-media-staging`, so staging can never touch prod files. Prod keeps previous versions for 30 days, then a lifecycle rule removes them; staging keeps none. Both abandon uploads left unfinished for 7 days (spec 007).
 - Apps use the S3-compatible API (`https://<namespace>.compat.objectstorage.<region>.oraclecloud.com`), so the same code works with R2 or any S3 store later.
-- Access is a Customer Secret Key on a dedicated `app-storage` user whose policy covers only the media buckets. terra outputs the key as sensitive; pons stores it per environment.
+- Access is one Customer Secret Key per environment, on the bootstrap users `app-storage-prod` and `app-storage-staging`, each confined to its own bucket. The prod key cannot delete previous versions, so a stolen key cannot erase the history. The keys are not outputs: bootstrap stores them in the prod vault as `pons-media-prod-s3` and `pons-media-staging-s3`, and pons reads them with its own credential.
 - Servers reach the buckets through the VCN's service gateway, not the NAT gateway.
-- Files users download often are served through Cloudflare (a `media.appliedintelligent.com` route) so repeat downloads come from Cloudflare's cache.
-- The free allowance is 20 GB shared with the Terraform state (a few kilobytes). Add a storage alarm at 15 GB.
+- A Cloudflare download cache (a `media.appliedintelligent.com` route) is deferred until there is a measured need; apps hand out time-limited signed links made with their key.
+- The free allowance is 20 GiB shared with the Terraform state (a few megabytes, with its own alarms). The `prod-media-storage` alarm warns at 15 GiB, summing every bucket in `ai/prod` (runbook `media-storage`).
 
 **Server module notes**
 
@@ -408,11 +408,11 @@ pons finds servers by their tags, not by reading terra's state, so the two repos
 | `r2_buckets` | `ai-backups-prod`, `ai-backups-staging` | pons backup jobs |
 | `pages_projects` | `site`, `blog-1`, `blog-2` | fabrica deploy workflows |
 | `mysql_endpoint`, `mysql_admin_secret_id`, `mysql_id` | `{ host = "10.10.2.20", port = 3306 }`, `ocid1.vaultsecret…`, `ocid1.mysqldbsystem…` | pons group vars for apps, Keycloak and Kill Bill; pons reads the admin credential from the vault (`pons-mysql-admin`) with its own key; `mysqld_exporter` |
-| media\_buckets, s3\_endpoint, storage\_key (sensitive) | ai-media-prod, ai-media-staging | pons secrets for the apps and workers |
+| `media_buckets`, `media_s3_endpoint`, `object_storage_namespace` | `{ prod = "ai-media-prod", staging = "ai-media-staging" }`, `https://<ns>.compat.objectstorage.<region>.oraclecloud.com`, `<ns>` | pons app config per Compose project; the S3 keys come from the vault (`pons-media-prod-s3`, `pons-media-staging-s3`), never from an output |
 
 The apply workflow writes these to the job summary. Copy changed values into pons GitHub variables when they change, which is rare.
 
-**Secrets.** terra never creates app secrets. It handles four secrets: the S3-compatible key for the media buckets (created by terra, output as sensitive), the MySQL admin password (generated by terra, stored only in the prod vault as `pons-mysql-admin`, read by pons; spec 006), the Cloudflare Tunnel tokens (created by terra, stored only in the environment's vault and read by the server itself) and the Cloudflare Access service token for CI (created by terra, stored only in the vault as `pons-access-ci`, read by pons). Neither is an output. It still ends up in state, which is why the state bucket is private and versioned and only the CI user and you can read it. R2 access keys for backups are made by hand in the Cloudflare dashboard and stored only in pons's GitHub secrets.
+**Secrets.** terra never creates app secrets. It handles four secrets: the S3-compatible keys for the media buckets (created by bootstrap, one per environment, stored only in the prod vault as `pons-media-prod-s3` and `pons-media-staging-s3`, read by pons; spec 007), the MySQL admin password (generated by terra, stored only in the prod vault as `pons-mysql-admin`, read by pons; spec 006), the Cloudflare Tunnel tokens (created by terra, stored only in the environment's vault and read by the server itself) and the Cloudflare Access service token for CI (created by terra, stored only in the vault as `pons-access-ci`, read by pons). None is an output. It still ends up in state, which is why the state bucket is private and versioned and only the CI user and you can read it. R2 access keys for backups are made by hand in the Cloudflare dashboard and stored only in pons's GitHub secrets.
 
 ## Monitoring
 
@@ -528,9 +528,9 @@ Eight milestones, each ending with something you can see working. Tick them off 
 - [ ] **6. UAT stack and workflows.** `stacks/uat`, `uat.yml` and `uat-reaper.yml`.
 
   Done when: you can create and destroy a UAT server from the Actions tab, and the reaper removes one you left running.
-- [ ] **7. Database pieces.** The MySQL HeatWave DB system in the data subnet, with deletion protection on (spec `specs/006-prod-mysql`).
+- [ ] **7. Database pieces.** The MySQL HeatWave DB system in the data subnet, with deletion protection on (spec `specs/006-prod-mysql`), and the media buckets (spec `specs/007-prod-media-storage`).
 
-  Done when: from the app server you can reach MySQL on port 3306, and nothing outside the VCN can.
+  Done when: from the app server you can reach MySQL on port 3306, and nothing outside the VCN can; `scripts/media-proof.sh` passes.
 - [ ] **8. Cloudflare extras.** R2 backup buckets with lifecycle rules and Pages projects for the company site and blogs.
 
   Done when: a test file uploads to R2 and a hello-world page deploys to Pages on its custom domain.

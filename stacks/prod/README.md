@@ -67,6 +67,7 @@ secret for the Access token). The instances are never replaced.
 | ---- | ------ | ------- |
 | access | ../../modules/access | n/a |
 | alerts | ../../modules/alert-topic | n/a |
+| media | ../../modules/storage | n/a |
 | mysql | ../../modules/mysql | n/a |
 | network | ../../modules/network | n/a |
 | server | ../../modules/server | n/a |
@@ -113,11 +114,14 @@ secret for the Access token). The instances are never replaced.
 | bastion\_client\_cidrs | Addresses currently allowed to open a prod bastion session. |
 | bastion\_id | OCID of the prod break-glass bastion. |
 | hostnames | Hostnames by role, then route label. |
+| media\_buckets | Media bucket per app environment: { prod = "ai-media-prod", staging = "ai-media-staging" }. |
+| media\_s3\_endpoint | S3-compatible endpoint of the media buckets (path-style addressing, signing region = the region id). |
 | mysql\_admin\_secret\_id | OCID of the prod vault secret pons-mysql-admin; pons reads the value with its own credential. |
 | mysql\_endpoint | Private address and port of the main database, for pons (apps, Keycloak, Kill Bill). |
 | mysql\_id | OCID of the main database's DB system (proofs; pons's mysqld\_exporter). |
 | nat\_gateway\_id | OCID of the prod NAT gateway. |
 | nsg\_ids | Prod network security group OCIDs by key (internal, db-client, mysql). |
+| object\_storage\_namespace | The tenancy's Object Storage namespace. |
 | server\_ids | Server OCIDs by role. |
 | server\_private\_ips | Private IP of each server, by role. |
 | service\_gateway\_id | OCID of the prod service gateway. |
