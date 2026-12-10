@@ -60,7 +60,7 @@ branch from `main`, e.g. `009-bootstrap-heartbeat-read`.
 - [X] T005 Add `"pons-betterstack-heartbeat"` to the `pons_secret_names` default in `bootstrap/variables.tf`, with the comment `# Outside heartbeat address, read by pons to configure Alertmanager (spec 009 FR-010).` This sets data-model.md `Heartbeat secret.reader`. T004 now passes.
 - [X] T006 [P] Add a row to `specs/001-bootstrap-change-pipeline/contracts/vault-secrets.md`: `pons-betterstack-heartbeat | prod-vault | {"url"} of the Better Stack heartbeat | prod stack (spec 009) | pons`. Mark brief 9 in the "Later briefs" line as done.
 - [X] T007 Run `scripts/run-tests.sh` and `pre-commit run --all-files`, then `terraform -chdir=bootstrap plan` where credentials allow. Expect 1 policy updated in place. Done locally: 22/22 bootstrap tests, fmt, tflint, terraform-docs (trivy and pre-commit are not installed here; CI runs them). The real plan comes from `plan.yml` on the PR.
-- [ ] T008 Open PR 1, titled "Let pons read the prod monitoring heartbeat address (no spend)". Body: counts `0 to add, 1 to change, 0 to destroy`; cost 0 USD; uat test not required; rollback is a revert.
+- [X] T008 Open PR 1, titled "Let pons read the prod monitoring heartbeat address (no spend)". Body: counts `0 to add, 1 to change, 0 to destroy`; cost 0 USD; uat test not required; rollback is a revert.
 - [ ] T009 (owner) Merge PR 1 and apply bootstrap with the reviewed counts.
 
 **Checkpoint**: PR 1 applied. PR 2's stories can start in code before this; only PR 2's apply waits.
@@ -194,7 +194,7 @@ those settings.
 - [X] T032 [P] Update `CLAUDE.md`: in "Current state", add spec 009 in code (`modules/heartbeat`, `stacks/prod/heartbeat.tf`, paused, `pons-betterstack-heartbeat`, owner steps PR 1/PR 2 applies, proofs, PR 3 switch-on; linked pons work is Alertmanager's watchdog route). Under Planned architecture, change "Better Stack heartbeat URL" in the outputs list to the secret id.
 - [X] T033 [P] Create `docs/proofs/0009-monitoring-heartbeat.md` in the format of `docs/proofs/0007-prod-media-storage.md`: part 1, rows for quickstart §2.1–2.6; part 2, rows for quickstart §3.1–3.3. Leave the Result columns empty.
 - [ ] T034 Run `pre-commit run --all-files`, `scripts/run-tests.sh` and `terraform -chdir=stacks/prod plan` where credentials allow. Expect `2 to add, 0 to change, 0 to destroy`, and the address not in the plan text (quickstart §2.1).
-- [ ] T035 Open PR 2, titled "Add the paused outside heartbeat for prod monitoring (no spend)". Body:
+- [X] T035 Open PR 2, titled "Add the paused outside heartbeat for prod monitoring (no spend)". Body:
   - counts `2/0/0`;
   - cost 0 USD (1 of 10 free heartbeats, free vault secret);
   - uat test not required;
