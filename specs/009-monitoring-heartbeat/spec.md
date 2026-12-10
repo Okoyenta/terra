@@ -230,8 +230,9 @@ each fails when its guarded setting is changed.
 - **SC-002**: From creation until switch-on, the owner receives 0 heartbeat alerts.
 - **SC-003**: The switch-on follow-up is a one-line change whose plan shows 1 resource updated in
   place and 0 added, replaced or destroyed.
-- **SC-004**: The heartbeat's address appears in 0 outputs, plan logs or apply logs; pons obtains
-  it from the vault with no human copying it.
+- **SC-004**: The live heartbeat address appears in 0 outputs, plan logs or apply logs; pons
+  obtains it from the vault with no human copying it. (A plan that replaces the heartbeat shows the
+  old address, which that apply retires; research R2.)
 - **SC-005**: Monthly cost stays 0 USD.
 - **SC-006**: A plan with no change shows no change.
 
