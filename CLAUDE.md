@@ -46,7 +46,21 @@ days, and `ai-media-staging`, unversioned; both abandon unfinished uploads after
 longer delete previous versions. The S3 keys stay bootstrap's, in the prod vault as
 `pons-media-prod-s3` / `pons-media-staging-s3`, never outputs. Owner steps: the bootstrap apply (before
 prod), the prod apply, the proofs (`docs/proofs/0007-prod-media-storage.md`) and the day-32 cleanup
-check. Linked pons work: the apps' S3 configuration per Compose project. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
+check. Linked pons work: the apps' S3 configuration per Compose project. Spec 008
+(`specs/008-r2-backups-pages`) is in code for its backups half (PR 2a):
+- `modules/r2` and `stacks/global/backups.tf`: R2 stores `ai-backups-prod` (expire 30 days, locked
+  30 days, so backups need unique names) and `ai-backups-staging` (expire 7 days). Their keys are
+  bootstrap's tokens, in the prod vault as `pons-r2-backup-*`.
+- `drift.yml` checks R2 usage against 8 GB (`scripts/r2-usage.sh`).
+- `plan.yml`'s `allow-destroy` guard also covers global's R2 and Pages resources.
+- Bootstrap's read-only token reads R2 and Pages (PR 1, applied).
+
+The sites half (PR 2b) waits until the owner settles the site and blog domains. That covers
+`modules/pages`, `sites.tf`, `www` moving to the site, and the site monitors. It is kept on the
+local branch `008-global-sites-wip`.
+
+Owner steps: the global apply, `scripts/backup-proof.sh`, `docs/proofs/0008-r2-backups-pages.md`,
+and the day-8/day-31 expiry checks. Linked pons work: backup jobs with unique names. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the
 guide's "Build order" section, each milestone through Spec Kit:
@@ -107,7 +121,8 @@ creates databases/users inside MySQL or PostgreSQL and never holds app config or
   check until it is in code (or listed as an exception). Registration settings are verified, not
   written: there is no registrar resource in Cloudflare v5. appliedintelligent.com is registered at
   Spaceship, so its registration is not checked (exception E3). The drift check covers `global`
-  only; prod is added by its own brief.
+  only; prod is added by its own brief. A global plan that destroys or replaces an R2 backup store
+  or a Pages project needs the `allow-destroy` label (spec 008).
 
 - **Free-tier guard:** prod must fail the plan (a `validation` on `servers` or a `precondition`,
   not a `check` block — `check` only warns) when totals exceed `free_ocpus` (2) / `free_memory_gb`

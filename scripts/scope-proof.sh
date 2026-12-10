@@ -72,12 +72,12 @@ denied_object_put() { # bucket
 
 list_objects() { oci_ os object list -ns "$PROOF_NAMESPACE" -bn "$1" --limit 1; }
 list_instances() { oci_ compute instance list -c "$1" --limit 1; }
-# Spec 007 FR-013: only pons reads the media keys. Servers are covered by spec 006's server-*
-# narrowing (docs/proofs/0006-prod-mysql.md); terra's own CI credentials can read prod secrets and
-# are not counted (spec 006 FR-015).
-media_keys_denied() {
+# Spec 007 FR-013 and spec 008 US3: only pons reads the media keys and the R2 backup keys. Servers
+# are covered by spec 006's server-* narrowing (docs/proofs/0006-prod-mysql.md); terra's own CI
+# credentials can read prod secrets and are not counted (spec 006 FR-015).
+pons_keys_denied() {
   local s
-  for s in pons-media-prod-s3 pons-media-staging-s3; do
+  for s in pons-media-prod-s3 pons-media-staging-s3 pons-r2-backup-prod pons-r2-backup-staging; do
     denied "read $s contents" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_PROD_VAULT" --secret-name "$s"
   done
 }
@@ -132,19 +132,20 @@ case "$who" in
       denied "read server-uat-tunnel-token contents" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_UAT_VAULT" --secret-name server-uat-tunnel-token
       denied "read uat pons-access-ci contents" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_UAT_VAULT" --secret-name pons-access-ci
     fi
-    media_keys_denied
+    pons_keys_denied
     ;;
   dev-operator)
     denied "list instances in ai:prod" list_instances "$PROOF_PROD"
     denied "read terraform-state" list_objects terraform-state
     denied "list vaults in ai:dev" oci_ kms management vault list -c "$PROOF_DEV" --limit 1
     allowed "list instances in ai:dev" list_instances "$PROOF_DEV"
-    media_keys_denied
+    pons_keys_denied
     ;;
   pons)
     denied "read a secret not granted (server-*)" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_PROD_VAULT" --secret-name server-proof-not-granted
     denied "read terraform-state" list_objects terraform-state
     allowed "read pons-media-prod-s3 (value discarded)" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_PROD_VAULT" --secret-name pons-media-prod-s3
+    allowed "read pons-r2-backup-prod (value discarded)" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_PROD_VAULT" --secret-name pons-r2-backup-prod
     allowed "list instances in ai:prod" list_instances "$PROOF_PROD"
     # The uat-ci Access token (spec 005 research R1, R3); exists once global's uat.tf is applied.
     if uat_vault_set; then

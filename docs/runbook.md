@@ -136,10 +136,13 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
 
 ## allow-destroy
 
-- **Alert**: the `plan` check on a pull request fails at "allow-destroy guard (prod)". Severity
-  **WARNING**: nothing has changed yet, but merging would destroy or replace something in prod.
+- **Alert**: the `plan` check on a pull request fails at "allow-destroy guard". Severity
+  **WARNING**: nothing has changed yet, but merging would destroy or replace something in prod, or
+  a backup store or Pages project in global.
 - **Means**: the prod plan has a resource that "will be destroyed" or "must be replaced"
-  (constitution VI). The failure lists the addresses.
+  (constitution VI), or the global plan does so to an R2 backup store (its bucket, lifecycle or
+  lock) or a Pages project (spec 008 research R10). Other global changes, such as records, are not
+  guarded. The failure lists the addresses.
 - **Do**:
   1. Read why. A replacement often comes from a change to an attribute that forces a new resource
      (a subnet range, a VCN range); prefer a new resource plus a migration over replacing
@@ -423,6 +426,61 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   `pons-media-prod-s3` or `pons-media-staging-s3`; then re-run pons so the apps read it. No code
   change, and no person sees the key.
 - **Check**: `PONS_PROFILE=<pons> scripts/media-proof.sh` passes with the new key.
+
+## r2-usage
+
+- **Alert**: the weekly `drift` run fails at "Fail on R2 usage" and opens or comments on the issue
+  `R2 storage above <n> GB (runbook r2-usage)`. Severity **WARNING** (spec 008 FR-016). Cloudflare
+  offers no R2 usage alert on this plan, so this check is the only guard: the OCI budget never sees
+  Cloudflare charges (research R4).
+- **Means**: total R2 Standard storage in the account (both backup stores, unfinished uploads
+  included) passed `r2_usage_alert_gb` (8 GB). The free tier is 10 GB-month; past it R2 charges
+  0.015 USD per GB-month (0.0185 from 2027-03-15).
+- **Do**:
+  1. Find which store grew, in the dashboard (read only) under R2, or with the owner's credential:
+     `aws s3 ls --summarize --recursive s3://ai-backups-prod --endpoint-url https://<account>.r2.cloudflarestorage.com`.
+  2. Ask what changed in pons: more databases, larger dumps, a job running more often than nightly,
+     or backups no longer compressed.
+  3. Fix it in pons first (compress, back up less often, drop what need not be kept). In terra the
+     one lever is retention: lower `expire_days` (and, for prod, `lock_days` with it) in
+     `stacks/global/backups.tf` by PR. Prod's lock means a backup cannot be removed before its
+     `lock_days` pass; a lower value applies to objects from then on.
+  4. If the data is real and still growing, record an ADR to pay for storage (constitution II)
+     before 10 GB, in its own brief with its monthly cost.
+- **If the step failed with exit 2** (an API error, not usage): the read token may lack R2 read, or
+  the metrics endpoint changed (research R4 verify); fix the token in bootstrap or switch the
+  script to the GraphQL fallback.
+
+## backup-restore
+
+- **Means**: a database or other data must come back from an off-cloud backup in R2
+  (`ai-backups-prod` keeps 30 days, `ai-backups-staging` 7). The restore procedure itself is pons's;
+  this entry covers the store.
+- **Do**:
+  1. List the backups with the owner's credential, or with pons's key from the vault:
+     `aws s3 ls s3://ai-backups-prod/<prefix>/ --endpoint-url https://<account>.r2.cloudflarestorage.com --region auto`.
+  2. Download the chosen backup and follow pons's restore playbook. Never restore by overwriting a
+     backup in place: prod backups are locked for 30 days, and overwrites fail with 409
+     `ObjectLockedByBucketPolicy`.
+- **Removing a prod backup early** (for example erasure on a customer's request): no key can, until
+  its 30 days pass. Lower `lock_days` for prod in `stacks/global/backups.tf` by a reviewed PR
+  stating why, apply, then delete the object with the owner's credential, and restore `lock_days`
+  in a follow-up PR. Staging backups can be deleted with the staging key at any time.
+- **Limits**: a prod backup is deleted at the first lifecycle run after day 30 (a day or two late at
+  most); older data exists only if pons copied it elsewhere.
+
+## backup-key-rotate
+
+- **Means**: an R2 backup key is due (yearly) or may be exposed (`key-exposure`: rotate first).
+- **Do**: follow the root README "Rotating keys" row for Cloudflare tokens: a bootstrap `apply`
+  with `replace` = `module.cloudflare_token["r2-backup-prod"].cloudflare_account_token.this` (or
+  `r2-backup-staging`) revokes the old token, and with it the S3 key derived from it, and writes a
+  new version of `pons-r2-backup-prod` or `pons-r2-backup-staging`; then re-run pons so the backup
+  jobs read it. No code change, and no person sees the key.
+- **Check**: `PONS_PROFILE=<pons> scripts/backup-proof.sh` passes with the new key.
+- **Exposure**: a leaked prod key can read every prod backup (full copies of the databases) but
+  cannot delete or overwrite one (the lock); a leaked staging key can also delete staging backups.
+  Rotate first, then check the stores' contents.
 
 ## uat-test
 

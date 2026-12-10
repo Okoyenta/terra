@@ -55,3 +55,16 @@ variable "cloudflare_read_token" {
   description = "Read-only global-plan token, used only to read registration settings (spec 002 research.md R6)."
   sensitive   = true
 }
+
+# --- Spec 008: off-cloud backups --------------------------------------------------------------
+
+variable "r2_usage_alert_gb" {
+  type        = number
+  description = "Total R2 storage, in GB, above which the weekly drift run fails and opens an issue (spec 008 FR-016, research R4). The free tier is 10 GB."
+  default     = 8
+
+  validation {
+    condition     = var.r2_usage_alert_gb == floor(var.r2_usage_alert_gb) && var.r2_usage_alert_gb >= 1 && var.r2_usage_alert_gb <= 10
+    error_message = "r2_usage_alert_gb must be a whole number from 1 to 10."
+  }
+}
