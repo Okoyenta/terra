@@ -140,6 +140,12 @@ case "$who" in
     denied "read terraform-state" list_objects terraform-state
     denied "list vaults in ai:dev" oci_ kms management vault list -c "$PROOF_DEV" --limit 1
     allowed "list instances in ai:dev" list_instances "$PROOF_DEV"
+    # Spec 010 research R3: dev alarms only, to set and clear the down-alarm suppression. Setting a
+    # suppression is a write, so it is proved by the dev.yml runs (spec 010 quickstart 4, 5, 8).
+    allowed "list alarms in ai:dev" oci_ monitoring alarm list -c "$PROOF_DEV" --limit 1
+    denied "list alarms in ai:prod" oci_ monitoring alarm list -c "$PROOF_PROD" --limit 1
+    denied "list instances in ai:uat" list_instances "$PROOF_UAT"
+    denied "list secret metadata in ai:dev" oci_ vault secret list -c "$PROOF_DEV" --limit 1
     pons_keys_denied
     ;;
   pons)

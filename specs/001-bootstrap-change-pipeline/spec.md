@@ -267,7 +267,8 @@ old key is rejected.
 - **FR-013**: A **uat identity** MUST be confined to the uat compartment and the uat state store,
   with no read access to any other compartment's resources or to any other state store.
 - **FR-014**: A **dev operator identity** MUST be able only to start and stop the dev server and
-  see its state.
+  see its state, and (amended by spec 010 research R3) to update dev alarms so it can set and clear
+  the suppression on dev's down alarm; it MUST NOT create, delete or move alarms.
 - **FR-015**: Two **media-storage identities**, one for prod and one for staging, MUST each reach
   only its own media bucket (`ai-media-prod` or `ai-media-staging`), each with its own access key.
 - **FR-016**: **Per-environment server rules** MUST let the servers of prod, uat and dev read only
