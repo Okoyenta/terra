@@ -61,7 +61,7 @@ branch from `main`, e.g. `009-bootstrap-heartbeat-read`.
 - [X] T006 [P] Add a row to `specs/001-bootstrap-change-pipeline/contracts/vault-secrets.md`: `pons-betterstack-heartbeat | prod-vault | {"url"} of the Better Stack heartbeat | prod stack (spec 009) | pons`. Mark brief 9 in the "Later briefs" line as done.
 - [X] T007 Run `scripts/run-tests.sh` and `pre-commit run --all-files`, then `terraform -chdir=bootstrap plan` where credentials allow. Expect 1 policy updated in place. Done locally: 22/22 bootstrap tests, fmt, tflint, terraform-docs (trivy and pre-commit are not installed here; CI runs them). The real plan comes from `plan.yml` on the PR.
 - [X] T008 Open PR 1, titled "Let pons read the prod monitoring heartbeat address (no spend)". Body: counts `0 to add, 1 to change, 0 to destroy`; cost 0 USD; uat test not required; rollback is a revert.
-- [ ] T009 (owner) Merge PR 1 and apply bootstrap with the reviewed counts.
+- [X] T009 (owner) Merge PR 1 and apply bootstrap with the reviewed counts. Done 2026-12-10 with the owner's go-ahead: #54 merged as `1c010e6`, `apply.yml` run 48576898193, 0/1/0.
 
 **Checkpoint**: PR 1 applied. PR 2's stories can start in code before this; only PR 2's apply waits.
 

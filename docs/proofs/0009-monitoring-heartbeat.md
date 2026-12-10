@@ -7,7 +7,7 @@ through CI. Times are UTC. The heartbeat address never appears here: compare it 
 
 | # | Check | Expected | Actual |
 |---|---|---|---|
-| 0 | bootstrap apply (PR 1): pons policy names `pons-betterstack-heartbeat` | 0 added, 1 changed, 0 destroyed | |
+| 0 | bootstrap apply (PR 1): pons policy names `pons-betterstack-heartbeat` | 0 added, 1 changed, 0 destroyed | Run 48576898193 (2026-12-10 15:11 UTC, #54 merged as `1c010e6`): 0 added, 1 changed (`pons-policy` in place), 0 destroyed |
 | 1 | `apply.yml` root `prod` (PR 2); plan text searched for `heartbeat/` | 2 added, 0 changed, 0 destroyed; address not in the plan | |
 | 2 | Better Stack: the heartbeat's settings | paused; period 60 s; grace 240 s; email on, SMS/call/push off; name `CRITICAL monitoring-silent prod alertmanager managed_by=terra env=prod stack=prod role=monitoring` | |
 | 3 | pons reads `pons-betterstack-heartbeat`; a server identity tries the same | pons: `{"url"}` whose hash matches the heartbeat's address; server: refused | |
