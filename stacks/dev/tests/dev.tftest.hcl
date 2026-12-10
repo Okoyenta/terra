@@ -436,4 +436,3 @@ run "rejects_a_public_route" {
 
   expect_failures = [var.servers]
 }
-
