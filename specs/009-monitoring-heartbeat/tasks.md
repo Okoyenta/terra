@@ -201,7 +201,7 @@ those settings.
   - rollback is a revert with `allow-destroy`;
   - the linked pons change (the Alertmanager watchdog to the address);
   - the T029 results.
-- [ ] T036 (owner) Merge PR 2 after T009, and apply prod with `2/0/0`. If the token is refused for heartbeats (research R8 **verify**), create a token that covers them, update `BETTERUPTIME_API_TOKEN` in `everyday-plan`/`everyday-apply`, and re-run.
+- [X] T036 (owner) Merge PR 2 after T009, and apply prod with `2/0/0`. Done 2026-12-10 with the owner's go-ahead: #55 merged as `0b4c57f`, `apply.yml` run 48579876376, 2/0/0; the existing token created the heartbeat (R8 settled). If the token is refused for heartbeats (research R8 **verify**), create a token that covers them, update `BETTERUPTIME_API_TOKEN` in `everyday-plan`/`everyday-apply`, and re-run.
 - [ ] T037 (owner) Run quickstart §2.2–2.6 and fill in part 1 of `docs/proofs/0009-monitoring-heartbeat.md`. Record the research R3 **verify** answer (whether paused heartbeats record signals) in research.md R3. Commit by PR: "Record the prod monitoring heartbeat proofs (no live change)".
 
 ---
