@@ -89,6 +89,8 @@ or apply, each with a fallback.
 
 - **Credential**: the existing `BETTERUPTIME_API_TOKEN` in `everyday-plan`/`everyday-apply` (spec 004
   R12) manages heartbeats too; nothing new. **verify** at the first plan.
+  **Outcome** (2026-12-10, apply run 48579876376): the existing token created the heartbeat; no new
+  token was needed.
 - **pons**: add `pons-betterstack-heartbeat` to the default of `bootstrap`'s `pons_secret_names`.
   Servers read only `server-*` (spec 006), so they cannot read it; the bootstrap test asserts both.
 - **Writer**: the everyday prod credential already writes secrets in `prod-vault` (it writes
