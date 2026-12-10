@@ -13,7 +13,7 @@ through CI. Times are UTC. The heartbeat address never appears here: compare it 
 | 3 | `scope-proof.yml` (`uat`, `dev-operator` rows) and `PONS_PROFILE=<pons> scripts/scope-proof.sh pons`: reads of `pons-betterstack-heartbeat`; servers by spec 006's `server-*` narrowing | pons: allowed (value discarded); uat, dev-operator: denied; optionally, the owner compares the secret's `url` hash with the heartbeat's address | |
 | 4 | One request to the address from the owner's laptop (research R3 **verify**) | HTTP 200; record whether the paused heartbeat shows it | |
 | 5 | Wait over 5 minutes with the heartbeat paused | no email (SC-002) | |
-| 6 | Next prod plan (or `drift.yml`) | no changes (SC-006) | |
+| 6 | Next prod plan (or `drift.yml`) | no changes (SC-006) | `drift.yml` run 48580705465 (2026-12-10 15:28 UTC): prod plan exit code 0, no changes. (Global failed in the same run for spec 008 reasons: unapplied R2 stores and R2 not enabled in the Cloudflare account; issue #56.) |
 
 ## Part 2: switch-on (PR 3; quickstart.md §3)
 
