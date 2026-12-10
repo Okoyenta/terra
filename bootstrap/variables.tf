@@ -142,6 +142,8 @@ variable "pons_secret_names" {
     "pons-access-ci",
     # MySQL admin, read by pons to create databases and users (spec 006 FR-015).
     "pons-mysql-admin",
+    # Outside heartbeat address, read by pons to configure Alertmanager (spec 009 FR-010).
+    "pons-betterstack-heartbeat",
   ]
 
   validation {

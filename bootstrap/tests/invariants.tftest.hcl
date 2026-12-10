@@ -340,6 +340,25 @@ run "pons_reads_the_mysql_admin_secret" {
   }
 }
 
+# Spec 009 FR-010: pons reads the outside heartbeat address to configure Alertmanager; servers never do.
+run "pons_reads_the_heartbeat_address" {
+  command = plan
+
+  assert {
+    condition = anytrue([
+      for st in module.identity["pons"].policy_statements : strcontains(st, "target.secret.name = 'pons-betterstack-heartbeat'")
+    ])
+    error_message = "pons must read the heartbeat address secret pons-betterstack-heartbeat (spec 009 FR-010)."
+  }
+
+  assert {
+    condition = !anytrue(flatten([
+      for env, s in module.server_identity : [for st in s.policy_statements : strcontains(st, "pons-betterstack-heartbeat")]
+    ]))
+    error_message = "Servers must not read the heartbeat address (spec 009 FR-010)."
+  }
+}
+
 run "uat_credential_holds_only_what_a_run_uses" {
   command = plan
 
