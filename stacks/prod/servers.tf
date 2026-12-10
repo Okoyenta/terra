@@ -36,7 +36,10 @@ variable "servers" {
     workers = {
       ocpus     = 1
       memory_gb = 6
-      boot_gb   = 100
+      # 50 GB since 2026-12-10 (was 100): app, workers, dev and a uat run at OCI's 50 GB minimum fill
+      # the free 200 GB. A disk cannot shrink: the change is applied by replacing the server (runbook
+      # server-replace).
+      boot_gb   = 50
       subnet    = "data"
       db_client = true
       routes = {

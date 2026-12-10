@@ -12,7 +12,7 @@ plan; a plan that destroys or replaces anything needs the `allow-destroy` label.
   the closed break-glass bastion `prodbastion`.
 
 - **Servers** (spec 004; `servers.tf`, the only place a server is added, removed or resized):
-  `prod-app` (1 core, 6 GB, 50 GB disk, app subnet) and `prod-workers` (1 core, 6 GB, 100 GB, data
+  `prod-app` (1 core, 6 GB, 50 GB disk, app subnet) and `prod-workers` (1 core, 6 GB, 50 GB, data
   subnet), Arm `VM.Standard.A1.Flex`, Ubuntu 24.04, no public IP, legacy metadata endpoint off,
   both in `internal` and `db-client`. A `validation` refuses totals over `free_ocpus` (2),
   `free_memory_gb` (12) and `free_storage_gb` (200). Each has alarms `down` (CRITICAL), `cpu` and
