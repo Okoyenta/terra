@@ -72,12 +72,13 @@ denied_object_put() { # bucket
 
 list_objects() { oci_ os object list -ns "$PROOF_NAMESPACE" -bn "$1" --limit 1; }
 list_instances() { oci_ compute instance list -c "$1" --limit 1; }
-# Spec 007 FR-013 and spec 008 US3: only pons reads the media keys and the R2 backup keys. Servers
+# Spec 007 FR-013, spec 008 US3 and spec 009 FR-010: only pons reads the media keys, the R2 backup
+# keys and the heartbeat address. Servers
 # are covered by spec 006's server-* narrowing (docs/proofs/0006-prod-mysql.md); terra's own CI
 # credentials can read prod secrets and are not counted (spec 006 FR-015).
 pons_keys_denied() {
   local s
-  for s in pons-media-prod-s3 pons-media-staging-s3 pons-r2-backup-prod pons-r2-backup-staging; do
+  for s in pons-media-prod-s3 pons-media-staging-s3 pons-r2-backup-prod pons-r2-backup-staging pons-betterstack-heartbeat; do
     denied "read $s contents" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_PROD_VAULT" --secret-name "$s"
   done
 }
@@ -146,6 +147,7 @@ case "$who" in
     denied "read terraform-state" list_objects terraform-state
     allowed "read pons-media-prod-s3 (value discarded)" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_PROD_VAULT" --secret-name pons-media-prod-s3
     allowed "read pons-r2-backup-prod (value discarded)" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_PROD_VAULT" --secret-name pons-r2-backup-prod
+    allowed "read pons-betterstack-heartbeat (value discarded)" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_PROD_VAULT" --secret-name pons-betterstack-heartbeat
     allowed "list instances in ai:prod" list_instances "$PROOF_PROD"
     # The uat-ci Access token (spec 005 research R1, R3); exists once global's uat.tf is applied.
     if uat_vault_set; then

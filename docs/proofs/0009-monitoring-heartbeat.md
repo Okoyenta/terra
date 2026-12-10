@@ -10,7 +10,7 @@ through CI. Times are UTC. The heartbeat address never appears here: compare it 
 | 0 | bootstrap apply (PR 1): pons policy names `pons-betterstack-heartbeat` | 0 added, 1 changed, 0 destroyed | Run 48576898193 (2026-12-10 15:11 UTC, #54 merged as `1c010e6`): 0 added, 1 changed (`pons-policy` in place), 0 destroyed |
 | 1 | `apply.yml` root `prod` (PR 2); plan text searched for `heartbeat/` | 2 added, 0 changed, 0 destroyed; address not in the plan | Run 48579876376 (2026-12-10 15:25 UTC, #55 merged as `0b4c57f`): 2 added, 0 changed, 0 destroyed; heartbeat id 559533; the address appears 0 times in the plan and apply log |
 | 2 | Better Stack: the heartbeat's settings | paused; period 60 s; grace 240 s; email on, SMS/call/push off; name `CRITICAL monitoring-silent prod alertmanager managed_by=terra env=prod stack=prod role=monitoring` | |
-| 3 | pons reads `pons-betterstack-heartbeat`; a server identity tries the same | pons: `{"url"}` whose hash matches the heartbeat's address; server: refused | |
+| 3 | `scope-proof.yml` (`uat`, `dev-operator` rows) and `PONS_PROFILE=<pons> scripts/scope-proof.sh pons`: reads of `pons-betterstack-heartbeat`; servers by spec 006's `server-*` narrowing | pons: allowed (value discarded); uat, dev-operator: denied; optionally, the owner compares the secret's `url` hash with the heartbeat's address | |
 | 4 | One request to the address from the owner's laptop (research R3 **verify**) | HTTP 200; record whether the paused heartbeat shows it | |
 | 5 | Wait over 5 minutes with the heartbeat paused | no email (SC-002) | |
 | 6 | Next prod plan (or `drift.yml`) | no changes (SC-006) | |
