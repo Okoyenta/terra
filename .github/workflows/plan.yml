@@ -103,21 +103,30 @@ jobs:
           header: plan-${{ matrix.root }}
           path: ${{ runner.temp }}/comment.md
 
-      # Constitution VI: a plan that destroys or replaces anything in prod is blocked unless the PR
-      # carries the allow-destroy label and states why and the rollback path (runbook allow-destroy).
-      - name: allow-destroy guard (prod)
-        if: matrix.root == 'prod'
+      # Constitution VI: a plan that destroys or replaces anything in prod, or a data-bearing store in
+      # global (the R2 backup stores with their rules and lock, and the Pages projects; spec 008
+      # research R10), is blocked unless the PR carries the allow-destroy label and states why and
+      # the rollback path (runbook allow-destroy). The rest of global (records, settings) is not.
+      - name: allow-destroy guard
+        if: matrix.root == 'prod' || matrix.root == 'global'
         env:
           ALLOW_DESTROY: ${{ contains(github.event.pull_request.labels.*.name, 'allow-destroy') }}
+          ROOT: ${{ matrix.root }}
         run: |
           risky="$(grep -E '^[[:space:]]*# .* (will be destroyed|must be replaced)' "$RUNNER_TEMP/plan.txt" | sed -E 's/^[[:space:]]*# /- /' || true)"
+          if [[ "$ROOT" == "global" ]]; then
+            risky="$(grep -E 'cloudflare_r2_bucket|cloudflare_pages_project' <<<"$risky" || true)"
+            what="global's backup stores or Pages projects"
+          else
+            what="prod resources"
+          fi
           if [[ -z "$risky" ]]; then
-            echo "Nothing in prod is destroyed or replaced."
+            echo "Nothing guarded in $ROOT is destroyed or replaced."
           elif [[ "$ALLOW_DESTROY" == "true" ]]; then
-            echo "::warning::prod destroys or replaces resources; allowed by the allow-destroy label:"
+            echo "::warning::This plan destroys or replaces $what; allowed by the allow-destroy label:"
             echo "$risky"
           else
-            echo "::error::This plan destroys or replaces prod resources. Add the allow-destroy label only after the PR states why and the rollback path (constitution VI):"
+            echo "::error::This plan destroys or replaces $what. Add the allow-destroy label only after the PR states why and the rollback path (constitution VI):"
             echo "$risky"
             exit 1
           fi

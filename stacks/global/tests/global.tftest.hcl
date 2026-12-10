@@ -222,3 +222,79 @@ run "uat_secrets_and_topic_live_in_ai_uat" {
     error_message = "The uat pieces are tagged env = uat, stack = global (constitution X)."
   }
 }
+
+# --- Spec 008: off-cloud backups --------------------------------------------------------------
+# The r2 module tests its own resources; here global's values and wiring are checked.
+
+run "backup_stores_30_and_7_days_prod_locked" {
+  command = plan
+
+  assert {
+    condition     = output.r2_buckets == { prod = "ai-backups-prod", staging = "ai-backups-staging" }
+    error_message = "global creates ai-backups-prod and ai-backups-staging, the names bootstrap's keys are scoped to (spec 008 FR-001)."
+  }
+
+  assert {
+    condition = (
+      module.backups.retention["prod"].expire_days == 30 && module.backups.retention["prod"].lock_days == 30 &&
+      module.backups.retention["staging"].expire_days == 7 && module.backups.retention["staging"].lock_days == null
+    )
+    error_message = "Prod expires and is locked at 30 days; staging expires at 7 with no lock (FR-003, FR-009; Clarifications Q2)."
+  }
+
+  assert {
+    condition     = output.r2_endpoint == "https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com"
+    error_message = "r2_endpoint is the account's S3 endpoint (FR-006)."
+  }
+}
+
+run "no_secret_in_new_outputs" {
+  command = plan
+
+  assert {
+    condition = !anytrue([
+      for v in [jsonencode(output.r2_buckets), output.r2_endpoint] :
+      strcontains(lower(v), "secret") || strcontains(lower(v), "token") || strcontains(v, "mock-client")
+    ])
+    error_message = "No key or token is an output (FR-006, FR-010)."
+  }
+}
+
+run "r2_usage_threshold_8_gb" {
+  command = plan
+
+  assert {
+    condition     = output.r2_usage_alert_bytes == 8 * 1024 * 1024 * 1024
+    error_message = "The R2 usage check warns at 8 GB (FR-016)."
+  }
+}
+
+run "rejects_usage_threshold_0" {
+  command = plan
+
+  variables {
+    r2_usage_alert_gb = 0
+  }
+
+  expect_failures = [var.r2_usage_alert_gb]
+}
+
+run "rejects_usage_threshold_11" {
+  command = plan
+
+  variables {
+    r2_usage_alert_gb = 11
+  }
+
+  expect_failures = [var.r2_usage_alert_gb]
+}
+
+run "rejects_usage_threshold_fraction" {
+  command = plan
+
+  variables {
+    r2_usage_alert_gb = 8.5
+  }
+
+  expect_failures = [var.r2_usage_alert_gb]
+}

@@ -18,8 +18,14 @@ only, with mocks.
 - **PR 1, bootstrap**: Phase 2. Merged and applied first; global plans fail without it (research R5).
 - **PR 2, global**: Phases 1 and 3–11. Merged only after PR 1 is applied.
 
-**Blocking owner value**: the second blog's subdomain label (`blog_2_label`, T003). PR 2 cannot be
-planned without it.
+**Split (2026-12-09)**: the owner has not settled the site and blog domains yet, so PR 2 is split as the
+Implementation Strategy allows:
+- **PR 2a, global backups**: Phases 1 (r2 parts), 3, 4, 5, 9 and 10, now.
+- **PR 2b, global sites**: Phases 1 (pages parts), 6, 7 and 8, later. The code is written and kept
+  on the local branch `008-global-sites-wip`.
+
+PR 2b needs the site and blog domains (T003). If they are not all under appliedintelligent.com, a
+new zone is first added to global (spec 002).
 
 **Agent rule**: tasks marked **(owner)** are done only by the owner. They are:
 - applies, with the reviewed counts;
@@ -49,16 +55,16 @@ Stack provider in global, and the owner's blog label.
   - empty `main.tf`, `variables.tf` and `outputs.tf`.
 
   The header comment in `main.tf` names spec 008, constitution III, IV and VI, and says the keys are bootstrap's.
-- [X] T002 [P] Create `modules/pages/`:
+- [ ] T002 *(PR 2b: written, kept on local branch `008-global-sites-wip` until the site domains are settled)* [P] Create `modules/pages/`:
   - with the same `versions.tf` pattern and empty `main.tf`, `variables.tf` and `outputs.tf`;
   - with a header comment naming spec 008 and research R6 ("Direct Upload only: no `source`").
 - [ ] T003 (owner) Give the second blog's subdomain label (contracts/global-and-bootstrap.md variable `blog_2_label`). The agent records it as the variable's default in `stacks/global/variables.tf` (it is not a secret).
-- [X] T004 Add the `betteruptime` provider to global:
+- [ ] T004 *(PR 2b: written, kept on local branch `008-global-sites-wip` until the site domains are settled)* Add the `betteruptime` provider to global:
   - `stacks/global/versions.tf`: `BetterStackHQ/better-uptime ~> 0.22`, the same pin as `stacks/prod/versions.tf`;
   - `stacks/global/providers.tf`: `provider "betteruptime" {}`, with a comment saying the token comes from `BETTERUPTIME_API_TOKEN`;
   - regenerate `stacks/global/.terraform.lock.hcl` with `terraform providers lock -platform=linux_arm64 -platform=linux_amd64` (research R9).
 - [X] T005 [P] Create `modules/r2/tests/r2.tftest.hcl` with `mock_provider "cloudflare"` and a `variables {}` block. The block uses a fake 32-hex `account_id` and the two stores exactly as data-model.md Backup store (prod: expire 30, lock 30; staging: expire 7, no lock).
-- [X] T006 [P] Create `modules/pages/tests/pages.tftest.hcl` with `mock_provider "cloudflare"` and three sites. Override `cloudflare_pages_project` so `subdomain` returns `<name>-x1.pages.dev`; the suffix proves the record uses the output, not the name.
+- [ ] T006 *(PR 2b: written, kept on local branch `008-global-sites-wip` until the site domains are settled)* [P] Create `modules/pages/tests/pages.tftest.hcl` with `mock_provider "cloudflare"` and three sites. Override `cloudflare_pages_project` so `subdomain` returns `<name>-x1.pages.dev`; the suffix proves the record uses the output, not the name.
 
 **Checkpoint**: `terraform -chdir=modules/r2 init -backend=false && terraform -chdir=modules/r2 validate`
 passes, and the same for `modules/pages`.
@@ -72,8 +78,8 @@ passes, and the same for `modules/pages`.
 - [X] T007 Write the failing test first, in `bootstrap/tests/invariants.tftest.hcl`. It asserts that `var.global_plan_account_permissions` contains `"Workers R2 Storage Read"` and `"Pages Read"`, and that every group still ends in ` Read`.
 - [X] T008 Add `"Workers R2 Storage Read"` and `"Pages Read"` to the default of `global_plan_account_permissions` in `bootstrap/variables.tf`. Comment: "R2 and Pages refresh in global plans and the R2 usage check (spec 008 research R4, R5)".
 - [X] T009 [P] Update the `pages-deploy` comment in `bootstrap/cloudflare.tf`: Git integration is ruled out (spec 008 Clarifications; research R8), so the token stays. Also update `bootstrap/README.md` if it repeats the old "brief 8 checks" note.
-- [ ] T010 Run `pre-commit run --all-files` and `scripts/run-tests.sh`. Then open PR 1, titled "Let global plans read R2 buckets and Pages projects (no spend)", per contracts/global-and-bootstrap.md PR 1. Its body states 0 USD and no uat run.
-- [ ] T011 (owner) Review the plan (one in-place token change), approve `identity-apply`, apply. Then run a global plan on any branch and confirm it succeeds.
+- [X] T010 Run `pre-commit run --all-files` and `scripts/run-tests.sh`. Then open PR 1, titled "Let global plans read R2 buckets and Pages projects (no spend)", per contracts/global-and-bootstrap.md PR 1. Its body states 0 USD and no uat run.
+- [X] T011 (owner) *(PR #52 merged; applied 2026-12-09 by apply.yml run 48395198877: 0 added, 1 changed, 0 destroyed. Drift run 48398809933 then planned global and prod with the read token: both exit 0, no changes.)* Review the plan (one in-place token change), approve `identity-apply`, apply. Then run a global plan on any branch and confirm it succeeds.
 
 **Checkpoint**: PR 1 applied; global plans run with the read token.
 
@@ -184,32 +190,32 @@ record replaced.
 
 ### Tests for User Story 5
 
-- [X] T027 [P] [US5] Add `run` blocks to `modules/pages/tests/pages.tftest.hcl` for contracts/r2-and-pages-modules.md `modules/pages` guarantees 1–4:
+- [ ] T027 *(PR 2b: written, kept on local branch `008-global-sites-wip` until the site domains are settled)* [P] [US5] Add `run` blocks to `modules/pages/tests/pages.tftest.hcl` for contracts/r2-and-pages-modules.md `modules/pages` guarantees 1–4:
   - no `source`, and `production_branch = "main"`;
   - one domain per site;
   - no `build_config` or `deployment_configs` set;
   - `expect_failures` for duplicate hostnames and a bad key.
-- [X] T028 [P] [US5] Add `run` blocks to `stacks/global/tests/global.tftest.hcl`:
+- [ ] T028 *(PR 2b: written, kept on local branch `008-global-sites-wip` until the site domains are settled)* [P] [US5] Add `run` blocks to `stacks/global/tests/global.tftest.hcl`:
   - `module.dns` records contain `cname-www`, `cname-blog` and `cname-<blog_2_label>`, proxied, with content from the mocked `subdomain`;
   - `a-www` is gone;
   - `expect_failures` on `blog_2_label` for `www`, `blog`, `ssh-app`, `staging` and `admin`.
 
 ### Implementation for User Story 5
 
-- [X] T029 [US5] Declare `account_id` and `sites` in `modules/pages/variables.tf` (data-model.md Site.key, Site.hostname, Site.production_branch), with the hostname-uniqueness validation.
-- [X] T030 [US5] Implement `modules/pages/main.tf`:
+- [ ] T029 *(PR 2b: written, kept on local branch `008-global-sites-wip` until the site domains are settled)* [US5] Declare `account_id` and `sites` in `modules/pages/variables.tf` (data-model.md Site.key, Site.hostname, Site.production_branch), with the hostname-uniqueness validation.
+- [ ] T030 *(PR 2b: written, kept on local branch `008-global-sites-wip` until the site domains are settled)* [US5] Implement `modules/pages/main.tf`:
   - `cloudflare_pages_project` per site: `name`, `production_branch`, no `source`, `build_config` or `deployment_configs`;
   - `cloudflare_pages_domain` per site.
 
   Comment with research R6's drift **verify** note and its fallback (`ignore_changes` on `build_config` and `deployment_configs` only, never `source`).
-- [X] T031 [US5] Implement `modules/pages/outputs.tf`: `projects` as a map of key → `{ name, subdomain, hostname }`.
+- [ ] T031 *(PR 2b: written, kept on local branch `008-global-sites-wip` until the site domains are settled)* [US5] Implement `modules/pages/outputs.tf`: `projects` as a map of key → `{ name, subdomain, hostname }`.
 - [ ] T032 [US5] *(done except the default: the variable is required until the owner gives the label, T003)* Add `blog_2_label` to `stacks/global/variables.tf` (contracts/global-and-bootstrap.md Variables), with the owner's value from T003 as its default. Its validation refuses `www`, `blog`, `@`, the names in `local.domain_appliedintelligent_com.records` and the names in `records_owned_elsewhere`. Do it with a `precondition` on a `terraform_data` in `sites.tf` if a variable validation cannot see locals.
-- [X] T033 [US5] Create `stacks/global/sites.tf` with `module "sites"` (source `../../modules/pages`) and three sites: `site` → `www.appliedintelligent.com`, `blog-1` → `blog.appliedintelligent.com`, `blog-2` → `${var.blog_2_label}.appliedintelligent.com`. Add a `local.site_records` map of `cname-<label>` → a proxied CNAME to `module.sites.projects[k].subdomain`, `ttl = 1` (research R7).
-- [X] T034 [US5] In `stacks/global/domains.tf`, merge `local.site_records` into the `appliedintelligent.com` records passed to `module.dns`, and add `depends_on = [module.sites]` to `module.dns`. If `depends_on` on a module with `for_each` is refused, make the records depend on the domain resources through the output value. Comment research R7 (the 522 risk; the **verify** of auto-created records and the `import` fallback).
-- [X] T035 [US5] Remove the `a-www` entry from `stacks/global/domain_appliedintelligent_com.tf`, and note it in the file's header comment ("www moved to the site, spec 008"). Confirm `stacks/global/imports.tf` no longer tries to import it (its `import_records` derives from records with `id`).
-- [X] T036 [US5] Add the output `pages_projects` to `stacks/global/outputs.tf`, naming fabrica as consumer.
-- [X] T037 [P] [US5] Generate `modules/pages/README.md` with terraform-docs. Add a note: no tags on Pages; Direct Upload only; the deploy token's accepted reach (Q3).
-- [X] T038 [P] [US5] Add the runbook entry `pages-domain-pending` to `docs/runbook.md`.
+- [ ] T033 *(PR 2b: written, kept on local branch `008-global-sites-wip` until the site domains are settled)* [US5] Create `stacks/global/sites.tf` with `module "sites"` (source `../../modules/pages`) and three sites: `site` → `www.appliedintelligent.com`, `blog-1` → `blog.appliedintelligent.com`, `blog-2` → `${var.blog_2_label}.appliedintelligent.com`. Add a `local.site_records` map of `cname-<label>` → a proxied CNAME to `module.sites.projects[k].subdomain`, `ttl = 1` (research R7).
+- [ ] T034 *(PR 2b: written, kept on local branch `008-global-sites-wip` until the site domains are settled)* [US5] In `stacks/global/domains.tf`, merge `local.site_records` into the `appliedintelligent.com` records passed to `module.dns`, and add `depends_on = [module.sites]` to `module.dns`. If `depends_on` on a module with `for_each` is refused, make the records depend on the domain resources through the output value. Comment research R7 (the 522 risk; the **verify** of auto-created records and the `import` fallback).
+- [ ] T035 *(PR 2b: written, kept on local branch `008-global-sites-wip` until the site domains are settled)* [US5] Remove the `a-www` entry from `stacks/global/domain_appliedintelligent_com.tf`, and note it in the file's header comment ("www moved to the site, spec 008"). Confirm `stacks/global/imports.tf` no longer tries to import it (its `import_records` derives from records with `id`).
+- [ ] T036 *(PR 2b: written, kept on local branch `008-global-sites-wip` until the site domains are settled)* [US5] Add the output `pages_projects` to `stacks/global/outputs.tf`, naming fabrica as consumer.
+- [ ] T037 *(PR 2b: written, kept on local branch `008-global-sites-wip` until the site domains are settled)* [P] [US5] Generate `modules/pages/README.md` with terraform-docs. Add a note: no tags on Pages; Direct Upload only; the deploy token's accepted reach (Q3).
+- [ ] T038 *(PR 2b: written, kept on local branch `008-global-sites-wip` until the site domains are settled)* [P] [US5] Add the runbook entry `pages-domain-pending` to `docs/runbook.md`.
 
 **Checkpoint**: `scripts/run-tests.sh` passes for `modules/pages` and global; `terraform -chdir=stacks/global validate` passes.
 
@@ -222,7 +228,7 @@ record replaced.
 **Independent Test**: `scripts/pages-proof.sh` serves a nonce on each domain within 5 minutes, and
 the token is refused outside Pages.
 
-- [X] T039 [US6] Write `scripts/pages-proof.sh`. It needs `CLOUDFLARE_PAGES_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `wrangler`, `curl` and `jq`, and never echoes the token. For each project in `terraform -chdir=stacks/global output -json pages_projects` it:
+- [ ] T039 *(PR 2b: written, kept on local branch `008-global-sites-wip` until the site domains are settled)* [US6] Write `scripts/pages-proof.sh`. It needs `CLOUDFLARE_PAGES_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `wrangler`, `curl` and `jq`, and never echoes the token. For each project in `terraform -chdir=stacks/global output -json pages_projects` it:
   - deploys a one-file `index.html` holding a nonce, using `wrangler pages deploy --branch main`;
   - polls `https://<hostname>/` for up to 5 minutes;
   - checks that `http://` redirects to `https://`;
@@ -230,7 +236,7 @@ the token is refused outside Pages.
 
   It then calls the API with the token for a DNS record list, an R2 bucket list, a tunnel list, an Access app list and the account settings (`GET /accounts/{id}`), expecting 403 on each. It prints a Markdown table and exits 1 on any failure (research R11).
 - [ ] T040 [P] *(blocked: shellcheck not installed and Docker not running; `bash -n` passes)* [US6] Run `shellcheck scripts/pages-proof.sh` and fix the findings.
-- [X] T041 [P] [US6] Add the runbook entry `pages-deploy-rotate` to `docs/runbook.md`. It covers rotating in bootstrap, the owner copying `pages_deploy_token` into fabrica's CI secrets, a redeploy, and the accepted reach of the token (Q3).
+- [ ] T041 *(PR 2b: written, kept on local branch `008-global-sites-wip` until the site domains are settled)* [P] [US6] Add the runbook entry `pages-deploy-rotate` to `docs/runbook.md`. It covers rotating in bootstrap, the owner copying `pages_deploy_token` into fabrica's CI secrets, a redeploy, and the accepted reach of the token (Q3).
 
 ---
 
@@ -241,11 +247,11 @@ the token is refused outside Pages.
 **Independent Test**: the plan adds three monitors, all paused. After `site_monitors_enabled =
 true`, they run and email on failure.
 
-- [X] T042 [P] [US7] Add `run` blocks to `stacks/global/tests/global.tftest.hcl` (with `mock_provider "betteruptime"`) asserting:
+- [ ] T042 *(PR 2b: written, kept on local branch `008-global-sites-wip` until the site domains are settled)* [P] [US7] Add `run` blocks to `stacks/global/tests/global.tftest.hcl` (with `mock_provider "betteruptime"`) asserting:
   - one monitor per site hostname, `paused = true` by default and false when `site_monitors_enabled = true`;
   - names carrying `CRITICAL site-down`, `env=prod`, `stack=global` and `role=site`.
-- [X] T043 [US7] Add `site_monitors_enabled` to `stacks/global/variables.tf` (default false; the description names spec 004's pattern). In `stacks/global/sites.tf`, call `module "site_monitors"` (source `../../modules/uptime-monitor`) with `hostnames = { for s in module.sites.projects : s.hostname => "site" }`, `enabled = var.site_monitors_enabled` and `tags = { env = "prod", stack = "global" }` (data-model.md Site monitor).
-- [X] T044 [P] [US7] Extend the `site-down` entry in `docs/runbook.md` for Pages sites: latest deployment, domain status, Cloudflare status, and a redeploy of the last good build. Include when to turn the monitors on.
+- [ ] T043 *(PR 2b: written, kept on local branch `008-global-sites-wip` until the site domains are settled)* [US7] Add `site_monitors_enabled` to `stacks/global/variables.tf` (default false; the description names spec 004's pattern). In `stacks/global/sites.tf`, call `module "site_monitors"` (source `../../modules/uptime-monitor`) with `hostnames = { for s in module.sites.projects : s.hostname => "site" }`, `enabled = var.site_monitors_enabled` and `tags = { env = "prod", stack = "global" }` (data-model.md Site monitor).
+- [ ] T044 *(PR 2b: written, kept on local branch `008-global-sites-wip` until the site domains are settled)* [P] [US7] Extend the `site-down` entry in `docs/runbook.md` for Pages sites: latest deployment, domain status, Cloudflare status, and a redeploy of the last good build. Include when to turn the monitors on.
 
 ---
 

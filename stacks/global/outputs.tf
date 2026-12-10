@@ -31,3 +31,20 @@ output "uat_access_secret_id" {
   description = "OCID of pons-access-ci in uat-vault, the uat-ci Access token's credentials (never the value)."
   value       = module.uat_access.ci_secret_id
 }
+
+# Off-cloud backups (spec 008; contracts/global-and-bootstrap.md). Names only: the backup keys are
+# bootstrap's vault secrets.
+output "r2_buckets" {
+  description = "Backup store names keyed prod and staging, for pons's backup jobs."
+  value       = module.backups.bucket_names
+}
+
+output "r2_endpoint" {
+  description = "The account's S3-compatible R2 endpoint (also in each pons-r2-backup-* vault secret)."
+  value       = module.backups.endpoint
+}
+
+output "r2_usage_alert_bytes" {
+  description = "Total R2 storage in bytes above which the weekly drift run fails (r2_usage_alert_gb x 1024^3; spec 008 research R4)."
+  value       = var.r2_usage_alert_gb * 1024 * 1024 * 1024
+}
