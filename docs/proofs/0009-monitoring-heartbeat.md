@@ -1,0 +1,24 @@
+# Proof: prod monitoring heartbeat (spec 009)
+
+To be recorded by the owner after each apply (tasks T009, T036, T037, T040). Applies run from `main`
+through CI. Times are UTC. The heartbeat address never appears here: compare it by hash only.
+
+## Part 1: bootstrap and prod, heartbeat paused (PR 1, PR 2; quickstart.md §2)
+
+| # | Check | Expected | Actual |
+|---|---|---|---|
+| 0 | bootstrap apply (PR 1): pons policy names `pons-betterstack-heartbeat` | 0 added, 1 changed, 0 destroyed | Run 48576898193 (2026-12-10 15:11 UTC, #54 merged as `1c010e6`): 0 added, 1 changed (`pons-policy` in place), 0 destroyed |
+| 1 | `apply.yml` root `prod` (PR 2); plan text searched for `heartbeat/` | 2 added, 0 changed, 0 destroyed; address not in the plan | |
+| 2 | Better Stack: the heartbeat's settings | paused; period 60 s; grace 240 s; email on, SMS/call/push off; name `CRITICAL monitoring-silent prod alertmanager managed_by=terra env=prod stack=prod role=monitoring` | |
+| 3 | pons reads `pons-betterstack-heartbeat`; a server identity tries the same | pons: `{"url"}` whose hash matches the heartbeat's address; server: refused | |
+| 4 | One request to the address from the owner's laptop (research R3 **verify**) | HTTP 200; record whether the paused heartbeat shows it | |
+| 5 | Wait over 5 minutes with the heartbeat paused | no email (SC-002) | |
+| 6 | Next prod plan (or `drift.yml`) | no changes (SC-006) | |
+
+## Part 2: switch-on (PR 3; quickstart.md §3)
+
+| # | Check | Expected | Actual |
+|---|---|---|---|
+| 1 | PR 3 plan and `apply.yml` root `prod` | 0 added, 1 changed (the heartbeat's `paused` only), 0 destroyed (SC-003) | |
+| 2 | Better Stack heartbeat status | `up` | |
+| 3 | Stop Alertmanager on `workers` for 7 minutes, then start it | email 5–6 minutes after the last signal (SC-001); the incident resolves after the restart | |

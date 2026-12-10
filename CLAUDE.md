@@ -60,7 +60,15 @@ The sites half (PR 2b) waits until the owner settles the site and blog domains. 
 local branch `008-global-sites-wip`.
 
 Owner steps: the global apply, `scripts/backup-proof.sh`, `docs/proofs/0008-r2-backups-pages.md`,
-and the day-8/day-31 expiry checks. Linked pons work: backup jobs with unique names. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
+and the day-8/day-31 expiry checks. Linked pons work: backup jobs with unique names. Spec 009
+(`specs/009-monitoring-heartbeat`) is in code: `modules/heartbeat` and `stacks/prod/heartbeat.tf`, a
+Better Stack heartbeat for Alertmanager (signal every 60 s, alert after 5 minutes of silence),
+created **paused** (`monitoring_heartbeat_enabled = false`). Its address is a credential: it is
+only in the prod vault as `pons-betterstack-heartbeat` (bootstrap lets pons read it), the output is
+`monitoring_heartbeat_secret_id`, and `scripts/tests/heartbeat-address.test.sh` fails if an output
+carries it. Owner steps: the bootstrap apply, the prod apply, the proofs
+(`docs/proofs/0009-monitoring-heartbeat.md`), then PR 3 setting `monitoring_heartbeat_enabled =
+true` once signals arrive. Linked pons work: Alertmanager's watchdog route to the address. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the
 guide's "Build order" section, each milestone through Spec Kit:
@@ -111,7 +119,7 @@ creates databases/users inside MySQL or PostgreSQL and never holds app config or
   instances, tunnels, DNS, NSG membership, alarms and tags all derive from it.
 - Handover to pons is by tags (`env`, `role`, `stack`, `managed_by = "terra"`) — pons uses the
   `oracle.oci.oci` dynamic inventory — and by outputs (private IPs, MySQL endpoint, media bucket
-  key, Better Stack heartbeat URL). Credentials are never outputs: the tunnel tokens and the Access
+  key, the Better Stack heartbeat's secret id). Credentials are never outputs: the tunnel tokens and the Access
   service token are vault secrets, and the outputs give only their secret ids.
   Changing an output pons depends on requires a linked pons change.
 

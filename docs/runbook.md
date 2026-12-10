@@ -285,6 +285,37 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
      means the web server or the app: check Caddy and the app containers (pons, fabrica).
   2. Check Cloudflare's status page for an incident on their side.
 
+## monitoring-silent
+
+- **Alert**: Better Stack heartbeat `CRITICAL monitoring-silent prod alertmanager ...`, emailed to
+  the Better Stack team (spec 009). It starts **paused**: nothing sends signals until pons installs
+  Alertmanager. PR 3 of spec 009 sets `monitoring_heartbeat_enabled = true` in `stacks/prod`.
+- **Means**: Alertmanager on `workers` sent no signal for 5 minutes (one is expected every minute).
+  Every other prod alert from the monitoring stack may be silent too: treat it as "prod is
+  unwatched" until it resolves.
+- **Do**:
+  1. Is `workers` up? Check `server-down` for `workers` and the OCI console. If it is down, follow
+     `server-down`; the heartbeat resolves on its own when Alertmanager is back.
+  2. Is Alertmanager running? Over SSH through Access (or `bastion-break-glass`), check its
+     container (pons).
+  3. Can `workers` reach Better Stack? `curl -sS -o /dev/null -w '%{http_code}' https://uptime.betterstack.com/`
+     from `workers` (outbound goes through the NAT gateway).
+  4. Is Alertmanager sending to the current address? Compare (by hash, never printing it) the
+     address in its configuration with the vault secret `pons-betterstack-heartbeat`. After a
+     rotation pons must re-read the secret.
+- **Switch on** (once): only after the heartbeat shows recent signals in Better Stack, or pons
+  confirms Alertmanager's calls get HTTP 200. Merge the PR that sets
+  `monitoring_heartbeat_enabled = true` (plan: 1 to change), and watch 10 minutes. If it alerts at
+  once, signals are not arriving: revert the PR and fix the sender first.
+- **Maintenance** longer than 5 minutes (Alertmanager or `workers` restart): accept the alert, or
+  pause the heartbeat in Better Stack for the window. The next plan and the weekly `drift.yml` show
+  the hand pause as drift; the next prod apply resumes it.
+- **Rotate** (the address leaked, or the heartbeat was deleted by hand): start `apply.yml` with root
+  `prod`, `replace = module.monitoring_heartbeat.betteruptime_heartbeat.this` and the counts from
+  its plan (the heartbeat replaced, the vault secret updated in place). Approve it in `infra-prod`.
+  That plan prints the **old** address, which the apply retires (spec 009 research R2). Then pons
+  re-reads `pons-betterstack-heartbeat` and reloads Alertmanager.
+
 ## capacity-retry
 
 - **When**: a prod `apply.yml` run hit `Out of host capacity`: OCI had no free Arm capacity in

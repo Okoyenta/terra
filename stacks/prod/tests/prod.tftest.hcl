@@ -80,6 +80,10 @@ mock_provider "random" {
 
 mock_provider "betteruptime" {
   override_during = plan
+
+  mock_resource "betteruptime_heartbeat" {
+    defaults = { id = "123456", url = "https://uptime.betterstack.com/api/v1/heartbeat/mock-token" }
+  }
 }
 
 variables {
@@ -464,6 +468,44 @@ run "monitors_enabled" {
   assert {
     condition     = !anytrue(values(module.site_monitors.paused)) && length(module.site_monitors.paused) == 2
     error_message = "sites_monitored = true turns the monitors on (FR-022)."
+  }
+}
+
+# --- Spec 009: the monitoring heartbeat ---------------------------------------------------------
+
+run "heartbeat_paused_by_default" {
+  command = plan
+
+  assert {
+    condition     = module.monitoring_heartbeat.paused == true
+    error_message = "The heartbeat is created paused until Alertmanager sends signals (spec 009 FR-004)."
+  }
+}
+
+run "heartbeat_switch_on" {
+  command = plan
+
+  variables {
+    monitoring_heartbeat_enabled = true
+  }
+
+  assert {
+    condition     = module.monitoring_heartbeat.paused == false
+    error_message = "monitoring_heartbeat_enabled = true switches the heartbeat on (spec 009 FR-005)."
+  }
+}
+
+run "heartbeat_handover" {
+  command = plan
+
+  assert {
+    condition     = output.monitoring_heartbeat_secret_id == "ocid1.vaultsecret.oc1.eu-frankfurt-1.mock"
+    error_message = "pons gets the id of the heartbeat secret (spec 009 FR-009)."
+  }
+
+  assert {
+    condition     = !strcontains(jsonencode(output.monitoring_heartbeat_secret_id), "mock-token")
+    error_message = "The handover output never carries the address (spec 009 FR-009)."
   }
 }
 
