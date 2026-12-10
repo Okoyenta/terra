@@ -120,3 +120,11 @@ output "object_storage_namespace" {
   description = "The tenancy's Object Storage namespace."
   value       = module.media.namespace
 }
+
+# --- Monitoring heartbeat (spec 009): the secret id only. The address is a credential and reaches
+# pons through the prod vault, never an output (FR-009). Changing this needs a linked pons change.
+
+output "monitoring_heartbeat_secret_id" {
+  description = "Vault secret id of the outside heartbeat address (pons-betterstack-heartbeat, JSON {\"url\"}); pons reads the value with its own credential (spec 009)."
+  value       = module.monitoring_heartbeat.secret_id
+}

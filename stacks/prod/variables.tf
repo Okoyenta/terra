@@ -100,6 +100,12 @@ variable "sites_monitored" {
   default     = false
 }
 
+variable "monitoring_heartbeat_enabled" {
+  type        = bool
+  description = "Turns the outside heartbeat of prod's monitoring on. False (paused) until pons's Alertmanager sends signals; PR 3 of spec 009 sets it. Changes only the heartbeat's paused state, in place: its address stays the same, so pons needs no change."
+  default     = false
+}
+
 variable "ssh_public_keys" {
   type        = list(string)
   description = "Leave null (normal use): the public keys in stacks/prod/keys/*.pub are used. Tests set it."

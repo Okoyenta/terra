@@ -46,7 +46,15 @@ days, and `ai-media-staging`, unversioned; both abandon unfinished uploads after
 longer delete previous versions. The S3 keys stay bootstrap's, in the prod vault as
 `pons-media-prod-s3` / `pons-media-staging-s3`, never outputs. Owner steps: the bootstrap apply (before
 prod), the prod apply, the proofs (`docs/proofs/0007-prod-media-storage.md`) and the day-32 cleanup
-check. Linked pons work: the apps' S3 configuration per Compose project. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
+check. Linked pons work: the apps' S3 configuration per Compose project. Spec 009
+(`specs/009-monitoring-heartbeat`) is in code: `modules/heartbeat` and `stacks/prod/heartbeat.tf`, a
+Better Stack heartbeat for Alertmanager (signal every 60 s, alert after 5 minutes of silence),
+created **paused** (`monitoring_heartbeat_enabled = false`). Its address is a credential: it is
+only in the prod vault as `pons-betterstack-heartbeat` (bootstrap lets pons read it), the output is
+`monitoring_heartbeat_secret_id`, and `scripts/tests/heartbeat-address.test.sh` fails if an output
+carries it. Owner steps: the bootstrap apply, the prod apply, the proofs
+(`docs/proofs/0009-monitoring-heartbeat.md`), then PR 3 setting `monitoring_heartbeat_enabled =
+true` once signals arrive. Linked pons work: Alertmanager's watchdog route to the address. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the
 guide's "Build order" section, each milestone through Spec Kit:
@@ -97,7 +105,7 @@ creates databases/users inside MySQL or PostgreSQL and never holds app config or
   instances, tunnels, DNS, NSG membership, alarms and tags all derive from it.
 - Handover to pons is by tags (`env`, `role`, `stack`, `managed_by = "terra"`) — pons uses the
   `oracle.oci.oci` dynamic inventory — and by outputs (private IPs, MySQL endpoint, media bucket
-  key, Better Stack heartbeat URL). Credentials are never outputs: the tunnel tokens and the Access
+  key, the Better Stack heartbeat's secret id). Credentials are never outputs: the tunnel tokens and the Access
   service token are vault secrets, and the outputs give only their secret ids.
   Changing an output pons depends on requires a linked pons change.
 

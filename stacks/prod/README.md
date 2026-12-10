@@ -68,6 +68,7 @@ secret for the Access token). The instances are never replaced.
 | access | ../../modules/access | n/a |
 | alerts | ../../modules/alert-topic | n/a |
 | media | ../../modules/storage | n/a |
+| monitoring\_heartbeat | ../../modules/heartbeat | n/a |
 | mysql | ../../modules/mysql | n/a |
 | network | ../../modules/network | n/a |
 | server | ../../modules/server | n/a |
@@ -98,6 +99,7 @@ secret for the Access token). The instances are never replaced.
 | free\_memory\_gb | Free Arm memory in GB across prod servers (constitution II). Raise only after an invoice confirms a larger free allowance. | `number` | `12` | no |
 | free\_ocpus | Free Arm cores across prod servers (constitution II). Raise only after an invoice confirms a larger free allowance. | `number` | `2` | no |
 | free\_storage\_gb | Free boot and block volume GB across always-on servers (constitution II). | `number` | `200` | no |
+| monitoring\_heartbeat\_enabled | Turns the outside heartbeat of prod's monitoring on. False (paused) until pons's Alertmanager sends signals; PR 3 of spec 009 sets it. Changes only the heartbeat's paused state, in place: its address stays the same, so pons needs no change. | `bool` | `false` | no |
 | mysql\_maintenance\_window\_start | Weekly start of the main database's 2-hour maintenance window, UTC, as '<day> <HH:MM>' in lower case. sun 05:00 is 06:00 in Lagos and Saturday night in the US (spec 006 clarification, FR-008). Runbook mysql-maintenance. | `string` | `"sun 05:00"` | no |
 | oci\_profile | Profile in ~/.oci/config used to authenticate; CI writes the CI profile. | `string` | `"DEFAULT"` | no |
 | servers | Servers keyed by role (data-model.md Servers list.key, .ocpus, .memory\_gb, .boot\_gb, .subnet, .db\_client, .routes). | <pre>map(object({<br/>    ocpus     = number<br/>    memory_gb = number<br/>    boot_gb   = number<br/>    subnet    = string<br/>    db_client = optional(bool, false)<br/>    # Hostname label (@ = the zone apex) => local service and who may reach it. Every server also<br/>    # gets ssh-<role> (people and CI) without listing it here.<br/>    routes = optional(map(object({<br/>      service = string<br/>      access  = string<br/>    })), {})<br/>  }))</pre> | <pre>{<br/>  "app": {<br/>    "boot_gb": 50,<br/>    "db_client": true,<br/>    "memory_gb": 6,<br/>    "ocpus": 1,<br/>    "routes": {<br/>      "@": {<br/>        "access": "public",<br/>        "service": "http://localhost:80"<br/>      },<br/>      "staging": {<br/>        "access": "public",<br/>        "service": "http://localhost:80"<br/>      }<br/>    },<br/>    "subnet": "app"<br/>  },<br/>  "workers": {<br/>    "boot_gb": 100,<br/>    "db_client": true,<br/>    "memory_gb": 6,<br/>    "ocpus": 1,<br/>    "routes": {<br/>      "grafana": {<br/>        "access": "people",<br/>        "service": "http://localhost:3000"<br/>      }<br/>    },<br/>    "subnet": "data"<br/>  }<br/>}</pre> | no |
@@ -116,6 +118,7 @@ secret for the Access token). The instances are never replaced.
 | hostnames | Hostnames by role, then route label. |
 | media\_buckets | Media bucket per app environment: { prod = "ai-media-prod", staging = "ai-media-staging" }. |
 | media\_s3\_endpoint | S3-compatible endpoint of the media buckets (path-style addressing, signing region = the region id). |
+| monitoring\_heartbeat\_secret\_id | Vault secret id of the outside heartbeat address (pons-betterstack-heartbeat, JSON {"url"}); pons reads the value with its own credential (spec 009). |
 | mysql\_admin\_secret\_id | OCID of the prod vault secret pons-mysql-admin; pons reads the value with its own credential. |
 | mysql\_endpoint | Private address and port of the main database, for pons (apps, Keycloak, Kill Bill). |
 | mysql\_id | OCID of the main database's DB system (proofs; pons's mysqld\_exporter). |

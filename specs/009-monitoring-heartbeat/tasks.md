@@ -39,13 +39,13 @@ secret contents (CLAUDE.md).
 
 **Purpose**: the module skeleton that every story builds on.
 
-- [ ] T001 Create `modules/heartbeat/versions.tf`: `required_version = ">= 1.12"`, providers `betteruptime` (`BetterStackHQ/better-uptime`, `>= 0.22`) and `oci` (`oracle/oci`, `>= 9.15`). No provider blocks (constitution V).
-- [ ] T002 Create `modules/heartbeat/variables.tf` with every input in contracts/heartbeat-module.md Inputs, each typed, described and validated:
+- [X] T001 Create `modules/heartbeat/versions.tf`: `required_version = ">= 1.12"`, providers `betteruptime` (`BetterStackHQ/better-uptime`, `>= 0.22`) and `oci` (`oracle/oci`, `>= 9.15`). No provider blocks (constitution V).
+- [X] T002 Create `modules/heartbeat/variables.tf` with every input in contracts/heartbeat-module.md Inputs, each typed, described and validated:
   - `period_seconds` (default 60) and `alert_after_seconds` (default 300) carry the limits from data-model.md `Heartbeat.period` and `Heartbeat.grace`;
   - `secret_name` matches `^pons-[a-z0-9-]+$`;
   - `tags` must include `env`, `role`, `stack`;
   - `severity` and `runbook_entry` follow `modules/uptime-monitor/variables.tf`.
-- [ ] T003 Create empty `modules/heartbeat/main.tf` and `modules/heartbeat/outputs.tf`, and `modules/heartbeat/tests/heartbeat.tftest.hcl` with `mock_provider "betteruptime"` (override `betteruptime_heartbeat` so `url` returns `https://uptime.betterstack.com/api/v1/heartbeat/mock-token`) and `mock_provider "oci"`. Use test variables `name = "prod alertmanager"`, `enabled = false`, `secret_name = "pons-betterstack-heartbeat"`, a mock `vault`, and `tags = { env = "prod", role = "monitoring", stack = "prod", managed_by = "terra" }`.
+- [X] T003 Create empty `modules/heartbeat/main.tf` and `modules/heartbeat/outputs.tf`, and `modules/heartbeat/tests/heartbeat.tftest.hcl` with `mock_provider "betteruptime"` (override `betteruptime_heartbeat` so `url` returns `https://uptime.betterstack.com/api/v1/heartbeat/mock-token`) and `mock_provider "oci"`. Use test variables `name = "prod alertmanager"`, `enabled = false`, `secret_name = "pons-betterstack-heartbeat"`, a mock `vault`, and `tags = { env = "prod", role = "monitoring", stack = "prod", managed_by = "terra" }`.
 
 **Checkpoint**: `terraform -chdir=modules/heartbeat init -backend=false && terraform -chdir=modules/heartbeat validate` passes.
 
@@ -56,10 +56,10 @@ secret contents (CLAUDE.md).
 **Purpose**: pons may read the secret, and servers may not (FR-010, FR-011). This is on its own
 branch from `main`, e.g. `009-bootstrap-heartbeat-read`.
 
-- [ ] T004 Add a run to `bootstrap/tests/invariants.tftest.hcl`, after the `pons-mysql-admin` assert. It asserts that pons's `policy_statements` contain `target.secret.name = 'pons-betterstack-heartbeat'`, and that no server identity's statements name it. Confirm it fails.
-- [ ] T005 Add `"pons-betterstack-heartbeat"` to the `pons_secret_names` default in `bootstrap/variables.tf`, with the comment `# Outside heartbeat address, read by pons to configure Alertmanager (spec 009 FR-010).` This sets data-model.md `Heartbeat secret.reader`. T004 now passes.
-- [ ] T006 [P] Add a row to `specs/001-bootstrap-change-pipeline/contracts/vault-secrets.md`: `pons-betterstack-heartbeat | prod-vault | {"url"} of the Better Stack heartbeat | prod stack (spec 009) | pons`. Mark brief 9 in the "Later briefs" line as done.
-- [ ] T007 Run `scripts/run-tests.sh` and `pre-commit run --all-files`, then `terraform -chdir=bootstrap plan` where credentials allow. Expect 1 policy updated in place.
+- [X] T004 Add a run to `bootstrap/tests/invariants.tftest.hcl`, after the `pons-mysql-admin` assert. It asserts that pons's `policy_statements` contain `target.secret.name = 'pons-betterstack-heartbeat'`, and that no server identity's statements name it. Confirm it fails.
+- [X] T005 Add `"pons-betterstack-heartbeat"` to the `pons_secret_names` default in `bootstrap/variables.tf`, with the comment `# Outside heartbeat address, read by pons to configure Alertmanager (spec 009 FR-010).` This sets data-model.md `Heartbeat secret.reader`. T004 now passes.
+- [X] T006 [P] Add a row to `specs/001-bootstrap-change-pipeline/contracts/vault-secrets.md`: `pons-betterstack-heartbeat | prod-vault | {"url"} of the Better Stack heartbeat | prod stack (spec 009) | pons`. Mark brief 9 in the "Later briefs" line as done.
+- [X] T007 Run `scripts/run-tests.sh` and `pre-commit run --all-files`, then `terraform -chdir=bootstrap plan` where credentials allow. Expect 1 policy updated in place. Done locally: 22/22 bootstrap tests, fmt, tflint, terraform-docs (trivy and pre-commit are not installed here; CI runs them). The real plan comes from `plan.yml` on the PR.
 - [ ] T008 Open PR 1, titled "Let pons read the prod monitoring heartbeat address (no spend)". Body: counts `0 to add, 1 to change, 0 to destroy`; cost 0 USD; uat test not required; rollback is a revert.
 - [ ] T009 (owner) Merge PR 1 and apply bootstrap with the reviewed counts.
 
@@ -77,26 +77,26 @@ those settings.
 
 ### Tests for User Story 1
 
-- [ ] T010 [P] [US1] In `modules/heartbeat/tests/heartbeat.tftest.hcl`, add run `timing_and_notifications`, which asserts:
+- [X] T010 [P] [US1] In `modules/heartbeat/tests/heartbeat.tftest.hcl`, add run `timing_and_notifications`, which asserts:
   - `period == 60` and `period + grace == 300` (data-model.md `Heartbeat.period`, `Heartbeat.grace`);
   - `email == true` and `sms`, `call`, `push`, `critical_alert` all false (data-model.md `Heartbeat.email`, `Heartbeat.sms, call, push, critical_alert`).
-- [ ] T011 [P] [US1] In the same file, add run `name_carries_severity_runbook_tags`. It asserts the name equals `CRITICAL monitoring-silent prod alertmanager managed_by=terra env=prod stack=prod role=monitoring` (data-model.md `Heartbeat.name`).
-- [ ] T012 [P] [US1] In the same file, add runs `period_too_short` (`period_seconds = 20`) and `alert_not_after_period` (`alert_after_seconds = 60`), each with `expect_failures` on its variable.
+- [X] T011 [P] [US1] In the same file, add run `name_carries_severity_runbook_tags`. It asserts the name equals `CRITICAL monitoring-silent prod alertmanager managed_by=terra env=prod stack=prod role=monitoring` (data-model.md `Heartbeat.name`).
+- [X] T012 [P] [US1] In the same file, add runs `period_too_short` (`period_seconds = 20`) and `alert_not_after_period` (`alert_after_seconds = 60`), each with `expect_failures` on its variable.
 
 ### Implementation for User Story 1
 
-- [ ] T013 [US1] In `modules/heartbeat/main.tf`, add `resource "betteruptime_heartbeat" "this"`:
+- [X] T013 [US1] In `modules/heartbeat/main.tf`, add `resource "betteruptime_heartbeat" "this"`:
   - name from `"${var.severity} ${var.runbook_entry} ${var.name} managed_by=terra env=… stack=… role=…"`, built from `var.tags` (data-model.md `Heartbeat.name`);
   - `period = var.period_seconds` and `grace = var.alert_after_seconds - var.period_seconds` (research R1);
   - `email = true`, and `sms`, `call`, `push`, `critical_alert` false (research R4).
 
   Add a header comment citing spec 009 and constitution X. T010–T012 pass.
-- [ ] T014 [US1] In `stacks/prod/heartbeat.tf`, add `module "monitoring_heartbeat"` (source `../../modules/heartbeat`), per contracts/prod-and-bootstrap.md PR 2:
+- [X] T014 [US1] In `stacks/prod/heartbeat.tf`, add `module "monitoring_heartbeat"` (source `../../modules/heartbeat`), per contracts/prod-and-bootstrap.md PR 2:
   - `name = "prod alertmanager"`;
   - `secret_name = "pons-betterstack-heartbeat"`;
   - `vault = local.vault`;
   - `tags = merge(local.tags, { role = "monitoring" })`.
-- [ ] T015 [US1] Add `## monitoring-silent` to `docs/runbook.md`, after `## site-down`, with the five parts in contracts/prod-and-bootstrap.md Runbook entry: Means, Check, Switch on, Maintenance, Rotate (FR-007).
+- [X] T015 [US1] Add `## monitoring-silent` to `docs/runbook.md`, after `## site-down`, with the five parts in contracts/prod-and-bootstrap.md Runbook entry: Means, Check, Switch on, Maintenance, Rotate (FR-007).
 
 **Checkpoint**: the module tests pass, and prod validates with the module.
 
@@ -110,13 +110,13 @@ those settings.
 
 ### Tests for User Story 2
 
-- [ ] T016 [P] [US2] In `modules/heartbeat/tests/heartbeat.tftest.hcl`, add run `paused_when_not_enabled`: `enabled = false` gives `betteruptime_heartbeat.this.paused == true` and output `paused == true` (data-model.md `Heartbeat.paused`).
-- [ ] T017 [P] [US2] In `stacks/prod/tests/prod.tftest.hcl`, add run `heartbeat_paused_by_default`. It asserts `module.monitoring_heartbeat.paused == true` with no override of `monitoring_heartbeat_enabled`. Add a `betteruptime_heartbeat` override to the existing `mock_provider "betteruptime"` if `url` needs a value.
+- [X] T016 [P] [US2] In `modules/heartbeat/tests/heartbeat.tftest.hcl`, add run `paused_when_not_enabled`: `enabled = false` gives `betteruptime_heartbeat.this.paused == true` and output `paused == true` (data-model.md `Heartbeat.paused`).
+- [X] T017 [P] [US2] In `stacks/prod/tests/prod.tftest.hcl`, add run `heartbeat_paused_by_default`. It asserts `module.monitoring_heartbeat.paused == true` with no override of `monitoring_heartbeat_enabled`. Add a `betteruptime_heartbeat` override to the existing `mock_provider "betteruptime"` if `url` needs a value.
 
 ### Implementation for User Story 2
 
-- [ ] T018 [US2] In `modules/heartbeat/main.tf`, set `paused = !var.enabled`. In `modules/heartbeat/outputs.tf`, add outputs `heartbeat_id` and `paused` (contracts/heartbeat-module.md Outputs).
-- [ ] T019 [US2] Add `monitoring_heartbeat_enabled` (bool, default `false`; data-model.md Switch-on setting) to `stacks/prod/variables.tf`, worded like `sites_monitored`: "Turns the outside heartbeat on. False (paused) until pons's Alertmanager sends signals; PR 3 of spec 009 sets it." Pass it as `enabled` in `stacks/prod/heartbeat.tf`. T016 and T017 pass.
+- [X] T018 [US2] In `modules/heartbeat/main.tf`, set `paused = !var.enabled`. In `modules/heartbeat/outputs.tf`, add outputs `heartbeat_id` and `paused` (contracts/heartbeat-module.md Outputs).
+- [X] T019 [US2] Add `monitoring_heartbeat_enabled` (bool, default `false`; data-model.md Switch-on setting) to `stacks/prod/variables.tf`, worded like `sites_monitored`: "Turns the outside heartbeat on. False (paused) until pons's Alertmanager sends signals; PR 3 of spec 009 sets it." Pass it as `enabled` in `stacks/prod/heartbeat.tf`. T016 and T017 pass.
 
 **Checkpoint**: the default plan has the heartbeat paused.
 
@@ -130,12 +130,12 @@ those settings.
 
 ### Tests for User Story 3
 
-- [ ] T020 [P] [US3] In `modules/heartbeat/tests/heartbeat.tftest.hcl`, add run `on_when_enabled`: `enabled = true` gives `paused == false`, with period, grace and name the same as in T010/T011.
-- [ ] T021 [P] [US3] In `stacks/prod/tests/prod.tftest.hcl`, add run `heartbeat_switch_on`: `monitoring_heartbeat_enabled = true` gives `module.monitoring_heartbeat.paused == false`.
+- [X] T020 [P] [US3] In `modules/heartbeat/tests/heartbeat.tftest.hcl`, add run `on_when_enabled`: `enabled = true` gives `paused == false`, with period, grace and name the same as in T010/T011.
+- [X] T021 [P] [US3] In `stacks/prod/tests/prod.tftest.hcl`, add run `heartbeat_switch_on`: `monitoring_heartbeat_enabled = true` gives `module.monitoring_heartbeat.paused == false`.
 
 ### Implementation for User Story 3
 
-- [ ] T022 [US3] Check that no attribute of `betteruptime_heartbeat.this` depends on `var.enabled` except `paused`, so switching on is an in-place change (research R3). Document this in the `monitoring_heartbeat_enabled` description and in the module README's usage note. T020 and T021 pass.
+- [X] T022 [US3] Check that no attribute of `betteruptime_heartbeat.this` depends on `var.enabled` except `paused`, so switching on is an in-place change (research R3). Document this in the `monitoring_heartbeat_enabled` description and in the module README's usage note. T020 and T021 pass.
 
 **Checkpoint**: switching on is a one-attribute change.
 
@@ -149,16 +149,16 @@ those settings.
 
 ### Tests for User Story 4
 
-- [ ] T023 [P] [US4] In `modules/heartbeat/tests/heartbeat.tftest.hcl`, add run `address_in_vault_only`. It asserts:
+- [X] T023 [P] [US4] In `modules/heartbeat/tests/heartbeat.tftest.hcl`, add run `address_in_vault_only`. It asserts:
   - `oci_vault_secret.this.secret_name == "pons-betterstack-heartbeat"` and `freeform_tags` equal the input tags (data-model.md `Heartbeat secret.secret_name`, `Heartbeat secret.tags`);
   - `jsondecode(base64decode(...content))` is `{ url = <mock url> }` (data-model.md `Heartbeat secret.content`);
   - no module output contains the string `mock-token`.
-- [ ] T024 [P] [US4] In the same file, add run `secret_name_must_be_pons`: `secret_name = "server-heartbeat"` with `expect_failures = [var.secret_name]`.
-- [ ] T025 [P] [US4] In `stacks/prod/tests/prod.tftest.hcl`, add run `heartbeat_handover`. It asserts `output.monitoring_heartbeat_secret_id` is set, and that no prod output contains the mocked address's token.
+- [X] T024 [P] [US4] In the same file, add run `secret_name_must_be_pons`: `secret_name = "server-heartbeat"` with `expect_failures = [var.secret_name]`.
+- [X] T025 [P] [US4] In `stacks/prod/tests/prod.tftest.hcl`, add run `heartbeat_handover`. It asserts `output.monitoring_heartbeat_secret_id` is set, and that no prod output contains the mocked address's token.
 
 ### Implementation for User Story 4
 
-- [ ] T026 [US4] In `modules/heartbeat/main.tf`, add `resource "oci_vault_secret" "this"`, modelled on `modules/access/main.tf`'s `ci` secret:
+- [X] T026 [US4] In `modules/heartbeat/main.tf`, add `resource "oci_vault_secret" "this"`, modelled on `modules/access/main.tf`'s `ci` secret:
   - `compartment_id`, `vault_id` and `key_id` from `var.vault`;
   - `secret_name = var.secret_name`;
   - description naming runbook `monitoring-silent`;
@@ -168,7 +168,7 @@ those settings.
   The prod stack writes it (data-model.md `Heartbeat secret.writer`).
 
   Add output `secret_id`. Do **not** output `url` (data-model.md `Heartbeat.url`; research R2).
-- [ ] T027 [US4] Add output `monitoring_heartbeat_secret_id` (data-model.md `Heartbeat secret.id`) to `stacks/prod/outputs.tf`, described as "Vault secret id of the outside heartbeat address (pons-betterstack-heartbeat); pons reads the value with its own credential (spec 009)." T023–T025 pass.
+- [X] T027 [US4] Add output `monitoring_heartbeat_secret_id` (data-model.md `Heartbeat secret.id`) to `stacks/prod/outputs.tf`, described as "Vault secret id of the outside heartbeat address (pons-betterstack-heartbeat); pons reads the value with its own credential (spec 009)." T023–T025 pass.
 
 **Checkpoint**: the address reaches the vault, and no output carries it.
 
@@ -180,8 +180,8 @@ those settings.
 
 **Independent Test**: `scripts/run-tests.sh` passes. Changing period, grace or the pause in code makes a test fail.
 
-- [ ] T028 [US5] Confirm `scripts/run-tests.sh` finds `modules/heartbeat/tests`. Add it if the script lists roots explicitly. Run the whole suite with no cloud credentials set; all runs pass.
-- [ ] T029 [US5] As a mutation check, set `grace` to 300 in `modules/heartbeat/main.tf`, then `paused` to `false`, then output `url`. Confirm T010, T016 and T023 fail in turn, then revert each change. Note the result in the PR 2 body.
+- [X] T028 [US5] Confirm `scripts/run-tests.sh` finds `modules/heartbeat/tests`. Add it if the script lists roots explicitly. Run the whole suite with no cloud credentials set; all runs pass.
+- [X] T029 [US5] As a mutation check, set `grace` to 300 in `modules/heartbeat/main.tf`, then `paused` to `false`, then output `url`. Confirm T010, T016 and T023 fail in turn, then revert each change. Note the result in the PR 2 body. Done: each break fails its test. Because a test can only check the outputs it names, `scripts/tests/heartbeat-address.test.sh` was added: it fails if any output in `modules/heartbeat` or `stacks/prod` carries `.url` or the whole heartbeat.
 
 **Checkpoint**: FR-002, FR-004, FR-005, FR-006 and FR-009 are each guarded by a failing-when-broken test.
 
@@ -189,10 +189,10 @@ those settings.
 
 ## Phase 8: Polish, PR 2 and owner steps
 
-- [ ] T030 [P] Generate `modules/heartbeat/README.md` with `terraform-docs markdown table --output-file README.md modules/heartbeat`. Add a top section: purpose, never outputs the address, rotation through `apply.yml replace` (research R6). Regenerate `stacks/prod/README.md`.
-- [ ] T031 [P] Update `terra Infrastructure Repository Build Guide.md`. The "Outside uptime and heartbeat check" row: 60 s period, alert at 5 minutes of silence, created paused, the address in `prod-vault` as `pons-betterstack-heartbeat` (not a sensitive output), status page deferred until there are users. Handover table: the URL becomes `monitoring_heartbeat_secret_id`. Link spec 009 from the build order.
-- [ ] T032 [P] Update `CLAUDE.md`: in "Current state", add spec 009 in code (`modules/heartbeat`, `stacks/prod/heartbeat.tf`, paused, `pons-betterstack-heartbeat`, owner steps PR 1/PR 2 applies, proofs, PR 3 switch-on; linked pons work is Alertmanager's watchdog route). Under Planned architecture, change "Better Stack heartbeat URL" in the outputs list to the secret id.
-- [ ] T033 [P] Create `docs/proofs/0009-monitoring-heartbeat.md` in the format of `docs/proofs/0007-prod-media-storage.md`: part 1, rows for quickstart §2.1–2.6; part 2, rows for quickstart §3.1–3.3. Leave the Result columns empty.
+- [X] T030 [P] Generate `modules/heartbeat/README.md` with `terraform-docs markdown table --output-file README.md modules/heartbeat`. Add a top section: purpose, never outputs the address, rotation through `apply.yml replace` (research R6). Regenerate `stacks/prod/README.md`.
+- [X] T031 [P] Update `terra Infrastructure Repository Build Guide.md`. The "Outside uptime and heartbeat check" row: 60 s period, alert at 5 minutes of silence, created paused, the address in `prod-vault` as `pons-betterstack-heartbeat` (not a sensitive output), status page deferred until there are users. Handover table: the URL becomes `monitoring_heartbeat_secret_id`. Link spec 009 from the build order.
+- [X] T032 [P] Update `CLAUDE.md`: in "Current state", add spec 009 in code (`modules/heartbeat`, `stacks/prod/heartbeat.tf`, paused, `pons-betterstack-heartbeat`, owner steps PR 1/PR 2 applies, proofs, PR 3 switch-on; linked pons work is Alertmanager's watchdog route). Under Planned architecture, change "Better Stack heartbeat URL" in the outputs list to the secret id.
+- [X] T033 [P] Create `docs/proofs/0009-monitoring-heartbeat.md` in the format of `docs/proofs/0007-prod-media-storage.md`: part 1, rows for quickstart §2.1–2.6; part 2, rows for quickstart §3.1–3.3. Leave the Result columns empty.
 - [ ] T034 Run `pre-commit run --all-files`, `scripts/run-tests.sh` and `terraform -chdir=stacks/prod plan` where credentials allow. Expect `2 to add, 0 to change, 0 to destroy`, and the address not in the plan text (quickstart §2.1).
 - [ ] T035 Open PR 2, titled "Add the paused outside heartbeat for prod monitoring (no spend)". Body:
   - counts `2/0/0`;
