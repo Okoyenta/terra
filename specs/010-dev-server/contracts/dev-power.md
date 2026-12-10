@@ -6,7 +6,7 @@
 |---|---|
 | Triggers | `workflow_dispatch` input `action` ∈ {`start`, `stop`}; `schedule: "0 22 * * *"` ⇒ `stop` |
 | Branch | `main` only (environment `dev-operator` accepts only `main`) |
-| Environment / credential | `dev-operator`; no other secret, no Cloudflare or Terraform credential |
+| Environment / credential | `dev-operator`; no other secret, no Cloudflare or Terraform credential. The environment also holds the variable `DEV_COMPARTMENT_ID` (OCID of `ai/dev`, not secret): `dev-operator` cannot list compartments |
 | Concurrency | `group: tfstate-dev`, `cancel-in-progress: false` (shared with `apply.yml` for dev) |
 | Permissions | `contents: read` |
 | Steps | checkout → OCI CLI config from the environment (`scripts/ci-oci-config.sh`) → `scripts/dev-power.sh "$ACTION"` → job summary |
@@ -15,10 +15,12 @@
 
 ## `scripts/dev-power.sh <start|stop>`
 
-Environment: an OCI CLI profile; `DEV_COMPARTMENT` name path `ai/dev` resolved by name;
-optional `GITHUB_RUN_URL` for the suppression description.
+Environment: an OCI CLI profile (`OCI_CLI_PROFILE`, default `CI`); `DEV_COMPARTMENT_ID`, the OCID of
+`ai/dev` (given, because `dev-operator` has no right to list compartments); optional
+`GITHUB_RUN_URL` for the suppression description. Test hooks: `OCI_BIN`, `DEV_POWER_NOW`,
+`DEV_POWER_POLL_SECONDS`.
 
-1. Resolve `ai/dev`; list instances with display name `dev-dev`, tag `env=dev`, not `TERMINATED`.
+1. In `DEV_COMPARTMENT_ID`, list instances with display name `dev-dev`, tag `env=dev`, not `TERMINATED`.
    Exactly one, else exit 2 ("expected one dev-dev instance, found N").
 2. Find alarm `dev-dev-down` in `ai/dev`; exactly one, else exit 2.
 3. `stop`:
@@ -37,8 +39,11 @@ optional `GITHUB_RUN_URL` for the suppression description.
 6. Exit codes: 0 done or no-op; 1 OCI call failed; 2 not exactly one instance or alarm; 3 capacity.
 
 Used also by `apply.yml` after a dev apply that creates or replaces the instance (research R2):
-`scripts/dev-power.sh stop` with the apply job's credential, after `scripts/dev-first-boot.sh`
-waits (max 20 min) for the dev tunnel to be healthy.
+`scripts/dev-first-boot.sh <actions> <tunnel id>`: `<actions>` is the saved plan's action list for
+the dev instance (only the list is extracted; the plan's JSON holds secret values and is never
+written out). On `create` it waits (max 20 min) for the dev tunnel to be healthy, then runs
+`scripts/dev-power.sh stop` with the apply job's credential; the compartment and tunnel come from
+the dev outputs `compartment_id` and `tunnel_ids`.
 
 ## `apply.yml` and others
 

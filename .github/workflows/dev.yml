@@ -1,0 +1,95 @@
+# The dev buttons (spec 010 US1, US3, US5; contracts/dev-power.md). The owner starts or stops the dev
+# server by hand from `main`, and a scheduled run stops it every night at 22:00 UTC (clarification
+# Q1). The run holds only the dev-operator credential: power actions on dev instances and the
+# suppression on dev's down alarm, nothing else (spec 001 FR-014 as amended by spec 010; FR-011). No
+# Terraform runs here: the running state is never configuration (constitution I, research R1).
+# A failed run fails visibly; GitHub notifies the actor, or the schedule's last editor (runbook
+# dev-power-failed).
+name: dev
+
+run-name: dev ${{ inputs.action || 'stop (nightly)' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: start or stop the dev server
+        type: choice
+        options: [start, stop]
+        required: true
+  schedule:
+    - cron: "0 22 * * *" # 22:00 UTC every night: stop (spec 010 FR-010)
+
+permissions:
+  contents: read
+
+# Shared with apply.yml for dev: start, stop, the nightly stop and dev applies never overlap.
+concurrency:
+  group: tfstate-dev
+  cancel-in-progress: false
+
+jobs:
+  power:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Accepts `main` only; holds the dev-operator key and the (non-secret) ai/dev compartment OCID.
+    environment: dev-operator
+    env:
+      ACTION: ${{ inputs.action || 'stop' }}
+      DEV_COMPARTMENT_ID: ${{ vars.DEV_COMPARTMENT_ID }}
+      OCI_CLI_PROFILE: CI
+      GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install OCI CLI
+        run: pip install --quiet "oci-cli==3.*"
+
+      - name: OCI credentials
+        run: scripts/ci-oci-config.sh
+        env:
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+          OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
+
+      - name: Check the compartment is set
+        run: |
+          if [[ "$DEV_COMPARTMENT_ID" != ocid1.compartment.* ]]; then
+            echo "::error::Set the variable DEV_COMPARTMENT_ID on the dev-operator environment to the OCID of ai/dev (bootstrap output compartment_ids.dev; runbook dev-power)."
+            exit 1
+          fi
+
+      - name: Start or stop dev
+        id: power
+        run: |
+          set -o pipefail
+          scripts/dev-power.sh "$ACTION" | tee "$RUNNER_TEMP/power.txt"
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### dev ${ACTION}"
+            echo
+            if [[ -s "$RUNNER_TEMP/power.txt" ]]; then sed 's/^/- /' "$RUNNER_TEMP/power.txt"; fi
+            if [[ "${{ steps.power.outcome }}" == success && "$ACTION" == start ]]; then
+              echo
+              echo "- Coding interface: https://code.appliedintelligent.com (Cloudflare login)"
+              echo "- SSH: ssh-dev.appliedintelligent.com (cloudflared access ssh)"
+              echo "- dev stops by itself at 22:00 UTC; press stop when done."
+            fi
+            if [[ "${{ steps.power.outcome }}" == failure ]]; then
+              echo
+              echo "**Failed**: see the log above and docs/runbook.md#dev-power-failed."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/oci_api_key.pem" "$HOME/.oci/config"

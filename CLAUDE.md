@@ -68,7 +68,19 @@ only in the prod vault as `pons-betterstack-heartbeat` (bootstrap lets pons read
 `monitoring_heartbeat_secret_id`, and `scripts/tests/heartbeat-address.test.sh` fails if an output
 carries it. Owner steps: the bootstrap apply, the prod apply, the proofs
 (`docs/proofs/0009-monitoring-heartbeat.md`), then PR 3 setting `monitoring_heartbeat_enabled =
-true` once signals arrive. Linked pons work: Alertmanager's watchdog route to the address. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
+true` once signals arrive. Linked pons work: Alertmanager's watchdog route to the address. Spec 010
+(`specs/010-dev-server`) is in code in three PRs: PR 1 (bootstrap: `dev-operator` may update dev
+alarms, except create/delete/move, to suppress `dev-dev-down`; pons reads `pons-access-ci` in
+`ai:dev`), PR 2 (global accepts `ssh-dev` and `code` as dev's), PR 3 (`stacks/dev`: prod's modules
+unchanged, VCN 10.30.0.0/16 with its own NAT, server `dev-dev` 1 core/6 GB/50 GB, tunnel with
+`ssh-dev` and `code.appliedintelligent.com` behind Access, `dev-alerts`; `dev.yml` start/stop
+buttons and the 22:00 UTC stop through `scripts/dev-power.sh` with the `dev-operator` credential;
+`apply.yml` stops a newly created dev server after its first boot via `scripts/dev-first-boot.sh`;
+`drift.yml` plans dev). dev is **stopped by default** and its running state is never configuration
+(the server module never sets `state`). Cost 0 USD. Owner steps: the bootstrap and global applies,
+the `DEV_COMPARTMENT_ID` variable on the `dev-operator` environment, the dev apply, the proofs
+(`docs/proofs/0010-dev-server.md`). Linked pons work: the `dev` role serving T3 Code on the port in
+`stacks/dev/servers.tf`. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the
 guide's "Build order" section, each milestone through Spec Kit:

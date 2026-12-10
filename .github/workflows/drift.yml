@@ -22,8 +22,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Constitution I: the weekly check plans global and prod (prod added by spec 003).
-        root: [global, prod]
+        # Constitution I: the weekly check plans global and prod (prod added by spec 003), and dev
+        # (spec 010 FR-014): its running state is never configuration, so it never shows here.
+        root: [global, prod, dev]
     # Read-only credentials only, as for pull-request plans.
     environment: everyday-plan
     concurrency:
