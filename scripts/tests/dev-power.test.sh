@@ -174,5 +174,14 @@ check "dev.yml uses only the dev-operator environment" bash -c "[[ '$envs' == 'd
 check "dev.yml reads no repository secret outside its environment" bash -c "! grep -qE 'secrets\.(CLOUDFLARE|TF_|OCI_CI|BETTERUPTIME)' $repo/.github/workflows/dev.yml"
 check "dev.yml stops dev at 22:00 UTC" grep -qE "cron: *\"0 22 \* \* \*\"" "$repo/.github/workflows/dev.yml"
 
+# The workflows run these scripts directly: they must be committed executable (a Windows checkout
+# drops the bit; the first dev apply failed with "Permission denied", 2026-12-11).
+if git -C "$repo" rev-parse --git-dir >/dev/null 2>&1; then
+  for s in scripts/dev-power.sh scripts/dev-first-boot.sh; do
+    out="$(git -C "$repo" ls-files -s "$s")"
+    check "$s is committed executable" grep -q '^100755 ' <<<"$out"
+  done
+fi
+
 echo "dev-power: $passed passed, $failed failed"
 (( failed == 0 ))
