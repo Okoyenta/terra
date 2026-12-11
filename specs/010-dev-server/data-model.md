@@ -35,7 +35,8 @@ created and deleted by `scripts/dev-power.sh`.
 | `server_private_ips` | `{ dev = "10.30.1.x" }` |
 | `inventory_tags` | `{ env = "dev", stack = "dev", managed_by = "terra" }` |
 | `ssh_hostnames` | `{ dev = "ssh-dev.appliedintelligent.com" }` |
-| `code_hostname` | `code.appliedintelligent.com` |
+| `code_hostname` | `code.appliedintelligent.com` (T3 Code) |
+| `vscode_hostname` | `vscode.appliedintelligent.com` (VS Code, code-server) |
 | `tunnel_token_secret_ids` | `{ dev = <secret OCID> }` (id only) |
 | `access_ci_secret_id` | `pons-access-ci` OCID (id only) |
 | `alert_topic_id` | `dev-alerts` OCID |

@@ -75,7 +75,7 @@ terra/
 │   ├── prod/                  # VCN, prod servers, MySQL, Tunnel, prod DNS records
 │   │   └── (same files)
 │   └── uat/                   # throwaway server for infra tests
-│   └── dev/                   # T3 Code server
+│   └── dev/                   # T3 Code and VS Code (code-server) server
 │       └── (same files)
 ├── modules/
 │   ├── network/
@@ -166,7 +166,7 @@ Four stacks, applied in order: `global` first, then `prod`, and `uat` only when 
 | **global** | OCI budget with four alert rules; Cloudflare zones and records for every domain, plus zone settings (always HTTPS, minimum TLS 1.2); registration settings verified, not written; R2 buckets `ai-backups-prod` and `ai-backups-staging`; Pages projects for the company site and blogs | Rarely | CI after approval |
 | **prod** | VCN `prod`, private app and data subnets, NAT and service gateways, security rules; servers `app` and `workers`; MySQL HeatWave DB system (main database); OCI Object Storage buckets ai-media-prod and ai-media-staging; Cloudflare Tunnel with routes and DNS records for `appliedintelligent.com`, `staging.appliedintelligent.com` and app subdomains | When servers are added or resized | CI after approval |
 | **uat** | VCN `uat` (separate from prod), one private subnet with its own NAT gateway (tenancy NAT limit 3), one A1 server built with prod's modules. The uat tunnel, `ssh-uat` behind Access, its tokens and the `uat-alerts` topic are permanent and live in `stacks/global/uat.tf` (spec 005) | Created and destroyed per test | The UAT workflow |
-| **dev** | VCN dev (10.30.0.0/16, separate from prod, no route to the prod databases), one private subnet with a NAT gateway, one A1 server (1 core, 6 GB, 47 GB) for T3 Code and coding agents, its tunnel, and Access apps for ssh-dev and code.appliedintelligent.com | Rarely; the server can be stopped when idle | CI after approval |
+| **dev** | VCN dev (10.30.0.0/16, separate from prod, no route to the prod databases), one private subnet with its own NAT gateway, one A1 server (1 core, 6 GB, 50 GB) for T3 Code, VS Code in the browser (code-server) and coding agents, its tunnel, and Access apps for ssh-dev, code.appliedintelligent.com and vscode.appliedintelligent.com (spec 010) | Rarely; the server is stopped by default: start/stop buttons in the `dev` workflow and a nightly stop at 22:00 UTC, never drift | CI after approval |
 
 Why staging is in `prod`: staging is not separate infrastructure, it is a second Compose project on the prod servers. terra only adds its DNS record; everything else about staging belongs to pons.
 
@@ -296,7 +296,7 @@ Visitors reach the app server only through the Tunnel; you and GitHub Actions re
 | prod data subnet (private) | 10.10.2.0/24 | `workers`, MySQL HeatWave |
 | uat VCN | 10.20.0.0/16 | The throwaway UAT server; outbound through its own NAT gateway (the NAT limit is raised to 3, spec 005) |
 | uat subnet (private) | 10.20.1.0/24 | `uat` server |
-| dev VCN, one private subnet | 10.30.0.0/16, subnet 10.30.1.0/24 | dev server; outbound path decided in the dev brief (one NAT gateway per region); no peering to prod |
+| dev VCN, one private subnet | 10.30.0.0/16, subnet 10.30.1.0/24 | dev server; its own NAT gateway (one per VCN works, settled 2026-12-08); no peering to prod |
 
 **Network security groups**
 
@@ -339,7 +339,7 @@ terra refuses a plan that would leave the free allowance, so a typo in `servers`
 | MySQL HeatWave free systems | 1 per tenancy, home region, 50 GB fixed storage | OCI Always Free |
 | Object Storage | 20 GB total (media buckets plus Terraform state) | OCI Always Free |
 
-**Every server uses the A1 shape, and the free hours are shared.** Oracle counts free A1 hours across the whole tenancy, not per server. Beyond the free amount, A1 costs [$0.01 per OCPU-hour and $0.0015 per GB-hour](https://www.oracle.com/il/cloud/compute/arm/). With `app`, `workers` and an always-on `dev`, A1 use is 3 cores and 18 GB: 1 core and 6 GB over today's free 2 cores and 12 GB, about $14 a month. If 4 cores and 24 GB is confirmed free, all of it, including `dev` and UAT runs, fits inside the free allowance. Because each stack's check can only see its own servers, the tenancy budget alert is the real guard.
+**Every server uses the A1 shape, and the free hours are shared.** Oracle counts free A1 hours across the whole tenancy, not per server. Beyond the free amount, A1 costs [$0.01 per OCPU-hour and $0.0015 per GB-hour](https://www.oracle.com/il/cloud/compute/arm/). The free allowance is 4 cores, 24 GB and 200 GB (owner's ruling, 2026-12-08): `app`, `workers`, `dev` and a UAT run together use exactly 4 cores and 24 GB, so `dev` costs nothing (spec 010). It is stopped by default anyway, so it never holds the allowance's headroom while unused. Because each stack's check can only see its own servers, the tenancy budget alert is the real guard.
 
 **Server sizes.** Every server uses shape `VM.Standard.A1.Flex` (Ampere Arm) with Ubuntu 24.04 aarch64. Cores and memory come in whole steps and can be changed later with a reboot; boot volumes can grow but never shrink.
 
@@ -347,7 +347,7 @@ terra refuses a plan that would leave the free allowance, so a typo in `servers`
 | --- | --- | --- | --- | --- | --- |
 | `app` (apps prod + staging, Caddy, Keycloak, Kill Bill, cloudflared) | A1 | 1 core, 6 GB | 50 GB | free | free |
 | `workers` (agents, jobs, PostgreSQL for AI, monitoring) | A1 | 1 core, 6 GB | 100 GB | free | free |
-| `dev` (T3 Code and coding agents) | A1 | 1 core, 6 GB | 50 GB | about $14 a month if always on; less if stopped when idle | free |
+| `dev` (T3 Code, VS Code in the browser, coding agents) | A1 | 1 core, 6 GB | 50 GB | free within the 4-core/24 GB allowance (spec 010); stopped by default | free |
 | `uat` (temporary) | A1 | 1 core, 6 GB | 50 GB | free within the 4-core/24 GB allowance (spec 005) | free |
 | MySQL HeatWave (managed, main database) | managed | 8 GB memory, 50 GB storage | n/a | free | free |
 | **A1 total** |  | 3 cores, 18 GB (4 cores, 24 GB while UAT runs) | 194 of 200 GB free |  |  |
@@ -539,9 +539,9 @@ Eight milestones, each ending with something you can see working. Tick them off 
 - [ ] **8b. Monitoring heartbeat.** An outside Better Stack heartbeat for Alertmanager, created paused and switched on once pons sends signals (spec `specs/009-monitoring-heartbeat`).
 
   Done when: with the heartbeat on, stopping Alertmanager for over 5 minutes emails the owner, and it resolves when Alertmanager is back.
-- [ ] **9. Dev stack (when you want T3 Code).** `stacks/dev`: its own network, one A1 server, tunnel and Access apps; pons adds a `dev` role (Node, git, agent CLIs, T3 Code).
+- [ ] **9. Dev stack (when you want T3 Code).** `stacks/dev` (spec 010): its own network and NAT gateway, one A1 server stopped by default, tunnel and Access apps; the `dev` workflow starts and stops it, and stops it every night at 22:00 UTC; pons adds a `dev` role (Node, git, agent CLIs, T3 Code).
 
-  Done when: `code.appliedintelligent.com` opens T3 Code after the Cloudflare login, and the dev server cannot reach MySQL or the prod servers.
+  Done when: `code.appliedintelligent.com` opens T3 Code and `vscode.appliedintelligent.com` opens VS Code (code-server) after the Cloudflare login, and the dev server cannot reach MySQL or the prod servers.
 
 After milestone 5 you can start pons in parallel, since it only needs a reachable server. Create `workers` in milestone 5 alongside `app`: both are entries in the `servers` map.
 

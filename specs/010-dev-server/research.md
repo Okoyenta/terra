@@ -100,9 +100,10 @@ The module's `down` alarm is `CpuUtilization[1m].absent()` for 5 minutes, which 
   - `modules/access` with `env = "dev"`: policies `dev-people` and `dev-ci`, the `dev-ci` service
     token stored as `pons-access-ci` in the dev vault, and its expiry alert;
   - `modules/tunnel` for role `dev` with routes `ssh-dev` → `ssh://localhost:22`
-    (`people-and-ci`) and `code` → the coding interface's local port (`people`), and
+    (`people-and-ci`), `code` → T3 Code's local port and `vscode` → code-server's (both `people`), and
     `alert_on_down = false` (FR-016).
-- The interface's port is a route value in `servers.tf`, `http://localhost:3773` by default
+- Each interface's port is a route value in `servers.tf`: T3 Code `http://localhost:3773`, VS Code
+  (code-server, added 2026-12-11) `http://localhost:8080`, code-server's default; T3 Code's port
   (**verify** against pons's `dev` role before PR 3 merges); changing it later is a linked pons
   change.
 - **Rejected**: permanent pieces in global as uat does. uat needs that because its runs hold no

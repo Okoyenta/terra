@@ -5,7 +5,9 @@
 # unless the counts match exactly (FR-024, FR-025). For prod, the apply survives OCI running out of
 # Arm capacity: scripts/capacity-retry.sh re-plans in the next availability domain, at most 3
 # attempts, and applies only inside the reviewed counts (spec 004 research R7). prod also accepts
-# `replace` for credential rotation, for two addresses only (spec 004 research R5, R8).
+# `replace` for credential rotation, for two addresses only (spec 004 research R5, R8). dev (spec 010)
+# is applied like prod; after an apply that creates or replaces the dev server, the job waits for
+# its first boot and stops it, because dev is stopped by default (research R2).
 name: apply
 
 on:
@@ -14,7 +16,7 @@ on:
       root:
         description: Root to apply
         type: choice
-        options: [bootstrap, global, prod]
+        options: [bootstrap, global, prod, dev]
       reviewed_plan:
         description: "Counts from the plan you reviewed on the PR, exactly: 'N to import, N to add, N to change, N to destroy'"
         type: string
@@ -100,8 +102,8 @@ jobs:
             # that rotate without a code change (a tunnel secret, the CI Access token). Nothing else.
             ok=0
             if [[ "$ROOT_DIR" == "bootstrap" && "$addr" =~ ^module\.[a-z_]+(\[\"[a-z0-9-]+\"\])?(\.module\.[a-z_]+)?\.[a-z_]+\.[a-z_]+(\[[0-9]+\])?$ ]]; then ok=1; fi
-            if [[ "$ROOT_DIR" == "stacks/prod" && "$addr" =~ ^module\.tunnel\[\"[a-z][a-z0-9-]*\"\]\.random_bytes\.secret$ ]]; then ok=1; fi
-            if [[ "$ROOT_DIR" == "stacks/prod" && "$addr" =~ ^module\.access\.cloudflare_zero_trust_access_service_token\.ci$ ]]; then ok=1; fi
+            if [[ "$ROOT_DIR" =~ ^stacks/(prod|dev)$ && "$addr" =~ ^module\.tunnel\[\"[a-z][a-z0-9-]*\"\]\.random_bytes\.secret$ ]]; then ok=1; fi
+            if [[ "$ROOT_DIR" =~ ^stacks/(prod|dev)$ && "$addr" =~ ^module\.access\.cloudflare_zero_trust_access_service_token\.ci$ ]]; then ok=1; fi
             # global: the two permanent uat credentials (spec 005; runbook tunnel- and access-token-rotate).
             if [[ "$ROOT_DIR" == "stacks/global" && "$addr" =~ ^module\.uat_tunnel\.random_bytes\.secret$ ]]; then ok=1; fi
             if [[ "$ROOT_DIR" == "stacks/global" && "$addr" =~ ^module\.uat_access\.cloudflare_zero_trust_access_service_token\.ci$ ]]; then ok=1; fi
@@ -133,18 +135,51 @@ jobs:
             echo "::error::Plan differs from the one you reviewed (reviewed: '$want', now: '$now'). Nothing applied."; exit 1
           fi
 
+      # dev: does this plan create or replace the server? Only the action list is kept: the plan's
+      # JSON holds secret values and is never written out (spec 010 research R2).
+      - name: dev server actions
+        if: env.NOTHING_TO_APPLY != '1' && inputs.root == 'dev'
+        run: |
+          actions="$(terraform -chdir="$ROOT_DIR" show -json tfplan |
+            jq -r '[.resource_changes[]? | select(.address == "module.server[\"dev\"].oci_core_instance.this") | .change.actions[]] | join(",")')"
+          echo "DEV_SERVER_ACTIONS=$actions" >> "$GITHUB_ENV"
+          echo "dev server actions in this plan: ${actions:-none}"
+
       # Applies exactly the saved plan; no -auto-approve on a fresh plan, never -target or -lock=false.
-      # prod retries on out-of-capacity within the reviewed counts (scripts/capacity-retry.sh).
+      # prod and dev retry on out-of-capacity within the reviewed counts (scripts/capacity-retry.sh).
       - name: apply
         if: env.NOTHING_TO_APPLY != '1'
         env:
           REVIEWED: ${{ inputs.reviewed_plan }}
         run: |
-          if [[ "$ROOT_DIR" == "stacks/prod" ]]; then
+          if [[ "$ROOT_DIR" == "stacks/prod" || "$ROOT_DIR" == "stacks/dev" ]]; then
             bash scripts/capacity-retry.sh run "$ROOT_DIR" "$REVIEWED"
           else
             terraform -chdir="$ROOT_DIR" apply -input=false -no-color -lock-timeout=5m tfplan
           fi
+
+      # dev is stopped by default (spec 010 FR-008): a new server is stopped once its first boot has
+      # brought its tunnel up, and its down alarm is suppressed first (research R2, R3).
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: env.NOTHING_TO_APPLY != '1' && inputs.root == 'dev' && contains(env.DEV_SERVER_ACTIONS, 'create')
+        with:
+          python-version: "3.12"
+
+      - name: Install OCI CLI (dev)
+        if: env.NOTHING_TO_APPLY != '1' && inputs.root == 'dev' && contains(env.DEV_SERVER_ACTIONS, 'create')
+        run: pip install --quiet "oci-cli==3.*"
+
+      - name: Stop the new dev server after its first boot
+        if: env.NOTHING_TO_APPLY != '1' && inputs.root == 'dev' && contains(env.DEV_SERVER_ACTIONS, 'create')
+        env:
+          OCI_CLI_PROFILE: CI
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.TF_VAR_CLOUDFLARE_ACCOUNT_ID }}
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          DEV_COMPARTMENT_ID="$(terraform -chdir="$ROOT_DIR" output -raw compartment_id)"
+          tunnel_id="$(terraform -chdir="$ROOT_DIR" output -json tunnel_ids | jq -r '.dev')"
+          export DEV_COMPARTMENT_ID
+          bash scripts/dev-first-boot.sh "$DEV_SERVER_ACTIONS" "$tunnel_id"
 
       - name: Remove credentials and plan
         if: always()

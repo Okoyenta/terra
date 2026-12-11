@@ -197,6 +197,13 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
 - **uat**: `uat-uat-down` alarms come from a throwaway uat server and arrive on the low-priority
   `uat-alerts` topic (spec 005 FR-013). Check whether a uat run is going (the `uat` workflow); if
   none is, ignore it, the reaper will remove any leftover. Never act on prod for a uat alarm.
+- **dev**: `dev-dev-down` arrives on the low-priority `dev-alerts` topic (spec 010 FR-015). A stop
+  by the `dev` workflow or the 22:00 UTC run suppresses the alarm first, so this email means dev
+  stopped or hung **without** the button: an OS crash, `poweroff` on the server, OCI maintenance, or
+  a start whose server never reported. Read the instance state (compartment `ai/dev`); if it is
+  stopped and you do not need it, press **stop** in the `dev` workflow to restore the suppression
+  (it changes nothing else). If it is running and hung, reach it through `ssh-dev` or bastion.
+  Never act on prod for a dev alarm.
 
 ## server-cpu
 
@@ -209,6 +216,8 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
 - **uat**: `uat-uat-cpu` alarms come from a throwaway uat server and arrive on the low-priority
   `uat-alerts` topic (spec 005 FR-013). Check whether a uat run is going (the `uat` workflow); if
   none is, ignore it, the reaper will remove any leftover. Never act on prod for a uat alarm.
+- **dev**: `dev-dev-cpu` arrives on the low-priority `dev-alerts` topic while dev runs: usually a
+  coding agent working hard. Check it over `ssh-dev`; stop dev if it is runaway. Never act on prod.
 
 ## server-memory
 
@@ -220,6 +229,9 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
 - **uat**: `uat-uat-memory` alarms come from a throwaway uat server and arrive on the low-priority
   `uat-alerts` topic (spec 005 FR-013). Check whether a uat run is going (the `uat` workflow); if
   none is, ignore it, the reaper will remove any leftover. Never act on prod for a uat alarm.
+- **dev**: `dev-dev-memory` arrives on the low-priority `dev-alerts` topic while dev runs: usually a
+  coding agent or its tools using too much memory. Check it over `ssh-dev`; stop dev if it is
+  runaway. Never act on prod.
 
 ## tunnel-down
 
@@ -566,3 +578,49 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   4. Only if that fails: delete them in the OCI Console, compartment `ai/uat` only (instances first,
      then the VCN and its gateways), and record the date and why here (constitution I exception
      record). Never touch `uat-vault`, its key, the secrets or `uat-alerts`: they are global's.
+
+## dev-power
+
+How the dev server is started and stopped (spec 010). It is **stopped by default**.
+
+- **Start**: Actions, `dev`, Run workflow from `main`, action `start`. The run ends with dev running
+  and lists `https://vscode.appliedintelligent.com` (VS Code), `https://code.appliedintelligent.com`
+  (T3 Code) and `ssh-dev.appliedintelligent.com`; all ask
+  for the Cloudflare login.
+- **Stop**: the same with action `stop`, when you are done. Every night at 22:00 UTC a scheduled run
+  stops dev anyway; to keep working, press start again (there is no way to skip the nightly stop).
+  Unsaved work in an editor on the server can be lost at the nightly stop.
+- **Credential**: the `dev-operator` key in the `dev-operator` environment (accepts `main` only). It
+  can start and stop dev instances and update dev alarms, nothing else (spec 001 FR-014 as amended).
+  The environment also holds the variable `DEV_COMPARTMENT_ID`, the OCID of `ai/dev`
+  (`terraform -chdir=stacks/dev output -raw compartment_id`, or bootstrap's `compartment_ids.dev`);
+  it is not a secret.
+- **Quiet stops**: before stopping, the script suppresses the `dev-dev-down` alarm for 89 days (OCI
+  allows at most 90); the nightly run renews it while dev stays stopped. A start replaces it with a
+  15-minute suppression while the agent's first metrics arrive. The alarm itself never changes, so
+  drift stays clean. Suppressions are visible in the OCI Console under the alarm; do not edit them.
+- **Never drift**: plans and applies never start or stop dev; the weekly drift check plans dev and a
+  running or stopped server never shows. A dev apply that creates or replaces the server stops it
+  once its first boot has brought the tunnel up.
+- **Cost**: 0 USD within the 4-core, 24 GB and 200 GB free allowance (spec 010 clarification Q2). If
+  the 1 USD budget alert fires, it is an incident: check the invoice for dev hours.
+
+## dev-power-failed
+
+- **When**: a `dev` run failed (GitHub emails whoever pressed the button, or the last editor of the
+  22:00 UTC schedule), or `apply.yml`'s step "Stop the new dev server after its first boot" failed.
+- **Means**: dev may be in the wrong state: running when it should be stopped (the nightly stop
+  failed), or not running when you wanted it.
+- **Do**:
+  1. Read the run's error. Exit 3, "no Arm capacity": OCI has no free A1 capacity right now; try
+     start again later. Exit 2, "expected one dev-dev instance" or "one dev-dev-down alarm": the dev
+     stack is not applied as expected; plan dev and compare with `main`.
+  2. "Set the variable DEV_COMPARTMENT_ID": add it to the `dev-operator` environment (see
+     `dev-power`).
+  3. Other OCI errors (authorisation, timeout): re-run the workflow once. If authorisation fails,
+     check the bootstrap rights for `dev-operator` with `scope-proof.yml`.
+  4. After the first-boot step failed with "tunnel not healthy": the server was stopped anyway;
+     follow `tunnel-down` after starting it.
+  5. If a nightly stop keeps failing, stop dev by button until it is fixed; the tenancy budget alert
+     is the backstop. GitHub disables scheduled workflows after 60 days without repository activity;
+     any push re-enables them.
