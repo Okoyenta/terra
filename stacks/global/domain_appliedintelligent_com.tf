@@ -26,6 +26,7 @@ locals {
       # Routed to the dev server's tunnel, created by the dev stack (spec 010 research R5, R6).
       "ssh-dev.appliedintelligent.com" = "dev"
       "code.appliedintelligent.com"    = "dev"
+      "vscode.appliedintelligent.com"  = "dev"
     }
     records = {
       "a-admin" = {
