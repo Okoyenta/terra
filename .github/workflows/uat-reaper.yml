@@ -75,7 +75,9 @@ jobs:
           {
             echo "### uat reaper: $decision"
             sed -n '2,$p' <<<"$result"
-            [[ -n "$listing" ]] && { echo '```'; echo "$listing"; echo '```'; }
+            # An `if`, not `[[ ]] &&`: as the last command, a false test failed the step whenever ai/uat
+            # was empty, i.e. every run with no uat (2026-12-09 to 12-11).
+            if [[ -n "$listing" ]]; then echo '```'; echo "$listing"; echo '```'; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: init
