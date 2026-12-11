@@ -591,7 +591,7 @@ How the dev server is started and stopped (spec 010). It is **stopped by default
   stops dev anyway; to keep working, press start again (there is no way to skip the nightly stop).
   Unsaved work in an editor on the server can be lost at the nightly stop.
 - **Credential**: the `dev-operator` key in the `dev-operator` environment (accepts `main` only). It
-  can start and stop dev instances and update dev alarms, nothing else (spec 001 FR-014 as amended).
+  can start and stop dev instances and manage dev alarms (never move them), nothing else (spec 001 FR-014 as amended).
   The environment also holds the variable `DEV_COMPARTMENT_ID`, the OCID of `ai/dev`
   (`terraform -chdir=stacks/dev output -raw compartment_id`, or bootstrap's `compartment_ids.dev`);
   it is not a secret.

@@ -179,11 +179,13 @@ locals {
       statements = [
         "Allow group GROUP to read instances in compartment ai:dev",
         "Allow group GROUP to use instances in compartment ai:dev where request.permission = 'INSTANCE_POWER_ACTIONS'",
-        # Alarm suppressions need ALARM_UPDATE, granted only by `manage alarms` (OCI Monitoring
-        # policy reference); Monitoring has no per-alarm condition, so this covers every dev alarm.
-        # Creating, deleting and moving alarms stay refused; a changed alarm shows in the weekly
-        # drift check (spec 010 research R3).
-        "Allow group GROUP to manage alarms in compartment ai:dev where all {request.permission != 'ALARM_CREATE', request.permission != 'ALARM_DELETE', request.permission != 'ALARM_MOVE'}",
+        # Alarm suppressions (spec 010 research R3). OCI's policy reference does not list
+        # CreateAlarmSuppression; with create and delete excluded it was refused (dev.yml run
+        # 48760533202, 2026-12-11), so only moving alarms out of ai:dev stays refused, and
+        # `read metrics` is added as OCI pairs it with `manage alarms`. Monitoring has no per-alarm
+        # condition: this covers every dev alarm; any changed alarm shows in the weekly drift check.
+        "Allow group GROUP to manage alarms in compartment ai:dev where request.permission != 'ALARM_MOVE'",
+        "Allow group GROUP to read metrics in compartment ai:dev",
       ]
     }
 
