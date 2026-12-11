@@ -51,7 +51,8 @@ variable "servers" {
     error_message = "subnet must be uat (the one uat subnet); check: ${join(", ", [for k, s in var.servers : k if s.subnet != "uat"])}."
   }
 
-  # --- Cost cap: a run costs what spec 005 states (1 core, 6 GB; disk up to 100 GB) --------------
+  # --- Cost cap: a run costs what spec 005 states (1 core, 6 GB, 50 GB disk) ----------------------
+  # 50 GB since 2026-12-10: app, workers, dev and a uat run at 50 GB each fill the free 200 GB.
 
   validation {
     condition     = sum(concat([0], [for s in values(var.servers) : s.ocpus])) <= 1 && sum(concat([0], [for s in values(var.servers) : s.memory_gb])) <= 6
@@ -59,7 +60,7 @@ variable "servers" {
   }
 
   validation {
-    condition     = sum(concat([0], [for s in values(var.servers) : s.boot_gb])) <= 100
-    error_message = "A uat run is capped at 100 GB of disk (enough to test workers' disk); a larger test needs a spec change."
+    condition     = sum(concat([0], [for s in values(var.servers) : s.boot_gb])) <= 50
+    error_message = "A uat run is capped at 50 GB of disk: with app, workers and dev at 50 GB each that fills the free 200 GB; a larger test needs a spec change."
   }
 }

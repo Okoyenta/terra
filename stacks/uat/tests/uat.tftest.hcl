@@ -261,17 +261,15 @@ run "rejects_another_subnet" {
   expect_failures = [var.servers]
 }
 
-run "accepts_workers_sized_disk" {
+run "rejects_a_disk_over_50_gb" {
   command = plan
 
   variables {
-    servers = { uat = { ocpus = 1, memory_gb = 6, boot_gb = 100, subnet = "uat" } }
+    servers = { uat = { ocpus = 1, memory_gb = 6, boot_gb = 51, subnet = "uat" } }
   }
 
-  assert {
-    condition     = module.server["uat"].settings.boot_gb == 100
-    error_message = "A 100 GB disk (workers' size) is allowed, to test workers-like changes (research R5)."
-  }
+  # 50 GB per server keeps app, workers, dev and a uat run within the free 200 GB (2026-12-10).
+  expect_failures = [var.servers]
 }
 
 # --- US2: isolation (FR-007, FR-008; constitution IV) -------------------------------------------

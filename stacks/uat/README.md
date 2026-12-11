@@ -12,8 +12,8 @@ can never change or read prod. Nothing reads its state.
   10.20.1.0/24; its own NAT gateway (the tenancy's NAT limit is 3: runbook `uat-nat-limit`); a
   service gateway; the emptied default security list; groups `internal`, `db-client`, `mysql`; a
   closed bastion.
-- **Server** (`modules/server`, `servers.tf`): `uat-uat`, 1 core, 6 GB, 50 GB disk (up to 100 GB to
-  test workers' disk), in `internal` only. Alarms `down`, `cpu`, `memory` go to the low-priority
+- **Server** (`modules/server`, `servers.tf`): `uat-uat`, 1 core, 6 GB, 50 GB disk (the cap: with app,
+  workers and dev at 50 GB each, a run fills the free 200 GB), in `internal` only. Alarms `down`, `cpu`, `memory` go to the low-priority
   `uat-alerts` topic. At first boot it reads `server-uat-tunnel-token` from `uat-vault` and joins
   the permanent uat tunnel.
 - Every resource is tagged `env = uat`, `stack = uat`, `created_at`; the server adds `role` and
