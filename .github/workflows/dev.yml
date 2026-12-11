@@ -39,6 +39,8 @@ jobs:
       ACTION: ${{ inputs.action || 'stop' }}
       DEV_COMPARTMENT_ID: ${{ vars.DEV_COMPARTMENT_ID }}
       OCI_CLI_PROFILE: CI
+      # The CLI warns on every call that the key file carries no OCI_API_KEY label; noise only.
+      SUPPRESS_LABEL_WARNING: "True"
       GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
