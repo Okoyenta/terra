@@ -40,8 +40,10 @@ The module's `down` alarm is `CpuUtilization[1m].absent()` for 5 minutes, which 
     89 days ahead (start and end must lie within 90 days of the current time), described "dev
     stopped by <run url>". A stop on an already-stopped dev renews it when under 30 days remain, so
     the nightly run keeps it alive.
-  - **start**: delete the standing suppressions on `dev-dev-down`, then create one ending 15 minutes
-    after the start, so the alarm does not fire while the agent's first samples arrive.
+  - **start**: start dev, keep the standing suppression for a 10-minute grace after it runs (the
+    agent's first samples), then delete it. (First designed as a 15-minute replacement created
+    before the old one was deleted; OCI allows one alarm-wide suppression per alarm and has no
+    update, found 2026-12-11, so replacements are delete-then-create.)
   - CPU and memory alarms need nothing: threshold queries do not fire on missing data.
   The alarm resource itself is unchanged, so Terraform sees no drift, and prod's alarms and the
   module are untouched. While dev runs, a hang, crash or unrequested stop raises `down` on

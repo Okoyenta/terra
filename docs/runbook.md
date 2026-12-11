@@ -596,8 +596,10 @@ How the dev server is started and stopped (spec 010). It is **stopped by default
   (`terraform -chdir=stacks/dev output -raw compartment_id`, or bootstrap's `compartment_ids.dev`);
   it is not a secret.
 - **Quiet stops**: before stopping, the script suppresses the `dev-dev-down` alarm for 89 days (OCI
-  allows at most 90); the nightly run renews it while dev stays stopped. A start replaces it with a
-  15-minute suppression while the agent's first metrics arrive. The alarm itself never changes, so
+  allows at most 90); the nightly run renews it while dev stays stopped. A start keeps it for 10 minutes after dev
+  runs, while the agent's first metrics arrive, then removes it. OCI allows one suppression per alarm
+  and cannot change one, so a renewal is delete-then-create: a gap of seconds in which a stray down
+  email is possible but unlikely. The alarm itself never changes, so
   drift stays clean. Suppressions are visible in the OCI Console under the alarm; do not edit them.
 - **Never drift**: plans and applies never start or stop dev; the weekly drift check plans dev and a
   running or stopped server never shows. A dev apply that creates or replaces the server stops it

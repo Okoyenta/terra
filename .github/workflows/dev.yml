@@ -31,7 +31,8 @@ concurrency:
 jobs:
   power:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 45: a start may settle (20 min), wait to run (15 min), then keep the 10-minute grace.
+    timeout-minutes: 45
     # Accepts `main` only; holds the dev-operator key and the (non-secret) ai/dev compartment OCID.
     environment: dev-operator
     env:

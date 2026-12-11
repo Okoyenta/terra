@@ -33,9 +33,15 @@ case "$1 $2 $3" in
     echo '{"data":{}}'
     ;;
   "monitoring alarm-suppression list-alarm-suppressions")
+    # list_style: json (default), prefixed (a text line before the JSON), empty-text (text when empty)
+    style="$(cat "$d/list_style" 2>/dev/null || echo json)"
+    if [[ "$style" == empty-text && ! -s "$d/suppressions" ]]; then echo "Query returned empty result, no output to show."; exit 0; fi
+    if [[ "$style" == prefixed ]]; then echo "Notice: a line before the JSON"; fi
     jq -Rn '{data:{items:[inputs | select(length > 0) | split(" ") | {id: .[0], "time-suppress-until": .[1], "lifecycle-state": "ACTIVE"}]}}' <"$d/suppressions"
     ;;
   "monitoring alarm-suppression create")
+    # OCI allows one alarm-wide suppression per alarm (found 2026-12-11).
+    if [[ -s "$d/suppressions" ]]; then echo 'ServiceError: {"code": "InvalidParameter", "message": "Alarm level suppression already exists"}' >&2; exit 1; fi
     n=$(( $(cat "$d/seq") + 1 )); echo "$n" >"$d/seq"
     echo "sup-$n $(arg --time-suppress-until "$@")" >>"$d/suppressions"
     printf '{"data":{"id":"sup-%s"}}\n' "$n"
@@ -68,7 +74,7 @@ setup() {
 
 run_script() { # action -> sets rc, out
   out="$(OCI_BIN="$work/oci" DEV_COMPARTMENT_ID=ocid1.compartment.dev DEV_POWER_POLL_SECONDS=0 \
-    DEV_POWER_NOW="$NOW" GITHUB_RUN_URL=https://example.test/run/1 bash "$script" "$1" 2>&1)"
+    DEV_POWER_NOW="$NOW" DEV_POWER_GRACE_SECONDS=0 GITHUB_RUN_URL=https://example.test/run/1 bash "$script" "$1" 2>&1)"
   rc=$?
 }
 
@@ -116,8 +122,30 @@ check "nightly stop when STOPPED with no suppression: 89 days" suppressions_are 
 setup STOPPED "sup-old 2027-03-01T00:00:00Z"
 run_script start
 check "start from STOPPED ends RUNNING, exit 0" bash -c "[[ $rc == 0 ]] && [[ \$(cat $STUB_DIR/state) == RUNNING ]]"
-check "start: standing suppression replaced by a 15-minute one" suppressions_are "2026-12-10T22:15:00Z "
-check "start: suppression set before START" suppress_before_action
+check "start: the suppression is removed once dev runs" suppressions_are ""
+check "start: no suppression is created" bash -c "! grep -q 'alarm-suppression create' $STUB_DIR/calls.log"
+delete_after_start() {
+  local a d
+  a="$(grep -n 'instance action' "$STUB_DIR/calls.log" | head -1 | cut -d: -f1)"
+  d="$(grep -n 'alarm-suppression delete' "$STUB_DIR/calls.log" | head -1 | cut -d: -f1)"
+  [[ -n "$a" && -n "$d" && "$a" -lt "$d" ]]
+}
+check "start: the suppression stays until after START" delete_after_start
+
+setup RUNNING "sup-stale 2026-12-10T22:15:00Z"
+run_script stop
+check "stop with a leftover suppression: replaced, not collided, exit 0" bash -c "[[ $rc == 0 ]] && [[ \$(cat $STUB_DIR/state) == STOPPED ]]"
+check "stop with a leftover suppression: one 89-day suppression" suppressions_are "2027-03-09T22:00:00Z "
+
+setup STOPPED "sup-old 2027-03-01T00:00:00Z"
+echo prefixed >"$STUB_DIR/list_style"
+run_script stop
+check "a text line before the JSON is skipped: long suppression seen, no write" bash -c "[[ $rc == 0 ]] && ! grep -qE 'alarm-suppression (create|delete)' $STUB_DIR/calls.log"
+
+setup RUNNING
+echo empty-text >"$STUB_DIR/list_style"
+run_script stop
+check "a text-only empty list reads as none: stop proceeds" bash -c "[[ $rc == 0 ]] && [[ \$(cat $STUB_DIR/state) == STOPPED ]]"
 
 setup RUNNING
 run_script start
