@@ -40,7 +40,7 @@ PR 2 (global) are foundational; PR 3 (dev) carries every user story. Owner steps
 - [X] T006 [P] Add `dev-operator` cases to `scripts/scope-proof.sh` (research R10): alarm read and suppression create/delete on a dev alarm allowed; instance update and terminate, secret read, state bucket read, prod instance list and prod alarm suppression refused
 - [X] T007 [P] Update the rights table in `specs/001-bootstrap-change-pipeline/research.md` and FR-014 wording in `specs/001-bootstrap-change-pipeline/spec.md` (amended by spec 010: start/stop plus the down-alarm suppression), and `bootstrap/README.md` if it lists the rights
 - [X] T008 Run `pre-commit run --all-files` and `scripts/run-tests.sh`; open PR 1 "Let the dev operator silence the dev down alarm and pons reach ssh-dev (no spend)" with the plan and cost 0 USD
-- [ ] T009 (owner) Merge PR 1, apply bootstrap (`apply.yml`, root `bootstrap`, the PR's counts), then run `scope-proof.yml` for `dev-operator`; record in `docs/proofs/0010-dev-server.md` (quickstart step 1)
+- [X] T009 (owner) Merge PR 1, apply bootstrap (`apply.yml`, root `bootstrap`, the PR's counts), then run `scope-proof.yml` for `dev-operator`; record in `docs/proofs/0010-dev-server.md` (quickstart step 1)
 
 ---
 

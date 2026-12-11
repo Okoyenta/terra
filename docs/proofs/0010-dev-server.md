@@ -7,8 +7,8 @@ To be recorded by the owner after each apply (tasks T009, T013, T048 to T052). A
 
 | # | Check | Expected | Actual |
 |---|---|---|---|
-| 1 | `apply.yml` root `bootstrap` (PR 1) | 0 added, 4 changed (dev-operator and pons policies, dev-operator user and group descriptions), 0 destroyed | |
-| 2 | `scope-proof.yml`, `dev-operator` row | list alarms in ai:dev allowed; list alarms in ai:prod, instances in ai:uat, secrets in ai:dev denied | |
+| 1 | `apply.yml` root `bootstrap` (PR 1) | 0 added, 4 changed (dev-operator and pons policies, dev-operator user and group descriptions), 0 destroyed || Run 48753494177 (2026-12-11 09:23 UTC, #59 merged as `3cee6bc`): 0 added, 4 changed, 0 destroyed |
+| 2 | `scope-proof.yml`, `dev-operator` row | list alarms in ai:dev allowed; list alarms in ai:prod, instances in ai:uat, secrets in ai:dev denied || Run 48753723164 (2026-12-11, `main` at `fc860ea`): all 13 dev-operator cases pass (alarms and instances in ai:dev allowed; ai:prod, ai:uat, state, dev vaults and secrets, every pons secret denied); all six identity jobs passed |
 | 3 | `apply.yml` root `global` (PR 2; needs issue #56 settled first) | `records_owned_elsewhere` change only; no record added or removed by this PR | |
 | 4 | Variable `DEV_COMPARTMENT_ID` on the `dev-operator` environment | OCID of `ai/dev` | |
 
