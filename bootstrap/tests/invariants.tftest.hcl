@@ -186,10 +186,10 @@ run "narrow_identities_stay_narrow" {
 
   assert {
     condition = (
-      length(module.identity["dev-operator"].policy_statements) == 2 &&
-      alltrue([for st in module.identity["dev-operator"].policy_statements : endswith(st, "in compartment ai:dev") || strcontains(st, "INSTANCE_POWER_ACTIONS")])
+      length(module.identity["dev-operator"].policy_statements) == 3 &&
+      alltrue([for st in module.identity["dev-operator"].policy_statements : strcontains(st, " in compartment ai:dev")])
     )
-    error_message = "The dev operator may only read and power-cycle dev instances (FR-014)."
+    error_message = "The dev operator may only read and power-cycle dev instances and silence dev alarms, in ai:dev only (FR-014 as amended by spec 010)."
   }
 
   assert {
@@ -392,6 +392,42 @@ run "pons_reads_only_the_uat_ci_token_in_uat" {
       ["Allow group pons to read secret-bundles in compartment ai:uat where target.secret.name = 'pons-access-ci'"]
     )
     error_message = "pons must read exactly one uat secret, pons-access-ci (spec 005 research R1, R3)."
+  }
+}
+
+# Spec 010 research R3: the dev operator sets and clears the suppression on dev's down alarm, so a
+# deliberate stop raises nothing. Suppressions need ALARM_UPDATE, which only `manage alarms` grants;
+# creating, deleting and moving alarms stay refused. No right over instances beyond power actions.
+run "dev_operator_silences_only_dev_alarms" {
+  command = plan
+
+  assert {
+    condition = contains(
+      module.identity["dev-operator"].policy_statements,
+      "Allow group dev-operator to manage alarms in compartment ai:dev where all {request.permission != 'ALARM_CREATE', request.permission != 'ALARM_DELETE', request.permission != 'ALARM_MOVE'}"
+    )
+    error_message = "The dev operator must update (suppress) dev alarms but never create, delete or move them (spec 010 research R3)."
+  }
+
+  assert {
+    condition = alltrue([
+      for st in module.identity["dev-operator"].policy_statements :
+      !can(regex(" (manage instances|manage instance-family|all-resources|secret-family|secret-bundles|secrets|vaults|keys|objects|buckets) ", st))
+    ])
+    error_message = "The dev operator must not manage instances or reach secrets, vaults, keys or objects (FR-014)."
+  }
+}
+
+# Spec 010 FR-018: pons reads dev's CI Access token to reach ssh-dev, and nothing else in dev's vault.
+run "pons_reads_only_the_dev_ci_token_in_dev" {
+  command = plan
+
+  assert {
+    condition = (
+      [for st in module.identity["pons"].policy_statements : st if strcontains(st, "secret-bundles in compartment ai:dev")] ==
+      ["Allow group pons to read secret-bundles in compartment ai:dev where target.secret.name = 'pons-access-ci'"]
+    )
+    error_message = "pons must read exactly one dev secret, pons-access-ci (spec 010 FR-018)."
   }
 }
 

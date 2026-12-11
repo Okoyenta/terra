@@ -171,13 +171,19 @@ locals {
       ])
     }
 
-    # --- dev operator: start and stop the dev server only (FR-014) ---
+    # --- dev operator: start and stop the dev server, and silence its down alarm while it is stopped
+    # on purpose (FR-014 as amended by spec 010) ---
     "dev-operator" = {
-      description = "Starts and stops the dev server only; held in GitHub environment dev-operator."
+      description = "Starts and stops the dev server and suppresses its alarms while stopped; held in GitHub environment dev-operator."
       api         = true
       statements = [
         "Allow group GROUP to read instances in compartment ai:dev",
         "Allow group GROUP to use instances in compartment ai:dev where request.permission = 'INSTANCE_POWER_ACTIONS'",
+        # Alarm suppressions need ALARM_UPDATE, granted only by `manage alarms` (OCI Monitoring
+        # policy reference); Monitoring has no per-alarm condition, so this covers every dev alarm.
+        # Creating, deleting and moving alarms stay refused; a changed alarm shows in the weekly
+        # drift check (spec 010 research R3).
+        "Allow group GROUP to manage alarms in compartment ai:dev where all {request.permission != 'ALARM_CREATE', request.permission != 'ALARM_DELETE', request.permission != 'ALARM_MOVE'}",
       ]
     }
 
@@ -190,6 +196,8 @@ locals {
           "Allow group GROUP to read secret-bundles in compartment ai:prod where any {${join(", ", [for n in var.pons_secret_names : "target.secret.name = '${n}'"])}}",
           # The uat-ci Access token, written by global, to reach ssh-uat (spec 005 research R1, R3).
           "Allow group GROUP to read secret-bundles in compartment ai:uat where target.secret.name = 'pons-access-ci'",
+          # The dev-ci Access token, written by the dev stack, to reach ssh-dev (spec 010 FR-018).
+          "Allow group GROUP to read secret-bundles in compartment ai:dev where target.secret.name = 'pons-access-ci'",
           "Allow group GROUP to inspect compartments in tenancy",
         ],
         flatten([for env in ["prod", "uat", "dev"] : [

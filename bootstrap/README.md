@@ -54,6 +54,14 @@ the laptop.
   amended by spec 005).
 - `pons` reads one uat secret, `pons-access-ci` (the `uat-ci` token for `ssh-uat`).
 
+Spec 010 (dev server) adds:
+
+- `dev-operator` may update dev alarms (`manage alarms` in `ai:dev` except create, delete and
+  move), so `scripts/dev-power.sh` can set and clear the suppression on `dev-dev-down` around a
+  deliberate stop. Monitoring has no per-alarm condition, so the right covers every dev alarm; a
+  changed alarm shows in the weekly drift check.
+- `pons` reads one dev secret, `pons-access-ci` (the `dev-ci` token for `ssh-dev`).
+
 ## First run (laptop, local state)
 
 `backend.tf` does not exist yet, so state is local for this one run.
