@@ -23,6 +23,10 @@ locals {
       "grafana.appliedintelligent.com"     = "prod"
       # Routed to the uat tunnel, which global's own uat.tf creates outside module.dns (spec 005 R12).
       "ssh-uat.appliedintelligent.com" = "uat"
+      # Routed to the dev server's tunnel, created by the dev stack (spec 010 research R5, R6).
+      "ssh-dev.appliedintelligent.com" = "dev"
+      "code.appliedintelligent.com"    = "dev"
+      "vscode.appliedintelligent.com"  = "dev"
     }
     records = {
       "a-admin" = {
