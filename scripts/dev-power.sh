@@ -12,9 +12,11 @@
 #
 # A deliberate stop must not raise "down" (FR-016): before stopping, the script suppresses the
 # dev-dev-down alarm for 89 days (OCI allows at most 90 days from now); a stop on a stopped dev renews
-# it when under 30 days remain, so the nightly run keeps it alive. A start replaces it with one that
-# ends 15 minutes later, while the agent's first samples arrive. The alarm itself is never changed,
-# so Terraform sees no drift (research R3). The running state is never written to configuration.
+# it when under 30 days remain, so the nightly run keeps it alive. A start removes it once dev has
+# run for a grace period (10 minutes), while the agent's first samples arrive. OCI allows one
+# alarm-wide suppression per alarm and cannot update one (found 2026-12-11), so a renewal deletes the
+# old one and creates the new one at once: a gap of seconds. The alarm itself is never changed, so
+# Terraform sees no drift (research R3). The running state is never written to configuration.
 set -euo pipefail
 
 action="${1:-}"
@@ -30,7 +32,7 @@ instance_name="dev-dev"
 alarm_name="dev-dev-down"
 standing_days=89
 renew_below_days=30
-start_grace_min=15
+start_grace_s="${DEV_POWER_GRACE_SECONDS:-600}"
 
 oci_() { "${OCI_BIN:-oci}" --profile "$profile" "$@"; }
 
@@ -94,56 +96,57 @@ done
 
 # --- Suppressions on dev-dev-down ---------------------------------------------------------------
 
-# "<id> <time-suppress-until>" for each active suppression.
+# "<id> <time-suppress-until>" for each active suppression. Fails loudly on output it cannot read:
+# treating it as "none" made a renewal collide with the existing suppression (2026-12-11). Anything
+# printed before the JSON is skipped; output with no JSON at all is read as an empty list.
 suppressions() {
-  oci_ monitoring alarm-suppression list-alarm-suppressions --alarm-id "$alarm_id" --all |
-    jq -r '(.data.items // .data // []) | .[] | select(.["lifecycle-state"] == "ACTIVE") | "\(.id) \(.["time-suppress-until"])"'
+  local raw json
+  raw="$(oci_ monitoring alarm-suppression list-alarm-suppressions --alarm-id "$alarm_id" --all)" || return 1
+  json="${raw#"${raw%%\{*}"}"
+  if [[ -z "$json" ]]; then
+    if [[ -n "${raw//[[:space:]]/}" ]]; then echo "note: no JSON in the suppression list: $(head -c 120 <<<"$raw")" >&2; fi
+    return 0
+  fi
+  jq -r '(.data.items? // .data // []) | .[] | select(.["lifecycle-state"] == "ACTIVE") | "\(.id) \(.["time-suppress-until"])"' <<<"$json" ||
+    { echo "error: unreadable suppression list: $(head -c 120 <<<"$raw")" >&2; return 1; }
 }
 
-suppress_until() { # seconds from now; prints the new suppression's id
-  oci_ monitoring alarm-suppression create \
-    --alarm-suppression-target "{\"targetType\":\"ALARM\",\"alarmId\":\"$alarm_id\"}" \
-    --level ALARM \
-    --display-name "dev-power-$action" \
-    --description "dev $action by $run_url (spec 010 research R3)" \
-    --time-suppress-from "$now_iso" \
-    --time-suppress-until "$(iso_in "$1")" | jq -r '.data.id'
-}
-
-delete_others() { # keeps the suppression whose id is $1
+remove_all() { # $1: the current list from suppressions()
   local id until
   while read -r id until; do
-    if [[ -z "$id" || "$id" == "$1" ]]; then continue; fi
-    oci_ monitoring alarm-suppression delete --alarm-suppression-id "$id" --force >/dev/null
-  done <<<"$(suppressions)"
+    if [[ -z "$id" ]]; then continue; fi
+    oci_ monitoring alarm-suppression delete --alarm-suppression-id "$id" --force >/dev/null || return 1
+  done <<<"$1"
 }
 
-# The new suppression is created before the old ones are removed, so the alarm is never unguarded.
-standing() {
-  local keep
-  keep="$(suppress_until $((standing_days * 86400)))" || { echo "error: could not suppress $alarm_name" >&2; exit 1; }
-  delete_others "$keep" || { echo "error: could not remove an old suppression" >&2; exit 1; }
+# Replaces whatever suppression exists with one lasting $1 seconds from now.
+suppress_for() {
+  local list
+  list="$(suppressions)" || { echo "error: could not list suppressions on $alarm_name" >&2; exit 1; }
+  remove_all "$list" || { echo "error: could not remove the old suppression" >&2; exit 1; }
+  oci_ monitoring alarm-suppression create     --alarm-suppression-target "{\"targetType\":\"ALARM\",\"alarmId\":\"$alarm_id\"}"     --level ALARM     --display-name "dev-power-$action"     --description "dev $action by $run_url (spec 010 research R3)"     --time-suppress-from "$now_iso"     --time-suppress-until "$(iso_in "$1")" >/dev/null || { echo "error: could not suppress $alarm_name" >&2; exit 1; }
 }
 
 # --- Actions ------------------------------------------------------------------------------------
 
 if [[ "$action" == stop ]]; then
   if [[ "$current" == STOPPED ]]; then
+    list="$(suppressions)" || { echo "error: could not list suppressions on $alarm_name" >&2; exit 1; }
     longest=0
     while read -r id until; do
       if [[ -z "$id" ]]; then continue; fi
       u="$(date -u -d "$until" +%s 2>/dev/null || echo 0)"
       if (( u > longest )); then longest="$u"; fi
-    done <<<"$(suppressions)"
+    done <<<"$list"
     if (( longest < now_s + renew_below_days * 86400 )); then
-      standing
+      suppress_for $((standing_days * 86400))
       echo "dev already stopped; down-alarm suppression renewed until $(iso_in $((standing_days * 86400)))"
     else
       echo "dev already stopped"
     fi
     exit 0
   fi
-  standing
+  suppress_for $((standing_days * 86400))
   oci_ compute instance action --instance-id "$instance_id" --action SOFTSTOP >/dev/null ||
     { echo "error: the stop request failed" >&2; exit 1; }
   wait_for STOPPED 1200
@@ -151,13 +154,11 @@ if [[ "$action" == stop ]]; then
   exit 0
 fi
 
-# start
+# start: the standing suppression stays until dev has run for the grace period, then goes.
 if [[ "$current" == RUNNING ]]; then
   echo "dev already running"
   exit 0
 fi
-keep="$(suppress_until $((start_grace_min * 60)))" || { echo "error: could not suppress $alarm_name" >&2; exit 1; }
-delete_others "$keep" || { echo "error: could not remove an old suppression" >&2; exit 1; }
 if ! out="$(oci_ compute instance action --instance-id "$instance_id" --action START 2>&1)"; then
   if grep -qiE 'out of (host )?capacity|OutOfCapacity|InternalError.*capacity' <<<"$out"; then
     echo "error: no Arm capacity to start dev; try again later (runbook dev-power-failed)" >&2
@@ -167,4 +168,8 @@ if ! out="$(oci_ compute instance action --instance-id "$instance_id" --action S
   exit 1
 fi
 wait_for RUNNING 900
-echo "dev running"
+echo "dev running; the down alarm is re-armed in $((start_grace_s / 60)) minutes"
+sleep "$start_grace_s"
+list="$(suppressions)" || { echo "error: could not list suppressions on $alarm_name" >&2; exit 1; }
+remove_all "$list" || { echo "error: could not remove the suppression; dev runs with its down alarm silenced (runbook dev-power-failed)" >&2; exit 1; }
+echo "dev running; down alarm re-armed"
