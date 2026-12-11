@@ -44,6 +44,16 @@ allowed() { # description, command...
   if "$@" >/dev/null 2>&1; then record "$desc" allowed allowed; else record "$desc" allowed DENIED; fi
 }
 
+# Creates a 1-minute alarm-wide suppression on dev-dev-down and deletes it (spec 010 research R3).
+suppression_roundtrip() { # compartment
+  local alarm id from until
+  alarm="$(oci_ monitoring alarm list -c "$1" --display-name dev-dev-down --query 'data[0].id' --raw-output)" || return 1
+  [[ "$alarm" == ocid1.alarm.* ]] || return 1
+  from="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; until="$(date -u -d '+1 minute' +%Y-%m-%dT%H:%M:%SZ)"
+  id="$(oci_ monitoring alarm-suppression create     --alarm-suppression-target "{\"targetType\":\"ALARM\",\"alarmId\":\"$alarm\"}" --level ALARM     --display-name scope-proof --description "scope proof; deleted at once"     --time-suppress-from "$from" --time-suppress-until "$until" --query 'data.id' --raw-output)" || return 1
+  oci_ monitoring alarm-suppression delete --alarm-suppression-id "$id" --force
+}
+
 # A create that must be denied; if it succeeds, delete what it made and record the failure.
 denied_user_create() {
   local name="scope-proof-$RANDOM$RANDOM" out id
@@ -140,9 +150,10 @@ case "$who" in
     denied "read terraform-state" list_objects terraform-state
     denied "list vaults in ai:dev" oci_ kms management vault list -c "$PROOF_DEV" --limit 1
     allowed "list instances in ai:dev" list_instances "$PROOF_DEV"
-    # Spec 010 research R3: dev alarms only, to set and clear the down-alarm suppression. Setting a
-    # suppression is a write, so it is proved by the dev.yml runs (spec 010 quickstart 4, 5, 8).
+    # Spec 010 research R3: dev alarms only, to set and clear the down-alarm suppression. The write
+    # is proved for real: a 1-minute suppression on dev-dev-down, created then deleted at once.
     allowed "list alarms in ai:dev" oci_ monitoring alarm list -c "$PROOF_DEV" --limit 1
+    allowed "create and delete a suppression on dev-dev-down" suppression_roundtrip "$PROOF_DEV"
     denied "list alarms in ai:prod" oci_ monitoring alarm list -c "$PROOF_PROD" --limit 1
     denied "list instances in ai:uat" list_instances "$PROOF_UAT"
     denied "list secret metadata in ai:dev" oci_ vault secret list -c "$PROOF_DEV" --limit 1

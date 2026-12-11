@@ -186,7 +186,7 @@ run "narrow_identities_stay_narrow" {
 
   assert {
     condition = (
-      length(module.identity["dev-operator"].policy_statements) == 3 &&
+      length(module.identity["dev-operator"].policy_statements) == 4 &&
       alltrue([for st in module.identity["dev-operator"].policy_statements : strcontains(st, " in compartment ai:dev")])
     )
     error_message = "The dev operator may only read and power-cycle dev instances and silence dev alarms, in ai:dev only (FR-014 as amended by spec 010)."
@@ -396,17 +396,18 @@ run "pons_reads_only_the_uat_ci_token_in_uat" {
 }
 
 # Spec 010 research R3: the dev operator sets and clears the suppression on dev's down alarm, so a
-# deliberate stop raises nothing. Suppressions need ALARM_UPDATE, which only `manage alarms` grants;
-# creating, deleting and moving alarms stay refused. No right over instances beyond power actions.
+# deliberate stop raises nothing. Creating a suppression was refused while alarm create and delete
+# were excluded (2026-12-11), so only moving alarms out of ai:dev stays refused, plus `read metrics`.
+# No right over instances beyond power actions, and nothing outside ai:dev.
 run "dev_operator_silences_only_dev_alarms" {
   command = plan
 
   assert {
     condition = contains(
       module.identity["dev-operator"].policy_statements,
-      "Allow group dev-operator to manage alarms in compartment ai:dev where all {request.permission != 'ALARM_CREATE', request.permission != 'ALARM_DELETE', request.permission != 'ALARM_MOVE'}"
-    )
-    error_message = "The dev operator must update (suppress) dev alarms but never create, delete or move them (spec 010 research R3)."
+      "Allow group dev-operator to manage alarms in compartment ai:dev where request.permission != 'ALARM_MOVE'"
+    ) && contains(module.identity["dev-operator"].policy_statements, "Allow group dev-operator to read metrics in compartment ai:dev")
+    error_message = "The dev operator manages dev alarms (to suppress them) but never moves them out of ai:dev, and reads dev metrics (spec 010 research R3)."
   }
 
   assert {

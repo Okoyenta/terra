@@ -55,7 +55,10 @@ The module's `down` alarm is `CpuUtilization[1m].absent()` for 5 minutes, which 
   suppressions need split messages, alarm-wide ones do not. Grant chosen: `manage alarms in
   compartment ai:dev` except `ALARM_CREATE`, `ALARM_DELETE`, `ALARM_MOVE` (fallback a, applied).
   Whether `CreateAlarmSuppression` needs a permission beyond `ALARM_UPDATE` is proved by the first
-  dev.yml stop.
+  dev.yml stop. **Found 2026-12-11**: it does. With create, delete and move excluded the first stop
+  (dev.yml run 48760533202) got `NotAuthorizedOrNotFound` on `create_alarm_suppression`. Grant now:
+  `manage alarms in compartment ai:dev` except `ALARM_MOVE`, plus `read metrics in compartment
+  ai:dev`; `scope-proof.sh` proves it by creating and deleting a 1-minute suppression.
 - **Verify**: (a) the IAM grant that allows creating and deleting alarm suppressions, scoped to
   `ai:dev` (OCI's SDK docs do not list it; the alarm suppression resource is expected under
   `alarms`); (b) that the provider does not report a suppression object as a change to the alarm
