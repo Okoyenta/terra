@@ -101,9 +101,10 @@ done
 # printed before the JSON is skipped; output with no JSON at all is read as an empty list.
 suppressions() {
   local raw json
-  # No --all: the CLI answered this command with its usage text (2026-12-11), and one alarm holds at
-  # most one alarm-wide suppression, far under the default page of 1000.
-  raw="$(oci_ monitoring alarm-suppression list-alarm-suppressions --alarm-id "$alarm_id" 2>&1)" ||
+  # The list lives under `alarm-suppression-collection`, not `alarm-suppression` (CLI reference;
+  # the wrong group answered with its usage text, 2026-12-11). --level ALARM: alarm-wide ones, which
+  # some tools leave out by default. One alarm holds at most one, far under the default page of 1000.
+  raw="$(oci_ monitoring alarm-suppression-collection list-alarm-suppressions --alarm-id "$alarm_id" --level ALARM 2>&1)" ||
     { echo "error: suppression list failed: $(head -c 300 <<<"$raw" | tr '
 ' ' ')" >&2; return 1; }
   json="${raw#"${raw%%\{*}"}"
