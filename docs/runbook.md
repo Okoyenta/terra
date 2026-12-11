@@ -626,3 +626,24 @@ How the dev server is started and stopped (spec 010). It is **stopped by default
   5. If a nightly stop keeps failing, stop dev by button until it is fixed; the tenancy budget alert
      is the backstop. GitHub disables scheduled workflows after 60 days without repository activity;
      any push re-enables them.
+
+## server-replace
+
+- **When**: a prod server needs a change OCI cannot make in place, such as a smaller disk (disks
+  grow but never shrink; OCI's minimum is 50 GB). First case: `workers` from 100 GB to 50 GB
+  (2026-12-10), so app, workers, dev and a uat run fill the free 200 GB.
+- **Means**: the server is destroyed and created again. **Everything on its disk is lost.** Its
+  tunnel token stays in the vault, so the new server rejoins the same tunnel at first boot; its
+  private IP may change (pons finds servers by tags); its alarms follow the new instance.
+- **Do**:
+  1. Back up what the server holds (for `workers`: the AI PostgreSQL database with pons's backup job
+     to R2, and any monitoring data you want to keep), or record that it holds nothing yet.
+  2. PR changing the `servers` entry, with the `allow-destroy` label; a uat run from the branch.
+  3. After merge, `apply.yml` root `prod`, `replace` = `module.server["<role>"].oci_core_instance.this`,
+     and the counts of that replacement plan. The plan on the PR shows the size as an in-place
+     change, which OCI would refuse; only the `replace` run is applied. Read its counts in the run's
+     summary first: start it with deliberately wrong counts, it stops before applying and shows the
+     real ones.
+  4. Wait for the tunnel to turn healthy (`ssh-<role>`), then run pons for that role and restore
+     the backup.
+  5. Record the run and the new private IP in the spec's proof file.

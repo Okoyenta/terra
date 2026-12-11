@@ -214,9 +214,9 @@ run "servers_as_planned" {
   assert {
     condition = (
       module.server["app"].settings.ocpus == 1 && module.server["app"].settings.memory_gb == 6 && module.server["app"].settings.boot_gb == 50 &&
-      module.server["workers"].settings.ocpus == 1 && module.server["workers"].settings.memory_gb == 6 && module.server["workers"].settings.boot_gb == 100
+      module.server["workers"].settings.ocpus == 1 && module.server["workers"].settings.memory_gb == 6 && module.server["workers"].settings.boot_gb == 50
     )
-    error_message = "app is 1 core, 6 GB, 50 GB; workers is 1 core, 6 GB, 100 GB (FR-001, SC-001)."
+    error_message = "app is 1 core, 6 GB, 50 GB; workers is 1 core, 6 GB, 50 GB (FR-001, SC-001; 50 GB since 2026-12-10)."
   }
 
   assert {
@@ -253,7 +253,7 @@ run "over_cores" {
   variables {
     servers = {
       app     = { ocpus = 2, memory_gb = 6, boot_gb = 50, subnet = "app", db_client = true }
-      workers = { ocpus = 1, memory_gb = 6, boot_gb = 100, subnet = "data", db_client = true }
+      workers = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "data", db_client = true }
     }
   }
   expect_failures = [var.servers]
@@ -264,7 +264,7 @@ run "over_memory" {
   variables {
     servers = {
       app     = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "app", db_client = true }
-      workers = { ocpus = 1, memory_gb = 7, boot_gb = 100, subnet = "data", db_client = true }
+      workers = { ocpus = 1, memory_gb = 7, boot_gb = 50, subnet = "data", db_client = true }
     }
   }
   expect_failures = [var.servers]
@@ -312,7 +312,7 @@ run "duplicate_hostname" {
         routes = { grafana = { service = "http://localhost:3000", access = "people" } }
       }
       workers = {
-        ocpus  = 1, memory_gb = 6, boot_gb = 100, subnet = "data"
+        ocpus  = 1, memory_gb = 6, boot_gb = 50, subnet = "data"
         routes = { grafana = { service = "http://localhost:3000", access = "people" } }
       }
     }
@@ -328,7 +328,7 @@ run "raised_limits_allow" {
     free_memory_gb = 24
     servers = {
       app     = { ocpus = 2, memory_gb = 12, boot_gb = 50, subnet = "app", db_client = true }
-      workers = { ocpus = 2, memory_gb = 12, boot_gb = 100, subnet = "data", db_client = true }
+      workers = { ocpus = 2, memory_gb = 12, boot_gb = 50, subnet = "data", db_client = true }
     }
   }
 
@@ -347,7 +347,7 @@ run "third_server_derives" {
     free_memory_gb = 24
     servers = {
       app     = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "app", db_client = true }
-      workers = { ocpus = 1, memory_gb = 6, boot_gb = 100, subnet = "data", db_client = true }
+      workers = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "data", db_client = true }
       ci      = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "app" }
     }
   }

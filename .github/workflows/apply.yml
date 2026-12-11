@@ -104,6 +104,9 @@ jobs:
             if [[ "$ROOT_DIR" == "bootstrap" && "$addr" =~ ^module\.[a-z_]+(\[\"[a-z0-9-]+\"\])?(\.module\.[a-z_]+)?\.[a-z_]+\.[a-z_]+(\[[0-9]+\])?$ ]]; then ok=1; fi
             if [[ "$ROOT_DIR" =~ ^stacks/(prod|dev)$ && "$addr" =~ ^module\.tunnel\[\"[a-z][a-z0-9-]*\"\]\.random_bytes\.secret$ ]]; then ok=1; fi
             if [[ "$ROOT_DIR" =~ ^stacks/(prod|dev)$ && "$addr" =~ ^module\.access\.cloudflare_zero_trust_access_service_token\.ci$ ]]; then ok=1; fi
+            # prod: one server instance, when a change OCI cannot make in place needs a new one, such as a
+            # smaller disk (runbook server-replace). The counts check still holds the apply to the review.
+            if [[ "$ROOT_DIR" == "stacks/prod" && "$addr" =~ ^module\.server\[\"[a-z][a-z0-9-]*\"\]\.oci_core_instance\.this$ ]]; then ok=1; fi
             # global: the two permanent uat credentials (spec 005; runbook tunnel- and access-token-rotate).
             if [[ "$ROOT_DIR" == "stacks/global" && "$addr" =~ ^module\.uat_tunnel\.random_bytes\.secret$ ]]; then ok=1; fi
             if [[ "$ROOT_DIR" == "stacks/global" && "$addr" =~ ^module\.uat_access\.cloudflare_zero_trust_access_service_token\.ci$ ]]; then ok=1; fi

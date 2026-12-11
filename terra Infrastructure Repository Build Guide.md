@@ -181,7 +181,7 @@ vcn_cidr     = "10.10.0.0/16"
 servers = {
   app = { ocpus = 1, memory_gb = 6,  boot_gb = 50 , subnet = "app"   ,  role = "app" }
   # no db server: MySQL is managed, PostgreSQL for AI runs on workers
-  workers = { ocpus = 1, memory_gb = 6, boot_gb = 100, subnet = "data"   , role = "workers" }
+  workers = { ocpus = 1, memory_gb = 6, boot_gb = 50,  subnet = "data"   , role = "workers" }
 }
 
 mysql_enabled = true   # free managed MySQL: apps, Keycloak, Kill Bill
@@ -346,15 +346,15 @@ terra refuses a plan that would leave the free allowance, so a typo in `servers`
 | Server | Shape | Size | Boot volume | Cost today (2 cores, 12 GB free) | Cost if 4 cores, 24 GB is confirmed |
 | --- | --- | --- | --- | --- | --- |
 | `app` (apps prod + staging, Caddy, Keycloak, Kill Bill, cloudflared) | A1 | 1 core, 6 GB | 50 GB | free | free |
-| `workers` (agents, jobs, PostgreSQL for AI, monitoring) | A1 | 1 core, 6 GB | 100 GB | free | free |
+| `workers` (agents, jobs, PostgreSQL for AI, monitoring) | A1 | 1 core, 6 GB | 50 GB (100 GB until 2026-12-10) | free | free |
 | `dev` (T3 Code, VS Code in the browser, coding agents) | A1 | 1 core, 6 GB | 50 GB | free within the 4-core/24 GB allowance (spec 010); stopped by default | free |
 | `uat` (temporary) | A1 | 1 core, 6 GB | 50 GB | free within the 4-core/24 GB allowance (spec 005) | free |
 | MySQL HeatWave (managed, main database) | managed | 8 GB memory, 50 GB storage | n/a | free | free |
-| **A1 total** |  | 3 cores, 18 GB (4 cores, 24 GB while UAT runs) | 194 of 200 GB free |  |  |
+| **A1 total** |  | 3 cores, 18 GB (4 cores, 24 GB while UAT runs) | 150 of 200 GB (200 while UAT runs) |  |  |
 
 Prod stays at 1 core and 6 GB per server so the always-on prod servers fit the free allowance under any reading of Oracle's limits. While `uat` exists, disks total 241 GB; the extra 41 GB for a few hours costs a fraction of a cent.
 
-Moving the main database to the free managed MySQL removes the `db` server, so the free allowance is split between `app` and `workers` from day one, and all of it goes to prod. PostgreSQL with pgvector, used only for AI data (embeddings and agent memory), runs on `workers` beside the agents that use it, with a memory limit of about 1 GB; `workers` gets the 100 GB disk to hold it. At 1 core and 6 GB each, both servers are tight; they move to 2 cores and 12 GB each as soon as 4 cores and 24 GB is confirmed free.
+Moving the main database to the free managed MySQL removes the `db` server, so the free allowance is split between `app` and `workers` from day one, and all of it goes to prod. PostgreSQL with pgvector, used only for AI data (embeddings and agent memory), runs on `workers` beside the agents that use it, with a memory limit of about 1 GB; `workers` first had a 100 GB disk to hold it; since 2026-12-10 every server, `workers` included, is at OCI's 50 GB minimum, so `app`, `workers`, `dev` and a UAT run fill the free 200 GB of block storage exactly. At 1 core and 6 GB each, both servers are tight; they move to 2 cores and 12 GB each as soon as 4 cores and 24 GB is confirmed free.
 
 **Enforce it in code** (in `stacks/prod/main.tf`):
 
@@ -422,7 +422,7 @@ Monitoring is self-hosted Prometheus, Grafana and Loki, run on `workers` and ins
 
 | Piece | Repo | What it is |
 | --- | --- | --- |
-| Prometheus, Alertmanager, Loki, Grafana | pons | Containers on `workers`, data on its 100 GB disk |
+| Prometheus, Alertmanager, Loki, Grafana | pons | Containers on `workers`, data on its 50 GB disk |
 | Grafana Alloy on every server | pons | Collects host and container metrics for Prometheus and ships logs to Loki ([Promtail reached end of life on 2 March 2026](https://grafana.com/docs/alloy/latest/set-up/migrate/from-promtail/), so Alloy replaces it) |
 | Exporters | pons | `mysqld_exporter` for the managed MySQL, `postgres_exporter` for the AI database, Caddy's own metrics |
 | Dashboards and alert rules | pons | Kept as files in pons and loaded by Grafana and Prometheus at start-up |
