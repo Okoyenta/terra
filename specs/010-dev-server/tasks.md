@@ -49,7 +49,7 @@ PR 2 (global) are foundational; PR 3 (dev) carries every user story. Owner steps
 - [X] T010 Write a failing case in `stacks/global/tests/global.tftest.hcl`: the record guard accepts `ssh-dev` and `code` as owned by `dev:tunnel` and still rejects an unknown name
 - [X] T011 Add `ssh-dev` and `code` to `records_owned_elsewhere` in `stacks/global/domain_appliedintelligent_com.tf`, owner `dev:tunnel`; make T010 pass
 - [X] T012 Run the checks; open PR 2 "Let the dev stack own ssh-dev and code hostnames (no live change)"
-- [ ] T013 (owner) Merge PR 2 and apply global; `drift.yml` for global stays clean (quickstart step 2)
+- [X] T013 (owner) Merge PR 2 and apply global; `drift.yml` for global stays clean (quickstart step 2)
 
 ---
 
