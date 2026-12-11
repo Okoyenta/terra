@@ -80,7 +80,8 @@ jobs:
             if [[ -s "$RUNNER_TEMP/power.txt" ]]; then sed 's/^/- /' "$RUNNER_TEMP/power.txt"; fi
             if [[ "${{ steps.power.outcome }}" == success && "$ACTION" == start ]]; then
               echo
-              echo "- Coding interface: https://code.appliedintelligent.com (Cloudflare login)"
+              echo "- VS Code: https://vscode.appliedintelligent.com (Cloudflare login)"
+              echo "- T3 Code: https://code.appliedintelligent.com (Cloudflare login)"
               echo "- SSH: ssh-dev.appliedintelligent.com (cloudflared access ssh)"
               echo "- dev stops by itself at 22:00 UTC; press stop when done."
             fi

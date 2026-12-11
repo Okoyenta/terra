@@ -75,7 +75,7 @@ terra/
 │   ├── prod/                  # VCN, prod servers, MySQL, Tunnel, prod DNS records
 │   │   └── (same files)
 │   └── uat/                   # throwaway server for infra tests
-│   └── dev/                   # T3 Code server
+│   └── dev/                   # T3 Code and VS Code (code-server) server
 │       └── (same files)
 ├── modules/
 │   ├── network/
@@ -166,7 +166,7 @@ Four stacks, applied in order: `global` first, then `prod`, and `uat` only when 
 | **global** | OCI budget with four alert rules; Cloudflare zones and records for every domain, plus zone settings (always HTTPS, minimum TLS 1.2); registration settings verified, not written; R2 buckets `ai-backups-prod` and `ai-backups-staging`; Pages projects for the company site and blogs | Rarely | CI after approval |
 | **prod** | VCN `prod`, private app and data subnets, NAT and service gateways, security rules; servers `app` and `workers`; MySQL HeatWave DB system (main database); OCI Object Storage buckets ai-media-prod and ai-media-staging; Cloudflare Tunnel with routes and DNS records for `appliedintelligent.com`, `staging.appliedintelligent.com` and app subdomains | When servers are added or resized | CI after approval |
 | **uat** | VCN `uat` (separate from prod), one private subnet with its own NAT gateway (tenancy NAT limit 3), one A1 server built with prod's modules. The uat tunnel, `ssh-uat` behind Access, its tokens and the `uat-alerts` topic are permanent and live in `stacks/global/uat.tf` (spec 005) | Created and destroyed per test | The UAT workflow |
-| **dev** | VCN dev (10.30.0.0/16, separate from prod, no route to the prod databases), one private subnet with its own NAT gateway, one A1 server (1 core, 6 GB, 50 GB) for T3 Code and coding agents, its tunnel, and Access apps for ssh-dev and code.appliedintelligent.com (spec 010) | Rarely; the server is stopped by default: start/stop buttons in the `dev` workflow and a nightly stop at 22:00 UTC, never drift | CI after approval |
+| **dev** | VCN dev (10.30.0.0/16, separate from prod, no route to the prod databases), one private subnet with its own NAT gateway, one A1 server (1 core, 6 GB, 50 GB) for T3 Code, VS Code in the browser (code-server) and coding agents, its tunnel, and Access apps for ssh-dev, code.appliedintelligent.com and vscode.appliedintelligent.com (spec 010) | Rarely; the server is stopped by default: start/stop buttons in the `dev` workflow and a nightly stop at 22:00 UTC, never drift | CI after approval |
 
 Why staging is in `prod`: staging is not separate infrastructure, it is a second Compose project on the prod servers. terra only adds its DNS record; everything else about staging belongs to pons.
 
@@ -347,7 +347,7 @@ terra refuses a plan that would leave the free allowance, so a typo in `servers`
 | --- | --- | --- | --- | --- | --- |
 | `app` (apps prod + staging, Caddy, Keycloak, Kill Bill, cloudflared) | A1 | 1 core, 6 GB | 50 GB | free | free |
 | `workers` (agents, jobs, PostgreSQL for AI, monitoring) | A1 | 1 core, 6 GB | 100 GB | free | free |
-| `dev` (T3 Code and coding agents) | A1 | 1 core, 6 GB | 50 GB | free within the 4-core/24 GB allowance (spec 010); stopped by default | free |
+| `dev` (T3 Code, VS Code in the browser, coding agents) | A1 | 1 core, 6 GB | 50 GB | free within the 4-core/24 GB allowance (spec 010); stopped by default | free |
 | `uat` (temporary) | A1 | 1 core, 6 GB | 50 GB | free within the 4-core/24 GB allowance (spec 005) | free |
 | MySQL HeatWave (managed, main database) | managed | 8 GB memory, 50 GB storage | n/a | free | free |
 | **A1 total** |  | 3 cores, 18 GB (4 cores, 24 GB while UAT runs) | 194 of 200 GB free |  |  |
@@ -541,7 +541,7 @@ Eight milestones, each ending with something you can see working. Tick them off 
   Done when: with the heartbeat on, stopping Alertmanager for over 5 minutes emails the owner, and it resolves when Alertmanager is back.
 - [ ] **9. Dev stack (when you want T3 Code).** `stacks/dev` (spec 010): its own network and NAT gateway, one A1 server stopped by default, tunnel and Access apps; the `dev` workflow starts and stops it, and stops it every night at 22:00 UTC; pons adds a `dev` role (Node, git, agent CLIs, T3 Code).
 
-  Done when: `code.appliedintelligent.com` opens T3 Code after the Cloudflare login, and the dev server cannot reach MySQL or the prod servers.
+  Done when: `code.appliedintelligent.com` opens T3 Code and `vscode.appliedintelligent.com` opens VS Code (code-server) after the Cloudflare login, and the dev server cannot reach MySQL or the prod servers.
 
 After milestone 5 you can start pons in parallel, since it only needs a reachable server. Create `workers` in milestone 5 alongside `app`: both are entries in the `servers` map.
 

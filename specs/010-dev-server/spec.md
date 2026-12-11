@@ -19,6 +19,15 @@ free allowance is confirmed. The 1 USD budget alert is expected to fire in month
 
 ## Clarifications
 
+### Session 2026-12-11
+
+- Q: Which coding web interfaces does dev serve? → A: two, both owner-only behind Access:
+  `code.appliedintelligent.com` (T3 Code, local port 3773) and `vscode.appliedintelligent.com`
+  (VS Code in the browser, code-server, local port 8080). Wherever this spec says "the coding web
+  interface" or `code.appliedintelligent.com`, the same rules (owner only, never a CI token, not a
+  public site, no outside monitor) apply to `vscode.appliedintelligent.com`. pons's side:
+  `docs/pons/dev-role.md`.
+
 ### Session 2026-12-10
 
 - Q: At what time is dev stopped every night? → A: 22:00 UTC (FR-010).

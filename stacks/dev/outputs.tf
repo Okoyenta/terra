@@ -22,8 +22,13 @@ output "ssh_hostnames" {
 }
 
 output "code_hostname" {
-  description = "The coding web interface's hostname, behind Access for the owner only."
+  description = "T3 Code's hostname, behind Access for the owner only."
   value       = module.tunnel["dev"].hostnames["code"]
+}
+
+output "vscode_hostname" {
+  description = "VS Code in the browser (code-server): its hostname, behind Access for the owner only."
+  value       = module.tunnel["dev"].hostnames["vscode"]
 }
 
 output "tunnel_token_secret_ids" {

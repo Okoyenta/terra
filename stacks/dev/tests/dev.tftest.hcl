@@ -198,8 +198,17 @@ run "routes_and_access" {
   }
 
   assert {
-    condition     = toset(keys(module.tunnel["dev"].access_app_ids)) == toset(["ssh-dev", "code"])
-    error_message = "Both dev hostnames are behind Access; nothing in dev is public (FR-006)."
+    condition = (
+      module.tunnel["dev"].routes["vscode"].hostname == "vscode.appliedintelligent.com" &&
+      module.tunnel["dev"].routes["vscode"].service == "http://localhost:8080" &&
+      module.tunnel["dev"].routes["vscode"].access == "people"
+    )
+    error_message = "vscode reaches code-server's local port 8080 for the owner only, never a CI token (FR-005, FR-006; docs/pons/dev-role.md)."
+  }
+
+  assert {
+    condition     = toset(keys(module.tunnel["dev"].access_app_ids)) == toset(["ssh-dev", "code", "vscode"])
+    error_message = "All three dev hostnames are behind Access; nothing in dev is public (FR-006)."
   }
 
   assert {
@@ -330,9 +339,10 @@ run "handover_outputs" {
     condition = (
       output.ssh_hostnames == { dev = "ssh-dev.appliedintelligent.com" } &&
       output.code_hostname == "code.appliedintelligent.com" &&
+      output.vscode_hostname == "vscode.appliedintelligent.com" &&
       output.inventory_tags == { env = "dev", stack = "dev", managed_by = "terra" }
     )
-    error_message = "The handover lists the SSH and code hostnames and the inventory tags (FR-018)."
+    error_message = "The handover lists the SSH, code and vscode hostnames and the inventory tags (FR-018)."
   }
 }
 

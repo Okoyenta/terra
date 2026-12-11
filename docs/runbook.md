@@ -584,7 +584,8 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
 How the dev server is started and stopped (spec 010). It is **stopped by default**.
 
 - **Start**: Actions, `dev`, Run workflow from `main`, action `start`. The run ends with dev running
-  and lists `https://code.appliedintelligent.com` and `ssh-dev.appliedintelligent.com`; both ask
+  and lists `https://vscode.appliedintelligent.com` (VS Code), `https://code.appliedintelligent.com`
+  (T3 Code) and `ssh-dev.appliedintelligent.com`; all ask
   for the Cloudflare login.
 - **Stop**: the same with action `stop`, when you are done. Every night at 22:00 UTC a scheduled run
   stops dev anyway; to keep working, press start again (there is no way to skip the nightly stop).

@@ -19,7 +19,7 @@ To be recorded by the owner after each apply (tasks T009, T013, T048 to T052). A
 | 1 | `apply.yml` root `dev` | counts as on the PR; step "Stop the new dev server after its first boot" waits for the tunnel, then stops dev | |
 | 2 | OCI Console, `ai/dev` after the apply | `dev-dev` STOPPED; `dev-dev-down` has one active suppression ending about 89 days out | |
 | 3 | `dev` workflow, action `start` | ends RUNNING within 15 minutes; summary lists the code and ssh-dev hostnames | |
-| 4 | `https://code.appliedintelligent.com` in a private window | Cloudflare login first; the coding interface after it (port confirmed with pons, T002) | |
+| 4 | `https://code.appliedintelligent.com` and `https://vscode.appliedintelligent.com` in a private window | Cloudflare login first; then T3 Code, and VS Code (code-server) (ports confirmed with pons, T002; docs/pons/dev-role.md) | |
 | 5 | `cloudflared access ssh --hostname ssh-dev.appliedintelligent.com` | login, then a shell on `dev-dev` | |
 | 6 | From dev: `nc -zv -w5 10.10.2.20 3306`, `nc -zv -w5 10.10.1.<app> 22`, `nc -zv -w5 10.10.1.<workers> 5432` | all time out (SC-002) | |
 | 7 | `dev` workflow, action `stop` | ends STOPPED; no `dev-dev-down` email in the following 30 minutes (SC-004) | |
@@ -36,4 +36,4 @@ To be recorded by the owner after each apply (tasks T009, T013, T048 to T052). A
 | R3 a | `dev-operator` can create and delete an alarm suppression with `manage alarms` minus create/delete/move (first `dev` stop) | |
 | R3 b | The OCI CLI accepts `--level ALARM` on `alarm-suppression create` | |
 | R3 c | A suppression does not show as a change on the alarm in a dev plan | |
-| R5 | The coding interface's port (3773 assumed) matches pons's `dev` role (T002) | |
+| R5 | T3 Code's port (3773 assumed) and code-server's (8080) match pons's `dev` role (T002) | |

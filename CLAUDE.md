@@ -73,14 +73,16 @@ true` once signals arrive. Linked pons work: Alertmanager's watchdog route to th
 alarms, except create/delete/move, to suppress `dev-dev-down`; pons reads `pons-access-ci` in
 `ai:dev`), PR 2 (global accepts `ssh-dev` and `code` as dev's), PR 3 (`stacks/dev`: prod's modules
 unchanged, VCN 10.30.0.0/16 with its own NAT, server `dev-dev` 1 core/6 GB/50 GB, tunnel with
-`ssh-dev` and `code.appliedintelligent.com` behind Access, `dev-alerts`; `dev.yml` start/stop
+`ssh-dev`, `code.appliedintelligent.com` (T3 Code) and `vscode.appliedintelligent.com` (VS Code,
+code-server) behind Access, `dev-alerts`; `dev.yml` start/stop
 buttons and the 22:00 UTC stop through `scripts/dev-power.sh` with the `dev-operator` credential;
 `apply.yml` stops a newly created dev server after its first boot via `scripts/dev-first-boot.sh`;
 `drift.yml` plans dev). dev is **stopped by default** and its running state is never configuration
 (the server module never sets `state`). Cost 0 USD. Owner steps: the bootstrap and global applies,
 the `DEV_COMPARTMENT_ID` variable on the `dev-operator` environment, the dev apply, the proofs
-(`docs/proofs/0010-dev-server.md`). Linked pons work: the `dev` role serving T3 Code on the port in
-`stacks/dev/servers.tf`. The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
+(`docs/proofs/0010-dev-server.md`). Linked pons work: the `dev` role serving T3 Code (3773) and
+code-server (8080) on the ports in `stacks/dev/servers.tf`; the contract is `docs/pons/dev-role.md`.
+The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the
 guide's "Build order" section, each milestone through Spec Kit:
@@ -122,7 +124,7 @@ creates databases/users inside MySQL or PostgreSQL and never holds app config or
     DNS. Staging is not separate infra — it is a second Compose project on the prod servers.
   - `uat`: VCN 10.20.0.0/16, one throwaway server built with the prod modules; created/destroyed by
     `uat.yml`, reaped after 3 hours by `uat-reaper.yml` (via a `created_at` tag from `time_static`).
-  - `dev`: VCN 10.30.0.0/16, one T3 Code server; no path to MySQL, AI PostgreSQL or prod.
+  - `dev`: VCN 10.30.0.0/16, one server for T3 Code and VS Code in the browser; no path to MySQL, AI PostgreSQL or prod.
 - Cross-stack reads go one way: other stacks read `global` via `terraform_remote_state`; nothing
   reads prod/uat/dev.
 - `modules/`: network, server, tunnel, dns, r2, pages, budget, mysql, monitoring, storage. Modules

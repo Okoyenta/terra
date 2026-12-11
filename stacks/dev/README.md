@@ -14,7 +14,8 @@ everyday credential, like prod. Cost: 0 USD within the free allowance.
   only (never `db-client`). Alarms `down`, `cpu`, `memory` go to the low-priority `dev-alerts`
   topic. At first boot it reads `server-dev-tunnel-token` from `dev-vault` and joins its tunnel.
 - **Tunnel and Access** (`modules/tunnel`, `modules/access`): `ssh-dev` (the owner and pons's
-  `dev-ci` token) and `code.appliedintelligent.com` (the owner only), both behind Cloudflare Access.
+  `dev-ci` token), `code.appliedintelligent.com` (T3 Code) and `vscode.appliedintelligent.com` (VS
+  Code in the browser, code-server), the last two for the owner only; all behind Cloudflare Access.
   The tunnel has no down alert: it disconnects whenever dev is stopped. `dev-ci`'s credentials are
   `pons-access-ci` in `dev-vault`.
 - Every resource is tagged `env = dev`, `stack = dev`; the server adds `role` and
@@ -30,9 +31,10 @@ applies and the drift check never start or stop it. A deliberate stop suppresses
 ## Handover to pons
 
 Outputs `server_private_ips`, `inventory_tags`, `ssh_hostnames`, `code_hostname`,
-`tunnel_token_secret_ids` and `access_ci_secret_id` (ids only, never a secret). pons's `dev` role
-installs the tools and serves the coding interface on the port in `servers.tf`; changing that port
-is a linked pons change.
+`vscode_hostname`, `tunnel_token_secret_ids` and `access_ci_secret_id` (ids only, never a secret).
+pons's `dev` role installs the tools and serves T3 Code on 127.0.0.1:3773 and code-server on
+127.0.0.1:8080, the ports in `servers.tf`; changing one is a linked pons change. What pons must do:
+`docs/pons/dev-role.md`.
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
@@ -83,7 +85,7 @@ is a linked pons change.
 | tenancy\_ocid | OCID of the tenancy (the root compartment); the dev compartment ai/dev is found under it by name. | `string` | n/a | yes |
 | availability\_domain\_offset | Moves a new server to the next availability domain. Set only by apply.yml's capacity retry (spec 004 research R7); leave 0 everywhere else. | `number` | `0` | no |
 | oci\_profile | Profile in ~/.oci/config used to authenticate; CI writes the CI profile. | `string` | `"DEFAULT"` | no |
-| servers | The dev server keyed by role (data-model.md Servers list.key, .ocpus, .memory\_gb, .boot\_gb, .subnet, .routes). | <pre>map(object({<br/>    ocpus     = number<br/>    memory_gb = number<br/>    boot_gb   = number<br/>    subnet    = string<br/>    # Hostname label => local service and who may reach it. The server also gets ssh-<role><br/>    # (people and CI) without listing it here.<br/>    routes = optional(map(object({<br/>      service = string<br/>      access  = string<br/>    })), {})<br/>  }))</pre> | <pre>{<br/>  "dev": {<br/>    "boot_gb": 50,<br/>    "memory_gb": 6,<br/>    "ocpus": 1,<br/>    "routes": {<br/>      "code": {<br/>        "access": "people",<br/>        "service": "http://localhost:3773"<br/>      }<br/>    },<br/>    "subnet": "dev"<br/>  }<br/>}</pre> | no |
+| servers | The dev server keyed by role (data-model.md Servers list.key, .ocpus, .memory\_gb, .boot\_gb, .subnet, .routes). | <pre>map(object({<br/>    ocpus     = number<br/>    memory_gb = number<br/>    boot_gb   = number<br/>    subnet    = string<br/>    # Hostname label => local service and who may reach it. The server also gets ssh-<role><br/>    # (people and CI) without listing it here.<br/>    routes = optional(map(object({<br/>      service = string<br/>      access  = string<br/>    })), {})<br/>  }))</pre> | <pre>{<br/>  "dev": {<br/>    "boot_gb": 50,<br/>    "memory_gb": 6,<br/>    "ocpus": 1,<br/>    "routes": {<br/>      "code": {<br/>        "access": "people",<br/>        "service": "http://localhost:3773"<br/>      },<br/>      "vscode": {<br/>        "access": "people",<br/>        "service": "http://localhost:8080"<br/>      }<br/>    },<br/>    "subnet": "dev"<br/>  }<br/>}</pre> | no |
 | ssh\_public\_keys | Leave null (normal use): the public keys in stacks/dev/keys/*.pub are used. Tests set it. | `list(string)` | `null` | no |
 
 ## Outputs
@@ -92,7 +94,7 @@ is a linked pons change.
 | ---- | ----------- |
 | access\_ci\_secret\_id | Vault secret OCID of pons-access-ci in dev-vault, the dev-ci Access token's credentials. |
 | alert\_topic\_id | The dev-alerts topic, where the dev server's alarms go (never prod-alerts). |
-| code\_hostname | The coding web interface's hostname, behind Access for the owner only. |
+| code\_hostname | T3 Code's hostname, behind Access for the owner only. |
 | compartment\_id | OCID of ai/dev: apply.yml's first-boot stop uses it, and it is the value of the dev-operator environment's DEV\_COMPARTMENT\_ID (runbook dev-power). |
 | inventory\_tags | Tags pons's dynamic inventory groups by (role is added per server). |
 | server\_ids | Instance OCID of the dev server, by role (dev-power.sh finds it by name; informative). |
@@ -100,4 +102,5 @@ is a linked pons change.
 | ssh\_hostnames | Where SSH reaches each dev server, through its tunnel and Access. |
 | tunnel\_ids | Cloudflare tunnel id of each dev server, by role: apply.yml waits for it to turn healthy before the first stop (research R2). |
 | tunnel\_token\_secret\_ids | Vault secret OCIDs of the tunnel tokens by role (never the tokens). |
+| vscode\_hostname | VS Code in the browser (code-server): its hostname, behind Access for the owner only. |
 <!-- END_TF_DOCS -->

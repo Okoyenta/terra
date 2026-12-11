@@ -28,9 +28,11 @@ variable "servers" {
       boot_gb   = 50
       subnet    = "dev"
       routes = {
-        # The coding web interface (T3 Code), installed by pons's dev role; owner only. The port is
-        # agreed with pons (spec 010 research R5); changing it is a linked pons change.
-        "code" = { service = "http://localhost:3773", access = "people" }
+        # The two coding web interfaces, both installed by pons's dev role and for the owner only.
+        # Their ports are agreed with pons (docs/pons/dev-role.md; spec 010 research R5); changing
+        # one is a linked pons change.
+        "code"   = { service = "http://localhost:3773", access = "people" } # T3 Code
+        "vscode" = { service = "http://localhost:8080", access = "people" } # VS Code (code-server)
       }
     }
   }
