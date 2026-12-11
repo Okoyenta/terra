@@ -32,7 +32,7 @@ case "$1 $2 $3" in
     case "$(arg --action "$@")" in START) echo STARTING >"$d/state" ;; SOFTSTOP) echo STOPPING >"$d/state" ;; esac
     echo '{"data":{}}'
     ;;
-  "monitoring alarm-suppression list-alarm-suppressions")
+  "monitoring alarm-suppression-collection list-alarm-suppressions")
     # list_style: json (default), prefixed (a text line before the JSON), empty-text (text when empty)
     style="$(cat "$d/list_style" 2>/dev/null || echo json)"
     if [[ "$style" == empty-text && ! -s "$d/suppressions" ]]; then echo "Query returned empty result, no output to show."; exit 0; fi
