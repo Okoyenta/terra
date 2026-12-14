@@ -1,7 +1,9 @@
 # appliedintelligent.com: adopted exactly as live (spec 002 FR-006). Values come from the inventory in
 # docs/proofs/0002-global-adoption/ (2026-12-07T11:26:52Z); nothing is tidied (FR-011). Record ids are
 # used only by the import blocks in imports.tf. The apex A record (204.168.176.4, unused) was removed in
-# spec 004: the apex is now prod's route to the app tunnel.
+# spec 004: the apex is now prod's route to the app tunnel. On 2026-12-14 the owner confirmed that admin,
+# auth, dash, lab, www (old servers) and the main and stage delegations (old AWS zones) are unused, and
+# they were removed too. `customer` still answers and stays.
 locals {
   domain_appliedintelligent_com = {
     zone_id   = "03ae8100378edd2e7c4174de49984350"
@@ -28,23 +30,25 @@ locals {
       "code.appliedintelligent.com"    = "dev"
       "vscode.appliedintelligent.com"  = "dev"
     }
+    # TEMPORARY: the unused records removed from `records` below are still live until this change is
+    # applied, and the guard reads live records before the destroy (same as the apex, #26). Remove this
+    # list in a follow-up PR once they are gone; a stale entry matches nothing.
+    unmanaged_record_exceptions = [
+      "A admin.appliedintelligent.com 204.168.176.4",
+      "A auth.appliedintelligent.com 98.83.187.235",
+      "A dash.appliedintelligent.com 98.83.187.235",
+      "A lab.appliedintelligent.com 204.168.176.4",
+      "A www.appliedintelligent.com 204.168.176.4",
+      "NS main.appliedintelligent.com ns-1236.awsdns-26.org",
+      "NS main.appliedintelligent.com ns-1783.awsdns-30.co.uk",
+      "NS main.appliedintelligent.com ns-259.awsdns-32.com",
+      "NS main.appliedintelligent.com ns-843.awsdns-41.net",
+      "NS stage.appliedintelligent.com ns-1438.awsdns-51.org",
+      "NS stage.appliedintelligent.com ns-1804.awsdns-33.co.uk",
+      "NS stage.appliedintelligent.com ns-82.awsdns-10.com",
+      "NS stage.appliedintelligent.com ns-837.awsdns-40.net",
+    ]
     records = {
-      "a-admin" = {
-        id      = "35f9abbfbdcb349f83f3226d51c97d2d"
-        name    = "admin.appliedintelligent.com"
-        type    = "A"
-        content = "204.168.176.4"
-        ttl     = 1
-        proxied = true
-      }
-      "a-auth" = {
-        id      = "c6f9ec59fa7db2175a5cd135ab47e015"
-        name    = "auth.appliedintelligent.com"
-        type    = "A"
-        content = "98.83.187.235"
-        ttl     = 1
-        proxied = true
-      }
       "a-customer" = {
         id      = "6277f96ff5cb2363f83d57c72e73b82f"
         name    = "customer.appliedintelligent.com"
@@ -52,30 +56,6 @@ locals {
         content = "89.167.49.216"
         ttl     = 1
         proxied = true
-      }
-      "a-dash" = {
-        id      = "7a86607cc9dc9c59563bfa985bd42bf5"
-        name    = "dash.appliedintelligent.com"
-        type    = "A"
-        content = "98.83.187.235"
-        ttl     = 1
-        proxied = true
-      }
-      "a-lab" = {
-        id      = "d741f3ef4ce4cb86f8001001f2291dc5"
-        name    = "lab.appliedintelligent.com"
-        type    = "A"
-        content = "204.168.176.4"
-        ttl     = 1
-        proxied = false
-      }
-      "a-www" = {
-        id      = "00510fd631c8c23c76b75fe4eda266e5"
-        name    = "www.appliedintelligent.com"
-        type    = "A"
-        content = "204.168.176.4"
-        ttl     = 1
-        proxied = false
       }
       "mx-route1" = {
         id       = "a0027db26a3577f8329fbdccc7b40012"
@@ -100,62 +80,6 @@ locals {
         content  = "route3.mx.cloudflare.net"
         ttl      = 1
         priority = 69
-      }
-      "ns-main-ns-1236" = {
-        id      = "5c11ad581d1a0328c6fdfb91b916e409"
-        name    = "main.appliedintelligent.com"
-        type    = "NS"
-        content = "ns-1236.awsdns-26.org"
-        ttl     = 1
-      }
-      "ns-main-ns-1783" = {
-        id      = "4ccd4d5ce526b73db920037e62494fa2"
-        name    = "main.appliedintelligent.com"
-        type    = "NS"
-        content = "ns-1783.awsdns-30.co.uk"
-        ttl     = 1
-      }
-      "ns-main-ns-259" = {
-        id      = "c5602c4226768db2cc884e4bdd0bba8b"
-        name    = "main.appliedintelligent.com"
-        type    = "NS"
-        content = "ns-259.awsdns-32.com"
-        ttl     = 1
-      }
-      "ns-main-ns-843" = {
-        id      = "883e49317ec9b36f29025e11983f3991"
-        name    = "main.appliedintelligent.com"
-        type    = "NS"
-        content = "ns-843.awsdns-41.net"
-        ttl     = 1
-      }
-      "ns-stage-ns-1438" = {
-        id      = "b97ab8893c309c4163a5366098e31146"
-        name    = "stage.appliedintelligent.com"
-        type    = "NS"
-        content = "ns-1438.awsdns-51.org"
-        ttl     = 1
-      }
-      "ns-stage-ns-1804" = {
-        id      = "75a86e19e4409b561cfb0fa1b697c951"
-        name    = "stage.appliedintelligent.com"
-        type    = "NS"
-        content = "ns-1804.awsdns-33.co.uk"
-        ttl     = 1
-      }
-      "ns-stage-ns-82" = {
-        id      = "c51f071d72fc7848d27f66268fea7f52"
-        name    = "stage.appliedintelligent.com"
-        type    = "NS"
-        content = "ns-82.awsdns-10.com"
-        ttl     = 1
-      }
-      "ns-stage-ns-837" = {
-        id      = "2bc5797f4fbd7cd55090e2b239912f26"
-        name    = "stage.appliedintelligent.com"
-        type    = "NS"
-        content = "ns-837.awsdns-40.net"
-        ttl     = 1
       }
       "txt-google-verification" = {
         id      = "c427b68b2b240445e6e98481d02aa1b3"
