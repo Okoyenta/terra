@@ -87,6 +87,9 @@ locals {
         ]]),
         [for r in local.everyday_uat_apply : "Allow group GROUP to ${r} in compartment ai:uat"],
         [
+          # global creates the alert mail sender in ai:prod (spec 012 research R2, R5). Not in
+          # everyday_families: dev has no mail.
+          "Allow group GROUP to manage email-family in compartment ai:prod",
           "Allow group GROUP to manage usage-budgets in tenancy",
           "Allow group GROUP to inspect compartments in tenancy",
           "Allow group GROUP to read objectstorage-namespaces in tenancy",
@@ -108,6 +111,7 @@ locals {
         "Allow group GROUP to use network-security-groups in compartment ${c} where request.permission = 'NETWORK_SECURITY_GROUP_LIST_SECURITY_RULES'"],
         [for r in local.everyday_uat_plan : "Allow group GROUP to ${r} in compartment ai:uat"],
         [
+          "Allow group GROUP to read email-family in compartment ai:prod",
           "Allow group GROUP to read usage-budgets in tenancy",
           "Allow group GROUP to inspect compartments in tenancy",
           "Allow group GROUP to read objectstorage-namespaces in tenancy",
@@ -127,6 +131,9 @@ locals {
       api         = true
       statements = [
         "Allow group GROUP to manage users in tenancy",
+        # SMTP credentials are a policy type of their own, which `manage users` does not cover
+        # (spec 012 research R5).
+        "Allow group GROUP to manage credentials in tenancy",
         "Allow group GROUP to manage groups in tenancy where target.group.name != 'Administrators'",
         # Membership reads carry no target.group.name, so the conditional rule above never matches
         # them; without this, refresh sees every membership as gone (found in the T055 proof).
@@ -151,6 +158,7 @@ locals {
       api         = true
       statements = [
         "Allow group GROUP to read users in tenancy",
+        "Allow group GROUP to read credentials in tenancy",
         "Allow group GROUP to read groups in tenancy",
         "Allow group GROUP to read dynamic-groups in tenancy",
         "Allow group GROUP to read policies in tenancy",

@@ -87,9 +87,12 @@ jobs:
           -backend-config="region=${{ secrets.OCI_REGION }}"
           -backend-config="config_file_profile=CI"
 
-      # Never -lock=false or -target (constitution VI).
+      # Never -lock=false or -target (constitution VI). The log is redacted: some providers do not mark
+      # generated credentials as sensitive, so a plan that removes one prints it (spec 012 research R6).
       - name: plan
-        run: terraform -chdir="$ROOT_DIR" plan -input=false -no-color -lock-timeout=5m -out=tfplan
+        run: |
+          set -o pipefail
+          terraform -chdir="$ROOT_DIR" plan -input=false -no-color -lock-timeout=5m -out=tfplan 2>&1 | scripts/plan-comment.sh --redact-only
 
       - name: Build comment
         id: comment
