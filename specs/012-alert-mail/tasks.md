@@ -88,15 +88,15 @@ and an outside message still arrives.
 
 ### Tests for User Story 5
 
-- [ ] T018 [P] [US5] On a new branch `012-alert-mail-3-alarms` from `main` after PR 1 is merged, write `modules/mail-alarms/tests/mail_alarms.tftest.hcl`: the six queries of research R7; each alarm follows data-model.md `Alarm.severity`, data-model.md `Alarm.runbook` and data-model.md `Alarm.destination`; values outside data-model.md `Alarm.volume limit` are refused
-- [ ] T019 [P] [US5] In the test suite under `stacks/prod/tests/`, add a failing run: six mail alarms, all sent to the `prod-alerts` topic
+- [X] T018 [P] [US5] On a new branch `012-alert-mail-3-alarms` from `main` after PR 1 is merged, write `modules/mail-alarms/tests/mail_alarms.tftest.hcl`: the six queries of research R7; each alarm follows data-model.md `Alarm.severity`, data-model.md `Alarm.runbook` and data-model.md `Alarm.destination`; values outside data-model.md `Alarm.volume limit` are refused
+- [X] T019 [P] [US5] In the test suite under `stacks/prod/tests/`, add a failing run: six mail alarms, all sent to the `prod-alerts` topic
 
 ### Implementation for User Story 5
 
-- [ ] T020 [US5] Create `modules/mail-alarms/` (`versions.tf`, `variables.tf`, `main.tf`, `outputs.tf`, `README.md`) from one map of alarms, setting data-model.md `Alarm.severity`, data-model.md `Alarm.runbook` and data-model.md `Alarm.destination`, and validating data-model.md `Alarm.volume limit`; T018 passes
-- [ ] T021 [US5] Create `stacks/prod/alert-mail.tf` calling the module with `module.alerts.topic_id`; T019 passes
-- [ ] T022 [P] [US5] Add `alert-mail-volume` and `alert-mail-undelivered` to `docs/runbook.md`: meaning, first checks, lifting a block on the owner's address, a warning never to mark an alert as spam, and how to check volume and delivery by hand (FR-015, FR-016)
-- [ ] T023 [US5] Regenerate `stacks/prod/README.md`; run `scripts/run-tests.sh` and `pre-commit run --all-files`; open PR 3 "Add alarms for alert mail volume and delivery (0 USD)"; confirm the posted plan reads 6 add, 0 change, 0 destroy
+- [X] T020 [US5] Create `modules/mail-alarms/` (`versions.tf`, `variables.tf`, `main.tf`, `outputs.tf`, `README.md`) from one map of alarms, setting data-model.md `Alarm.severity`, data-model.md `Alarm.runbook` and data-model.md `Alarm.destination`, and validating data-model.md `Alarm.volume limit`; T018 passes
+- [X] T021 [US5] Create `stacks/prod/alert-mail.tf` calling the module with `module.alerts.topic_id`; T019 passes
+- [X] T022 [P] [US5] Add `alert-mail-volume` and `alert-mail-undelivered` to `docs/runbook.md`: meaning, first checks, lifting a block on the owner's address, a warning never to mark an alert as spam, and how to check volume and delivery by hand (FR-015, FR-016)
+- [X] T023 [US5] Regenerate `stacks/prod/README.md`; run `scripts/run-tests.sh` and `pre-commit run --all-files`; open PR 3 "Add alarms for alert mail volume and delivery (0 USD)"; confirm the posted plan reads 6 add, 0 change, 0 destroy
 - [ ] T024 [US5] (owner) Merge PR 3 and apply `prod`; confirm that all six alarms exist and are OK; record V5 in `docs/proofs/0012-alert-mail.md`
 
 **Checkpoint**: monitoring of the mail service is in place before it can be used.

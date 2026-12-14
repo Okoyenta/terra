@@ -643,3 +643,16 @@ run "media" {
     error_message = "Media outputs are names and the endpoint only; no key or secret (spec 007 FR-014)."
   }
 }
+
+# Spec 012 US5: alert mail is watched by alarms that do not travel by alert mail.
+run "alert_mail_alarms_go_to_prod_alerts" {
+  command = plan
+
+  assert {
+    condition = (
+      length(module.mail_alarms.destinations) == 6 &&
+      alltrue([for d in values(module.mail_alarms.destinations) : tolist(d) == tolist(["ocid1.onstopic.oc1.eu-frankfurt-1.prod-alerts"])])
+    )
+    error_message = "Six alert mail alarms, all to the prod-alerts topic (spec 012 FR-012 to FR-014)."
+  }
+}

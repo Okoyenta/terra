@@ -71,6 +71,7 @@ its disk: follow runbook `server-replace` (back up first).
 | ---- | ------ | ------- |
 | access | ../../modules/access | n/a |
 | alerts | ../../modules/alert-topic | n/a |
+| mail\_alarms | ../../modules/mail-alarms | n/a |
 | media | ../../modules/storage | n/a |
 | monitoring\_heartbeat | ../../modules/heartbeat | n/a |
 | mysql | ../../modules/mysql | n/a |
