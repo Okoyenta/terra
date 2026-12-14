@@ -1,5 +1,8 @@
 locals {
   tags = merge(var.tags, { managed_by = "terra" })
+
+  # The last label is the one readers get (spec 012 data-model.md Credential labels.delivered).
+  smtp_delivered = try(var.smtp_credentials[length(var.smtp_credentials) - 1], null)
 }
 
 resource "oci_identity_user" "this" {
@@ -31,7 +34,7 @@ resource "oci_identity_user_capabilities_management" "this" {
   can_use_customer_secret_keys = var.customer_secret_key
   can_use_auth_tokens          = false
   can_use_console_password     = false
-  can_use_smtp_credentials     = false
+  can_use_smtp_credentials     = length(var.smtp_credentials) > 0
 }
 
 resource "oci_identity_api_key" "this" {
@@ -76,6 +79,43 @@ resource "oci_vault_secret" "s3" {
       endpoint          = var.vault_secret.endpoint
       bucket            = var.vault_secret.bucket
     }))
+  }
+
+  freeform_tags = local.tags
+}
+
+# Mail credentials, one per label (spec 012). Routine rotation adds a label and later removes the old one,
+# so there is no moment without a working credential; that is why they do not rotate by time.
+# The provider does not mark `password` as sensitive: a plan that removes a credential prints it, and
+# plan.yml and apply.yml hide it (research R6). Never put it in an output.
+resource "oci_identity_smtp_credential" "this" {
+  for_each = toset(var.smtp_credentials)
+
+  user_id     = oci_identity_user.this.id
+  description = "${var.name} ${each.key}"
+
+  # OCI refuses a credential type the user may not use yet.
+  depends_on = [oci_identity_user_capabilities_management.this]
+}
+
+resource "oci_vault_secret" "smtp" {
+  count = var.smtp_secret == null ? 0 : 1
+
+  compartment_id = var.smtp_secret.compartment_id
+  vault_id       = var.smtp_secret.vault_id
+  key_id         = var.smtp_secret.key_id
+  secret_name    = var.smtp_secret.secret_name
+  description    = "Mail credential of ${var.name} for ${var.smtp_secret.from}; read by pons."
+
+  secret_content {
+    content_type = "BASE64"
+    content = sensitive(base64encode(jsonencode({
+      host     = var.smtp_secret.host
+      port     = var.smtp_secret.port
+      username = oci_identity_smtp_credential.this[local.smtp_delivered].username
+      password = oci_identity_smtp_credential.this[local.smtp_delivered].password
+      from     = var.smtp_secret.from
+    })))
   }
 
   freeform_tags = local.tags

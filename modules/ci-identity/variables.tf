@@ -94,6 +94,46 @@ variable "vault_secret" {
   }
 }
 
+variable "smtp_credentials" {
+  type        = list(string)
+  description = "Labels of the mail (SMTP) credentials of this user, at most two; the last one is delivered to smtp_secret. Empty keeps SMTP off. Never reuse a label."
+  default     = []
+
+  validation {
+    condition     = length(var.smtp_credentials) <= 2
+    error_message = "OCI allows at most 2 SMTP credentials per user; remove the old label before adding a third."
+  }
+
+  validation {
+    condition     = length(distinct(var.smtp_credentials)) == length(var.smtp_credentials) && alltrue([for l in var.smtp_credentials : can(regex("^[a-z0-9-]+$", l))])
+    error_message = "Labels must be different from each other and hold lower-case letters, digits and dashes only."
+  }
+}
+
+variable "smtp_secret" {
+  type = object({
+    compartment_id = string
+    vault_id       = string
+    key_id         = string
+    secret_name    = string
+    host           = string
+    port           = number
+    from           = string
+  })
+  description = "Where to write the delivered mail credential as a JSON vault secret (docs/pons/alert-mail.md). Requires smtp_credentials."
+  default     = null
+
+  validation {
+    condition     = var.smtp_secret == null || length(var.smtp_credentials) > 0
+    error_message = "smtp_secret needs at least one label in smtp_credentials."
+  }
+
+  validation {
+    condition     = var.smtp_secret == null || can(regex("^pons-[a-z0-9-]+$", var.smtp_secret.secret_name))
+    error_message = "Secrets written for pons must be named pons-* (contracts/vault-secrets.md)."
+  }
+}
+
 variable "policy_statements" {
   type        = list(string)
   description = "Policy statements for this identity's group, attached at tenancy level. Use the literal token GROUP for the group name."

@@ -130,6 +130,28 @@ variable "alert_email" {
   }
 }
 
+variable "alert_mail_sender" {
+  type        = string
+  description = "The one address alert mail is sent from. Equal to alert_mail_sender in stacks/global/alert-mail.tf, which creates it (scripts/tests/alert-mail.test.sh compares them)."
+  default     = "monitoring@alerts.appliedintelligent.com"
+
+  validation {
+    condition     = can(regex("^[a-z0-9._-]+@[a-z0-9.-]+$", var.alert_mail_sender))
+    error_message = "alert_mail_sender must be a lower-case email address."
+  }
+}
+
+variable "alert_mail_credentials" {
+  type        = list(string)
+  description = "Labels of the alert mail credentials, one or two; the last is delivered to pons. CI passes the repository variable ALERT_MAIL_CREDENTIALS (docs/runbook.md#alert-mail-rotate). Never reuse a label."
+  default     = ["1"]
+
+  validation {
+    condition     = length(var.alert_mail_credentials) >= 1 && length(var.alert_mail_credentials) <= 2
+    error_message = "alert_mail_credentials must hold one label, or two during a rotation."
+  }
+}
+
 variable "pons_secret_names" {
   type        = list(string)
   description = "Secrets in the prod vault that pons may read. Every pons-* secret a brief adds is listed here in the same PR."
@@ -144,6 +166,8 @@ variable "pons_secret_names" {
     "pons-mysql-admin",
     # Outside heartbeat address, read by pons to configure Alertmanager (spec 009 FR-010).
     "pons-betterstack-heartbeat",
+    # Mail credential for production alerts, read by pons to configure Alertmanager (spec 012 FR-008).
+    "pons-alert-mail-smtp",
   ]
 
   validation {

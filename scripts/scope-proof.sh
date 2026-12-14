@@ -146,8 +146,9 @@ pons_prod_secrets=(
   pons-access-ci
   pons-mysql-admin
   pons-betterstack-heartbeat
+  pons-alert-mail-smtp
 )
-# Spec 007 FR-013, spec 008 US3 and spec 009 FR-010: only pons's production identity reads these. Servers
+# Spec 007 FR-013, spec 008 US3, spec 009 FR-010 and spec 012 FR-009: only pons's production identity reads these. Servers
 # are covered by spec 006's server-* narrowing (docs/proofs/0006-prod-mysql.md); terra's own CI
 # credentials can read prod secrets and are not counted (spec 006 FR-015).
 pons_keys_denied() {

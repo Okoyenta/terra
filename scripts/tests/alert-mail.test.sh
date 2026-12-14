@@ -2,7 +2,9 @@
 # Guards for spec 012 (alert mail). Oracle's provider does not mark an SMTP credential's password as
 # sensitive, so a plan that removes one prints it (research R6). This checks that the plan logs of
 # plan.yml and apply.yml go through the redaction filter, and that the filter leaves no part of a
-# password. No cloud, no Terraform. Every password below is made up.
+# password. It also checks that no Terraform output carries the credential, that bootstrap and global
+# name the same sender, and scripts/alert-mail-proof.sh itself with `oci` and `ssh` as stubs.
+# No cloud, no Terraform. Every password below is made up.
 #   usage: bash scripts/tests/alert-mail.test.sh
 set -euo pipefail
 
@@ -83,4 +85,141 @@ printf '      - name: plan\n        run: |\n          terraform plan -out=x 2>&1
 [[ "$(unfiltered_plans "$work/raw.yml")" == *"not filtered"* ]] || fail "the guard missed a raw plan"
 [[ "$(unfiltered_plans "$work/nopipefail.yml")" == "no pipefail"* ]] || fail "the guard missed a missing pipefail"
 
-echo "alert-mail: ok (plan logs are filtered and the filter leaves no part of a password)"
+# --- No output carries the credential -------------------------------------------------------------
+# An output may list the credentials' descriptions and dates (the key inventory), nothing else of them.
+leaky_outputs() {
+  "$(command -v python || command -v python3)" - "$@" <<'PY'
+import pathlib, re, sys
+for base in sys.argv[1:]:
+    for path in sorted(pathlib.Path(base).rglob("*.tf")):
+        if ".terraform" in path.parts:
+            continue
+        text = path.read_text(encoding="utf-8")
+        for m in re.finditer(r'(?ms)^output "([^"]+)" \{$.*?^\}$', text):
+            block, where = m.group(0), f"{path.as_posix()}: output {m.group(1)}"
+            if re.search(r"\.(password|username)\b", block) or "smtp_delivered" in block:
+                print(where)
+                continue
+            loops = re.findall(r"for \w+, (\w+) in oci_identity_smtp_credential\.this\b", block)
+            if len(loops) != block.count("oci_identity_smtp_credential"):
+                print(where)
+            for var in loops:
+                if re.search(rf"(?<![-\w]){var}(?![-\w])(?! in oci_identity_smtp_credential\.this)(?!\.(description|time_created)\b)", block):
+                    print(where)
+PY
+}
+
+bad="$(leaky_outputs "$root/bootstrap" "$root/modules" "$root/stacks")"
+[[ -z "$bad" ]] || fail "an output carries the mail credential: $bad"
+
+# Self-check: the password, the whole credential and a whole loop item must all be caught.
+mkdir "$work/leaks"
+cat > "$work/leaks/outputs.tf" <<'TF'
+output "one" {
+  value = oci_identity_smtp_credential.this["1"].password
+}
+output "two" {
+  value = oci_identity_smtp_credential.this
+}
+output "three" {
+  value = [for k, smtp in oci_identity_smtp_credential.this : smtp]
+}
+output "fine" {
+  value = [for k, smtp in oci_identity_smtp_credential.this : smtp.description]
+}
+TF
+found="$(leaky_outputs "$work/leaks" | tr -d '\r' | sed 's/.*output //' | tr '\n' ' ')"
+[[ "$found" == "one two three " ]] || fail "the output guard found: $found"
+
+# --- One sender address in both roots -------------------------------------------------------------
+in_bootstrap="$(tr -d '\r' < "$root/bootstrap/variables.tf" | sed -n '/^variable "alert_mail_sender"/,/^}/s/^  default *= "\(.*\)"$/\1/p')"
+in_global="$(tr -d '\r' < "$root/stacks/global/alert-mail.tf" | sed -n 's/^  alert_mail_sender *= "\(.*\)"$/\1/p')"
+[[ -n "$in_bootstrap" && "$in_bootstrap" == "$in_global" ]] ||
+  fail "the sender differs: bootstrap '$in_bootstrap', global '$in_global'"
+
+# --- The proof script -----------------------------------------------------------------------------
+proof="$root/scripts/alert-mail-proof.sh"
+stubs="$work/stubs"
+mkdir -p "$stubs" "$work/fake"
+real_python="$(command -v python || command -v python3)"
+
+cat > "$stubs/oci" <<'STUB'
+#!/usr/bin/env bash
+echo "oci $*" >> "$STUB_LOG"
+pw=FAKE-PW-CURRENT
+[[ "$*" == *"--stage PREVIOUS"* ]] && pw=FAKE-PW-PREVIOUS
+printf '{"host":"smtp.mock","port":587,"username":"FAKE-USER","password":"%s","from":"monitoring@alerts.example.com"}' "$pw" | base64 | tr -d '\n'
+STUB
+# Runs the remote command here, like the server's shell would.
+cat > "$stubs/ssh" <<'STUB'
+#!/usr/bin/env bash
+echo "ssh $*" >> "$STUB_LOG"
+[[ "$STUB_MODE" == nossh ]] && exit 255
+eval "${*: -1}"
+STUB
+cat > "$stubs/python3" <<STUB
+#!/usr/bin/env bash
+PYTHONPATH="\$FAKE_LIB" exec "$real_python" "\$@"
+STUB
+chmod +x "$stubs"/*
+
+# Stands in for Python's mail library; STUB_MODE picks how the service behaves.
+cat > "$work/fake/smtplib.py" <<'PY'
+import os
+MODE = os.environ["STUB_MODE"]
+class SMTPException(OSError): pass
+class SMTPResponseException(SMTPException):
+    def __init__(self, code, msg): self.smtp_code, self.smtp_error = code, msg
+class SMTPSenderRefused(SMTPResponseException):
+    def __init__(self, code, msg, sender): super().__init__(code, msg)
+class SMTPDataError(SMTPResponseException): pass
+class SMTPAuthenticationError(SMTPResponseException): pass
+class SMTPRecipientsRefused(SMTPException):
+    def __init__(self, recipients): self.recipients = recipients
+class SMTP:
+    def __init__(self, host, port, timeout=None): self.tls = False
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+    def starttls(self, context=None): self.tls = True
+    def login(self, user, password):
+        assert self.tls, "login without TLS"
+        if MODE == "down": raise TimeoutError("echoes " + password)
+        good = ["FAKE-PW-CURRENT"] + (["FAKE-PW-PREVIOUS"] if MODE == "oldworks" else [])
+        if password not in good and MODE != "anypassword":
+            raise SMTPAuthenticationError(535, b"bad credential " + password.encode())
+    def send_message(self, msg, from_addr=None, to_addrs=None):
+        assert msg["From"] == from_addr
+        if from_addr != "monitoring@alerts.example.com" and MODE != "anysender":
+            raise SMTPSenderRefused(535, b"not authorized", from_addr)
+        return {}
+PY
+
+run_proof() { # mode, expected exit (0 or nonzero), stage
+  local mode="$1" want="$2" stage="${3:-}" out code=0
+  : > "$work/log"
+  out="$(PATH="$stubs:$PATH" STUB_MODE="$mode" STUB_LOG="$work/log" FAKE_LIB="$work/fake" PONS_PROFILE=pons \
+    PROOF_PROD_VAULT=ocid1.vault.oc1..mock PROOF_TO=FAKE-OWNER@example.net SECRET_STAGE="$stage" \
+    bash "$proof" 2>&1)" || code=$?
+  if [[ "$want" == 0 && "$code" -ne 0 ]] || [[ "$want" != 0 && "$code" -eq 0 ]]; then
+    echo "$out" >&2
+    fail "alert-mail-proof, mode $mode: exit $code, wanted $want"
+  fi
+  ! grep -qE 'FAKE-(PW|USER|OWNER)' <<<"$out" || fail "alert-mail-proof, mode $mode: the output shows the credential or the owner's address"
+  ! grep -qE 'FAKE-(PW|USER|OWNER)' "$work/log" || fail "alert-mail-proof, mode $mode: an argument carries the credential or the owner's address"
+  proof_out="$out"
+}
+
+run_proof good 0
+[[ "$(grep -c '| accepted | accepted | yes |' <<<"$proof_out")" == 3 ]] || fail "the proof must send three messages"
+[[ "$(grep -c '| refused | refused' <<<"$proof_out")" == 3 ]] || fail "the proof must show two other senders and a wrong password refused"
+run_proof anysender nonzero
+run_proof anypassword nonzero
+run_proof down nonzero
+run_proof nossh nonzero
+run_proof good 0 PREVIOUS
+run_proof oldworks nonzero PREVIOUS
+run_proof down nonzero PREVIOUS
+# Here-strings and here-documents can be temporary files in bash, so none may hold the secret.
+! grep -nE 'mktemp|<<<' "$proof" || fail "the proof script must not write the secret to a file"
+
+echo "alert-mail: ok (logs, outputs, sender address and the proof script)"

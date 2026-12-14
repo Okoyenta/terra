@@ -51,7 +51,7 @@ readable by that environment's servers; `pons-*` by pons when listed in `pons_se
 | Field | Rule |
 |---|---|
 | name | user and group share the name |
-| capabilities | only the one credential type used; console password, auth tokens, SMTP, DB credentials off |
+| capabilities | only the one credential type used; console password, auth tokens, SMTP, DB credentials off. Amended by spec 012: SMTP is the one type of `alert-mail`, and stays off for every other identity |
 | api_public_keys | list of committed `bootstrap/keys/<name>-<yyyymm>.pub.pem` (max 3) |
 | customer_secret_key | media-storage identities only (max 2) |
 | holder | the GitHub Environment or consumer holding the private half / secret |
@@ -68,6 +68,7 @@ readable by that environment's servers; `pons-*` by pons when listed in `pons_se
 | `pons-uat-dev` | API key | pons GitHub envs `uat`, `dev` (spec 011) |
 | `app-storage-prod` | customer secret key | prod vault secret `pons-media-prod-s3` |
 | `app-storage-staging` | customer secret key | prod vault secret `pons-media-staging-s3` |
+| `alert-mail` (spec 012) | SMTP credential | prod vault secret `pons-alert-mail-smtp` |
 
 ## Dynamic group (server identity)
 

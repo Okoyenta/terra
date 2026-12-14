@@ -97,7 +97,7 @@ and an outside message still arrives.
 - [X] T021 [US5] Create `stacks/prod/alert-mail.tf` calling the module with `module.alerts.topic_id`; T019 passes
 - [X] T022 [P] [US5] Add `alert-mail-volume` and `alert-mail-undelivered` to `docs/runbook.md`: meaning, first checks, lifting a block on the owner's address, a warning never to mark an alert as spam, and how to check volume and delivery by hand (FR-015, FR-016)
 - [X] T023 [US5] Regenerate `stacks/prod/README.md`; run `scripts/run-tests.sh` and `pre-commit run --all-files`; open PR 3 "Add alarms for alert mail volume and delivery (0 USD)"; confirm the posted plan reads 6 add, 0 change, 0 destroy
-- [ ] T024 [US5] (owner) Merge PR 3 and apply `prod`; confirm that all six alarms exist and are OK; record V5 in `docs/proofs/0012-alert-mail.md`
+- [X] T024 [US5] (owner) Merge PR 3 and apply `prod`; confirm that all six alarms exist and are OK; record V5 in `docs/proofs/0012-alert-mail.md`
 
 **Checkpoint**: monitoring of the mail service is in place before it can be used.
 
@@ -111,13 +111,13 @@ and an outside message still arrives.
 
 ### Tests for User Story 3
 
-- [ ] T025 [P] [US3] On a new branch `012-alert-mail-4-credential` from `main` after PRs 2 and 3 are merged, in `modules/ci-identity/tests/ci_identity.tftest.hcl`, add failing runs: SMTP is off by default; with labels, SMTP is the only type on (data-model.md `Sending identity.credential types`); lists that break data-model.md `Credential labels.count` or data-model.md `Credential labels.label` are refused; the secret carries the credential of data-model.md `Credential labels.delivered`
-- [ ] T026 [P] [US3] In `bootstrap/tests/invariants.tftest.hcl`, add failing runs: `alert-mail` holds exactly the statement of research R4 (data-model.md `Sending identity.rights`) and no API or S3 key; every other identity has SMTP off
+- [X] T025 [P] [US3] On a new branch `012-alert-mail-4-credential` from `main` after PRs 2 and 3 are merged, in `modules/ci-identity/tests/ci_identity.tftest.hcl`, add failing runs: SMTP is off by default; with labels, SMTP is the only type on (data-model.md `Sending identity.credential types`); lists that break data-model.md `Credential labels.count` or data-model.md `Credential labels.label` are refused; the secret carries the credential of data-model.md `Credential labels.delivered`
+- [X] T026 [P] [US3] In `bootstrap/tests/invariants.tftest.hcl`, add failing runs: `alert-mail` holds exactly the statement of research R4 (data-model.md `Sending identity.rights`) and no API or S3 key; every other identity has SMTP off
 
 ### Implementation for User Story 3
 
-- [ ] T027 [US3] Extend `modules/ci-identity/variables.tf`, `main.tf` and `outputs.tf` with `smtp_credentials` and `smtp_secret`: one credential per label (data-model.md `Sending identity.credentials`), validation for data-model.md `Credential labels.count` and data-model.md `Credential labels.label`, the secret fed from data-model.md `Credential labels.delivered`, the capability on only with labels (data-model.md `Sending identity.credential types`), the secret's content in `sensitive()`, and the credentials in the `keys` output with their rotate-by dates; T025 passes
-- [ ] T028 [US3] Add `alert-mail` (data-model.md `Sending identity.name`) with its one statement (data-model.md `Sending identity.rights`) to `bootstrap/identities.tf`, `alert_mail_credentials` (default `["1"]`) and `alert_mail_sender` to `bootstrap/variables.tf`, and its holder to `key_consumers` in `bootstrap/outputs.tf`; T026 passes
+- [X] T027 [US3] Extend `modules/ci-identity/variables.tf`, `main.tf` and `outputs.tf` with `smtp_credentials` and `smtp_secret`: one credential per label (data-model.md `Sending identity.credentials`), validation for data-model.md `Credential labels.count` and data-model.md `Credential labels.label`, the secret fed from data-model.md `Credential labels.delivered`, the capability on only with labels (data-model.md `Sending identity.credential types`), the secret's content in `sensitive()`, and the credentials in the `keys` output with their rotate-by dates; T025 passes
+- [X] T028 [US3] Add `alert-mail` (data-model.md `Sending identity.name`) with its one statement (data-model.md `Sending identity.rights`) to `bootstrap/identities.tf`, `alert_mail_credentials` (default `["1"]`) and `alert_mail_sender` to `bootstrap/variables.tf`, and its holder to `key_consumers` in `bootstrap/outputs.tf`; T026 passes
 
 **Checkpoint**: the plan adds one identity that can only send.
 
@@ -131,15 +131,15 @@ and an outside message still arrives.
 
 ### Tests for User Story 4
 
-- [ ] T029 [P] [US4] In `bootstrap/tests/invariants.tftest.hcl`, add a failing run: `pons` may read `pons-alert-mail-smtp`; `pons-uat-dev` and every server identity may not
-- [ ] T030 [P] [US4] Extend `scripts/tests/alert-mail.test.sh`: no output block in `bootstrap/`, `modules/` or `stacks/` carries a password or a whole mail credential; the sender address is the same in `bootstrap/variables.tf` and `stacks/global/alert-mail.tf`
+- [X] T029 [P] [US4] In `bootstrap/tests/invariants.tftest.hcl`, add a failing run: `pons` may read `pons-alert-mail-smtp`; `pons-uat-dev` and every server identity may not
+- [X] T030 [P] [US4] Extend `scripts/tests/alert-mail.test.sh`: no output block in `bootstrap/`, `modules/` or `stacks/` carries a password or a whole mail credential; the sender address is the same in `bootstrap/variables.tf` and `stacks/global/alert-mail.tf`
 
 ### Implementation for User Story 4
 
-- [ ] T031 [US4] In `bootstrap/identities.tf`, write the secret `pons-alert-mail-smtp` to the prod vault with the fields of data-model.md `Secret pons-alert-mail-smtp.host`, `.port`, `.username`, `.password` and `.from`; add its name to `pons_secret_names` in `bootstrap/variables.tf` and its id to `pons_secret_ids` in `bootstrap/outputs.tf`; T029 and T030 pass
-- [ ] T032 [P] [US4] Add `pons-alert-mail-smtp` to `pons_prod_secrets` in `scripts/scope-proof.sh`; `scripts/tests/scope-proof-pons.test.sh` passes
-- [ ] T033 [P] [US4] Create `docs/pons/alert-mail.md` from `specs/012-alert-mail/contracts/alert-mail-secret.md`
-- [ ] T034 [P] [US4] Amend `specs/001-bootstrap-change-pipeline/contracts/vault-secrets.md` (new secret, writer, reader) and `specs/001-bootstrap-change-pipeline/data-model.md` (SMTP stays off for every identity except `alert-mail`)
+- [X] T031 [US4] In `bootstrap/identities.tf`, write the secret `pons-alert-mail-smtp` to the prod vault with the fields of data-model.md `Secret pons-alert-mail-smtp.host`, `.port`, `.username`, `.password` and `.from`; add its name to `pons_secret_names` in `bootstrap/variables.tf` and its id to `pons_secret_ids` in `bootstrap/outputs.tf`; T029 and T030 pass
+- [X] T032 [P] [US4] Add `pons-alert-mail-smtp` to `pons_prod_secrets` in `scripts/scope-proof.sh`; `scripts/tests/scope-proof-pons.test.sh` passes
+- [X] T033 [P] [US4] Create `docs/pons/alert-mail.md` from `specs/012-alert-mail/contracts/alert-mail-secret.md`
+- [X] T034 [P] [US4] Amend `specs/001-bootstrap-change-pipeline/contracts/vault-secrets.md` (new secret, writer, reader) and `specs/001-bootstrap-change-pipeline/data-model.md` (SMTP stays off for every identity except `alert-mail`)
 
 **Checkpoint**: the handover is complete on paper and in tests.
 
@@ -153,11 +153,11 @@ and an outside message still arrives.
 
 ### Tests for User Story 1
 
-- [ ] T035 [P] [US1] Extend `scripts/tests/alert-mail.test.sh` with stub `oci` and `ssh` commands for `scripts/alert-mail-proof.sh`: passes on designed behaviour; fails if another sender or a wrong password is accepted; with `SECRET_STAGE=PREVIOUS`, fails if the old credential works; the password never appears in output, arguments or files
+- [X] T035 [P] [US1] Extend `scripts/tests/alert-mail.test.sh` with stub `oci` and `ssh` commands for `scripts/alert-mail-proof.sh`: passes on designed behaviour; fails if another sender or a wrong password is accepted; with `SECRET_STAGE=PREVIOUS`, fails if the old credential works; the password never appears in output, arguments or files
 
 ### Implementation for User Story 1
 
-- [ ] T036 [US1] Write `scripts/alert-mail-proof.sh` as designed in research R11, executable, with LF line endings; T035 passes
+- [X] T036 [US1] Write `scripts/alert-mail-proof.sh` as designed in research R11, executable, with LF line endings; T035 passes
 
 **Checkpoint**: everything needed for the first email is written. It ships with Phase 8 in PR 4.
 
@@ -169,7 +169,7 @@ and an outside message still arrives.
 
 **Independent Test**: follow the runbook once from start to finish.
 
-- [ ] T037 [US6] Pass `TF_VAR_alert_mail_credentials` from the repository variable `ALERT_MAIL_CREDENTIALS`, falling back to `["1"]`, in `.github/workflows/plan.yml` and `.github/workflows/apply.yml`; describe the variable in `docs/github-settings.md`; add `alert-mail-rotate` from `specs/012-alert-mail/contracts/rotation.md` and `alert-mail-missing` (alerts that stop arriving) to `docs/runbook.md`; add the credential to the "Rotating keys" table in `README.md`
+- [X] T037 [US6] Pass `TF_VAR_alert_mail_credentials` from the repository variable `ALERT_MAIL_CREDENTIALS`, falling back to `["1"]`, in `.github/workflows/plan.yml` and `.github/workflows/apply.yml`; describe the variable in `docs/github-settings.md`; add `alert-mail-rotate` from `specs/012-alert-mail/contracts/rotation.md` and `alert-mail-missing` (alerts that stop arriving) to `docs/runbook.md`; add the credential to the "Rotating keys" table in `README.md`
 - [ ] T038 [US6] Regenerate `bootstrap/README.md` and `modules/ci-identity/README.md`; run `scripts/run-tests.sh` and `pre-commit run --all-files`; open PR 4 "Add the alert mail credential for pons (0 USD)"; confirm the posted plan reads 7 add, 1 change, 0 destroy
 - [ ] T039 [US1] (owner) Merge PR 4 and apply `bootstrap`; record V3 and V4 in `docs/proofs/0012-alert-mail.md`
 - [ ] T040 [US1] (owner) Run `scripts/alert-mail-proof.sh` and quickstart proofs 1, 2 and 12; record results and the three header checks in `docs/proofs/0012-alert-mail.md` (SC-001, SC-003)
