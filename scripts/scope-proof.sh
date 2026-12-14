@@ -81,6 +81,23 @@ allowed() { # description, command...
   if "$@" >/dev/null 2>&1; then record "$desc" allowed allowed; else record "$desc" allowed DENIED; fi
 }
 
+# While dev is stopped, dev-power.sh keeps a standing suppression on dev-dev-down and OCI allows one per
+# alarm, so a second cannot be created. The proof never removes the standing one: it records the case as
+# not run. Start dev to run it. A list that fails is a failed case.
+prove_suppression() { # compartment
+  local desc="create and delete a suppression on dev-dev-down" alarm standing
+  alarm="$(oci_ monitoring alarm list -c "$1" --display-name dev-dev-down --query 'data[0].id' --raw-output)" || alarm=""
+  if [[ "$alarm" != ocid1.alarm.* ]] ||
+    ! standing="$(oci_ monitoring alarm-suppression-collection list-alarm-suppressions --alarm-id "$alarm" --level ALARM \
+      --query "length(data.items[?\"lifecycle-state\"=='ACTIVE'])" --raw-output)"; then
+    record "$desc" allowed "error: could not read dev-dev-down's suppressions"
+  elif [[ "${standing:-0}" == 0 ]]; then
+    allowed "$desc" suppression_roundtrip "$1"
+  else
+    rows+=("| $desc | allowed | not run: dev is stopped and its standing suppression is in place | n/a |")
+  fi
+}
+
 # Creates a 1-minute alarm-wide suppression on dev-dev-down and deletes it (spec 010 research R3).
 suppression_roundtrip() { # compartment
   local alarm id from until
@@ -248,7 +265,7 @@ case "$who" in
     # Spec 010 research R3: dev alarms only, to set and clear the down-alarm suppression. The write
     # is proved for real: a 1-minute suppression on dev-dev-down, created then deleted at once.
     allowed "list alarms in ai:dev" oci_ monitoring alarm list -c "$PROOF_DEV" --limit 1
-    allowed "create and delete a suppression on dev-dev-down" suppression_roundtrip "$PROOF_DEV"
+    prove_suppression "$PROOF_DEV"
     denied "list alarms in ai:prod" oci_ monitoring alarm list -c "$PROOF_PROD" --limit 1
     denied "list instances in ai:uat" list_instances "$PROOF_UAT"
     denied "list secret metadata in ai:dev" oci_ vault secret list -c "$PROOF_DEV" --limit 1
