@@ -13,7 +13,7 @@ is a linked change in both repositories.
 | OS | Ubuntu 24.04 aarch64, user `ubuntu` |
 | Inventory tags (`oracle.oci.oci` dynamic inventory) | `env = dev`, `role = dev`, `stack = dev`, `managed_by = terra` |
 | Network | private IP in 10.30.1.0/24 only; no public IP; outbound internet through dev's NAT gateway; **no path to prod, MySQL or the AI PostgreSQL** |
-| SSH for pons | `ssh-dev.appliedintelligent.com` through Cloudflare Access with the `dev-ci` service token, read from the dev vault secret `pons-access-ci` (output `access_ci_secret_id`) by the cloud identity `pons-uat-dev`. Login key: `pons-ci-uat-dev`. The server running since 2026-12-11 still accepts `pons-ci` instead, until pons swaps it ([credentials.md](credentials.md)) |
+| SSH for pons | `ssh-dev.appliedintelligent.com` through Cloudflare Access with the `dev-ci` service token, read from the dev vault secret `pons-access-ci` (output `access_ci_secret_id`) by the cloud identity `pons-uat-dev`. Login key: `pons-ci-uat-dev`. See [credentials.md](credentials.md) |
 | Already installed | `cloudflared` as a service (cloud-init). **Do not manage, reconfigure or remove it**: it carries every route below |
 | Power | **stopped by default**. Started and stopped by the `dev` workflow; stopped every night at 22:00 UTC. pons must start dev before a run (`dev` workflow, start) and every service must come back by itself after a boot |
 
