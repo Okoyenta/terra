@@ -353,6 +353,43 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   That plan prints the **old** address, which the apply retires (spec 009 research R2). Then pons
   re-reads `pons-betterstack-heartbeat` and reloads Alertmanager.
 
+## alert-mail-volume
+
+- **Alarm**: `prod-alert-mail-volume`, severity **WARNING**, topic `prod-alerts` (spec 012 FR-014).
+- **Means**: 80 or more alert emails were sent within 24 hours. 3,000 a month are free; beyond that
+  Oracle charges per email (about 0.085 USD per 1,000). Either one fault is raising many alerts, or
+  someone else is using the sending credential.
+- **Do**:
+  1. Open your inbox. Do the emails explain the number? If so, fix the fault behind them, and ask for
+     better grouping or longer repeat times in Alertmanager (pons).
+  2. If you did not receive that many, treat the credential as leaked: rotate it at once (constitution
+     VII), by the steps for a leak.
+  3. To see the count by hand: OCI Console, Monitoring, Metrics Explorer, compartment `ai/prod`,
+     namespace `oci_emaildelivery`, metric `EmailsAccepted`, interval 1 day, statistic Sum.
+- It clears by itself once fewer than 80 emails fall within the last 24 hours.
+
+## alert-mail-undelivered
+
+- **Alarms**: `prod-alert-mail-hard-bounced`, `-soft-bounced`, `-suppressed`, `-blocked` and
+  `-complaint`, severity **CRITICAL**, topic `prod-alerts` (spec 012 FR-013).
+- **Means**: an alert email did not reach you. After a hard bounce or a spam complaint Oracle puts the
+  address on its suppression list and silently drops **every** later alert to it. Treat alert mail as
+  down until a test alert arrives; watch the dashboards meanwhile.
+- **Never mark an alert as spam.** That is a complaint, and it stops all alert mail. If alerts land in
+  spam, mark them as *not* spam.
+- **Do**:
+  1. Is your mailbox working and not full? Send yourself a message from another account.
+  2. Is the address blocked? With your own administrator profile:
+     `oci email suppression list --compartment-id <tenancy OCID> --all`.
+  3. If it is listed and the mailbox works, lift the block:
+     `oci email suppression delete --suppression-id <id>`. Do this only for your own address.
+  4. For `-blocked` or repeated `-soft-bounced`: check that the records of
+     `alerts.appliedintelligent.com` still resolve (SPF, DKIM, DMARC), and look at Oracle's status page.
+  5. Send a test alert and wait for it to arrive.
+- **By hand**: Metrics Explorer as above, with `EmailsHardBounced`, `EmailsSoftBounced`,
+  `EmailsSuppressed`, `EmailsBlocklist` and `EmailComplaints`. `EmailsRelayed` counts mail the other
+  side accepted; it says nothing about spam folders.
+
 ## capacity-retry
 
 - **When**: a prod `apply.yml` run hit `Out of host capacity`: OCI had no free Arm capacity in
