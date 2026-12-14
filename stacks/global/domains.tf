@@ -10,8 +10,11 @@ locals {
   registration_exceptions = ["appliedintelligent.com"]
 
   # Adopted records plus the ones terra generates (alert-mail.tf). A key in both would silently
-  # replace a live record; stacks/global/tests checks that none is.
-  zone_records = { for d, z in local.domains : d => merge(z.records, try(local.generated_records[d], {})) }
+  # replace a live record; stacks/global/tests checks that none is. No try() here: it would make the
+  # whole map unknown while one value is, and for_each needs its keys (tests/first_apply.tftest.hcl).
+  zone_records = {
+    for d, z in local.domains : d => merge(z.records, [for zone, records in local.generated_records : records if zone == d]...)
+  }
 }
 
 module "dns" {
