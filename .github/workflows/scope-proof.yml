@@ -24,6 +24,11 @@ jobs:
           - { environment: uat, identity: uat }
           - { environment: dev-operator, identity: dev-operator }
     environment: ${{ matrix.environment }}
+    # Names bash so that GitHub adds `-o pipefail`: without it `scope-proof.sh | tee` hid the script's exit
+    # code, and a failed case left the job green (run 49296608054, 2026-12-14).
+    defaults:
+      run:
+        shell: bash
     env:
       PROOF_TENANCY: ${{ secrets.OCI_TENANCY_OCID }}
       PROOF_NAMESPACE: ${{ secrets.OCI_NAMESPACE }}
