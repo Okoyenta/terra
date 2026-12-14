@@ -85,10 +85,9 @@ code-server (8080) on the ports in `stacks/dev/servers.tf`; the contract is `doc
 Spec 011
 (`specs/011-split-pons-credentials`) splits pons's credentials. `pons` with login key `pons-ci` is
 production only; `pons-uat-dev` with `pons-ci-uat-dev` is uat and dev only (their inventory and
-`pons-access-ci` in each). PR 1 (bootstrap) is applied and proved; PR 2 changes the keys in
-`stacks/{uat,dev}/keys`, guarded by `scripts/tests/login-keys.test.sh`. A `pons-*` secret added to
-`pons_secret_names` also goes in `pons_prod_secrets` in `scripts/scope-proof.sh`. Open: the uat run and
-login checks of PR 2 (`docs/proofs/0011-split-pons-credentials.md`). Linked pons work: swap the key on
+`pons-access-ci` in each). It is applied and proved
+(`docs/proofs/0011-split-pons-credentials.md`). The keys in `stacks/{uat,dev}/keys` are guarded by `scripts/tests/login-keys.test.sh`. A `pons-*` secret added to
+`pons_secret_names` also goes in `pons_prod_secrets` in `scripts/scope-proof.sh`. Linked pons work, still open: swap the key on
 the running dev server (it still accepts `pons-ci`), hold the production set only in environments that
 accept `main`, and no push-capable git credential on dev; the contract is `docs/pons/credentials.md`.
 The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
