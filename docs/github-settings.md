@@ -59,6 +59,12 @@ accept `main` only, so a branch that edits a workflow can still never reach a wr
   check (`drift.yml`) keeps at most one open issue with this label and comments on it each time it
   finds drift; the owner closes it after recording the cause (docs/runbook.md#drift).
 
+## Repository variables
+
+| Variable | Value | Used by |
+|---|---|---|
+| `ALERT_MAIL_CREDENTIALS` | JSON list of one or two labels, for example `["1"]`; not secret. Unset means `["1"]`. Set it for the first rotation and never delete it afterwards ([runbook](runbook.md#alert-mail-rotate)) | `plan.yml` and `apply.yml`, root `bootstrap` |
+
 ## Repository secrets
 
 None. Every credential lives in exactly one environment.

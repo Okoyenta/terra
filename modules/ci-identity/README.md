@@ -30,10 +30,12 @@ identity's own group (`Allow group GROUP to …`).
 | [oci_identity_customer_secret_key.this](https://registry.terraform.io/providers/oracle/oci/latest/docs/resources/identity_customer_secret_key) | resource |
 | [oci_identity_group.this](https://registry.terraform.io/providers/oracle/oci/latest/docs/resources/identity_group) | resource |
 | [oci_identity_policy.this](https://registry.terraform.io/providers/oracle/oci/latest/docs/resources/identity_policy) | resource |
+| [oci_identity_smtp_credential.this](https://registry.terraform.io/providers/oracle/oci/latest/docs/resources/identity_smtp_credential) | resource |
 | [oci_identity_user.this](https://registry.terraform.io/providers/oracle/oci/latest/docs/resources/identity_user) | resource |
 | [oci_identity_user_capabilities_management.this](https://registry.terraform.io/providers/oracle/oci/latest/docs/resources/identity_user_capabilities_management) | resource |
 | [oci_identity_user_group_membership.this](https://registry.terraform.io/providers/oracle/oci/latest/docs/resources/identity_user_group_membership) | resource |
 | [oci_vault_secret.s3](https://registry.terraform.io/providers/oracle/oci/latest/docs/resources/vault_secret) | resource |
+| [oci_vault_secret.smtp](https://registry.terraform.io/providers/oracle/oci/latest/docs/resources/vault_secret) | resource |
 | [time_rotating.customer_secret_key](https://registry.terraform.io/providers/hashicorp/time/latest/docs/resources/rotating) | resource |
 
 ## Inputs
@@ -49,6 +51,8 @@ identity's own group (`Allow group GROUP to …`).
 | customer\_secret\_key | Create one S3-compatible customer secret key for this user (media-storage identities only; data-model.md Identity.customer\_secret\_key). | `bool` | `false` | no |
 | policy\_statements | Policy statements for this identity's group, attached at tenancy level. Use the literal token GROUP for the group name. | `list(string)` | `[]` | no |
 | rotation\_days | Days after which the customer secret key is replaced in the next reviewed plan. | `number` | `365` | no |
+| smtp\_credentials | Labels of the mail (SMTP) credentials of this user, at most two; the last one is delivered to smtp\_secret. Empty keeps SMTP off. Never reuse a label. | `list(string)` | `[]` | no |
+| smtp\_secret | Where to write the delivered mail credential as a JSON vault secret (docs/pons/alert-mail.md). Requires smtp\_credentials. | <pre>object({<br/>    compartment_id = string<br/>    vault_id       = string<br/>    key_id         = string<br/>    secret_name    = string<br/>    host           = string<br/>    port           = number<br/>    from           = string<br/>  })</pre> | `null` | no |
 | vault\_secret | Where to write the customer secret key as a JSON vault secret (contracts/vault-secrets.md). Requires customer\_secret\_key. | <pre>object({<br/>    compartment_id = string<br/>    vault_id       = string<br/>    key_id         = string<br/>    secret_name    = string<br/>    endpoint       = string<br/>    bucket         = string<br/>  })</pre> | `null` | no |
 
 ## Outputs
@@ -56,9 +60,11 @@ identity's own group (`Allow group GROUP to …`).
 | Name | Description |
 | ---- | ----------- |
 | api\_key\_fingerprints | Fingerprints of the registered API keys, keyed by file name. |
+| credential\_types | Credential types the user may use; everything else is off. |
 | group\_name | Name of the group the policies are granted to. |
 | keys | Every key of this identity with its created and rotate-by dates (FR-030). API keys rotate by PR; their rotate\_by is one year after creation. |
 | policy\_statements | The statements as attached (group name substituted). |
 | secret\_id | OCID of the vault secret holding the S3 key, or null. |
+| smtp\_secret\_id | OCID of the vault secret holding the mail credential, or null. |
 | user\_id | OCID of the user. |
 <!-- END_TF_DOCS -->

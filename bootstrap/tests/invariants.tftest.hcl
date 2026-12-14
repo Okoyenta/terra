@@ -575,3 +575,61 @@ run "pipeline_can_manage_alert_mail" {
     error_message = "Only the bootstrap credentials may touch SMTP credentials (spec 012 research R5)."
   }
 }
+
+# Spec 012 US3: the mail credential can do nothing except send from the one address.
+run "alert_mail_can_only_send" {
+  command = plan
+
+  assert {
+    condition = jsonencode(module.identity["alert-mail"].policy_statements) == jsonencode([
+      "Allow group alert-mail to use approved-senders in compartment ai:prod where target.approved-sender.emailaddress = 'monitoring@alerts.appliedintelligent.com'",
+    ])
+    error_message = "alert-mail holds exactly one right: sending from the one approved address (spec 012 FR-007)."
+  }
+
+  assert {
+    condition = (
+      join(",", module.identity["alert-mail"].credential_types) == "smtp" &&
+      [for k in module.identity["alert-mail"].keys : k.kind] == ["oci-smtp-credential"]
+    )
+    error_message = "alert-mail has one SMTP credential and no API or S3 key (spec 012 FR-007)."
+  }
+
+  assert {
+    condition = alltrue([
+      for name, i in merge(module.identity, module.server_identity) :
+      name == "alert-mail" || !contains(try(i.credential_types, []), "smtp")
+    ])
+    error_message = "No other identity may use SMTP credentials (spec 012 FR-007)."
+  }
+}
+
+# Spec 012 US4: one secret, one reader.
+run "only_pons_production_reads_the_mail_credential" {
+  command = plan
+
+  assert {
+    condition = anytrue([
+      for st in module.identity["pons"].policy_statements : strcontains(st, "target.secret.name = 'pons-alert-mail-smtp'")
+    ])
+    error_message = "pons must read pons-alert-mail-smtp to configure Alertmanager (spec 012 FR-008)."
+  }
+
+  assert {
+    condition = !anytrue(flatten([
+      [for st in module.identity["pons-uat-dev"].policy_statements : strcontains(st, "alert-mail") || strcontains(st, "ai:prod")],
+      [for env, s in module.server_identity : [for st in s.policy_statements : strcontains(st, "alert-mail")]],
+    ]))
+    error_message = "Neither pons-uat-dev nor any server may read the mail credential (spec 012 FR-009)."
+  }
+}
+
+run "rejects_an_empty_mail_credential_list" {
+  command = plan
+
+  variables {
+    alert_mail_credentials = []
+  }
+
+  expect_failures = [var.alert_mail_credentials]
+}

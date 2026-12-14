@@ -363,7 +363,7 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   1. Open your inbox. Do the emails explain the number? If so, fix the fault behind them, and ask for
      better grouping or longer repeat times in Alertmanager (pons).
   2. If you did not receive that many, treat the credential as leaked: rotate it at once (constitution
-     VII), by the steps for a leak.
+     VII), by the [steps for a leak](#alert-mail-rotate).
   3. To see the count by hand: OCI Console, Monitoring, Metrics Explorer, compartment `ai/prod`,
      namespace `oci_emaildelivery`, metric `EmailsAccepted`, interval 1 day, statistic Sum.
 - It clears by itself once fewer than 80 emails fall within the last 24 hours.
@@ -389,6 +389,52 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
 - **By hand**: Metrics Explorer as above, with `EmailsHardBounced`, `EmailsSoftBounced`,
   `EmailsSuppressed`, `EmailsBlocklist` and `EmailComplaints`. `EmailsRelayed` counts mail the other
   side accepted; it says nothing about spam folders.
+
+## alert-mail-missing
+
+- **When**: alerts by mail have stopped, or a test alert did not arrive, and no alarm says why. No
+  alarm can see a message that was accepted and then filed as spam.
+- **Do**:
+  1. Look in the spam folder. If it is there, mark it as **not** spam (marking it as spam stops all
+     alert mail, see [alert-mail-undelivered](#alert-mail-undelivered)).
+  2. Run `scripts/alert-mail-proof.sh` (its header says what it needs). It sends three messages from
+     the `app` server with the credential pons uses.
+     - **Accepted and they arrive**: the mail service works; the fault is in Alertmanager (pons).
+     - **Accepted, but they do not arrive**: follow [alert-mail-undelivered](#alert-mail-undelivered).
+     - **`error: login refused`**: the credential in the vault is not valid. Check the last bootstrap
+       apply and the variable `ALERT_MAIL_CREDENTIALS`.
+     - **The approved sender is refused**: check that the sender still exists and that the `alert-mail`
+       policy names it: `oci email sender list -c <ai/prod OCID>`.
+  3. Open a message that did arrive and look at its original: SPF, DKIM and DMARC must all pass. If one
+     fails, plan `global`: its records may have been changed by hand.
+
+## alert-mail-rotate
+
+- **When**: yearly (`terraform output key_inventory` shows the date), or at once after a suspected leak.
+- **The input** is the GitHub repository variable `ALERT_MAIL_CREDENTIALS` (Settings, Secrets and
+  variables, Actions, Variables): a JSON list of one or two labels. Unset means `["1"]`. The **last**
+  label is the one pons gets. It holds no secret.
+- **How to apply**: start `apply.yml` with root `bootstrap` and `reviewed_plan` =
+  `0 to import, 0 to add, 0 to change, 0 to destroy`. It refuses and shows the real plan in its job
+  summary. Check it against the counts below, then start it again with those counts.
+- **Routine**:
+  1. Set the variable to the current label and a new one, for example `["1","2"]`. Apply. Expected:
+     1 to add, 1 to change (the secret), 0 to destroy.
+  2. pons reads the secret again. Send a test alert and wait for it to arrive, then run
+     `scripts/alert-mail-proof.sh`.
+  3. Set the variable to the new label alone, `["2"]`. Apply. Expected: 0 to add, 0 to change, 1 to
+     destroy.
+  4. `SECRET_STAGE=PREVIOUS scripts/alert-mail-proof.sh`: the old credential is refused.
+- **After a leak**:
+  1. Set the variable to a new label alone. Apply. Expected: 1 to add, 1 to change, 1 to destroy.
+     **Alert mail stops here** until step 2; watch the dashboards.
+  2. pons reads the secret again; send a test alert.
+  3. Run routine step 4. Look at `EmailsAccepted` for mail you did not send
+     ([alert-mail-volume](#alert-mail-volume)).
+- Any other count: stop and read the plan. Never reuse a label.
+- **Never delete the variable once it has been set.** Unset means `["1"]`, so the next bootstrap apply
+  would replace the live credential. A bootstrap plan that touches the credential outside a rotation
+  means the variable is wrong: correct it before applying.
 
 ## capacity-retry
 

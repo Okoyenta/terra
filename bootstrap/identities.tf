@@ -258,6 +258,16 @@ locals {
         "Allow group GROUP to manage objects in compartment ai:prod where target.bucket.name = 'ai-media-staging'",
       ]
     }
+
+    # --- Alert mail: send from one address, nothing else. It has no API key, so even the read part of
+    # `use` is out of reach (spec 012 research R4). global creates the sender ---
+    "alert-mail" = {
+      description = "Sends production alert mail from ${var.alert_mail_sender} only; credential stored in the prod vault for pons."
+      api         = false
+      statements = [
+        "Allow group GROUP to use approved-senders in compartment ai:prod where target.approved-sender.emailaddress = '${var.alert_mail_sender}'",
+      ]
+    }
   }
 
   # Where each media-storage identity's S3 key is delivered (contracts/vault-secrets.md).
@@ -286,6 +296,18 @@ module "identity" {
     secret_name    = local.storage_secrets[each.key].secret_name
     endpoint       = local.s3_endpoint
     bucket         = local.storage_secrets[each.key].bucket
+  } : null
+
+  # Mail credential for production alerts (spec 012).
+  smtp_credentials = each.key == "alert-mail" ? var.alert_mail_credentials : []
+  smtp_secret = each.key == "alert-mail" ? {
+    compartment_id = module.compartment_env["prod"].id
+    vault_id       = module.vault["prod"].vault_id
+    key_id         = module.vault["prod"].key_id
+    secret_name    = "pons-alert-mail-smtp"
+    host           = "smtp.email.${var.region}.oci.oraclecloud.com"
+    port           = 587
+    from           = var.alert_mail_sender
   } : null
 
   tags = local.tags

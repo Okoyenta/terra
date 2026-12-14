@@ -33,10 +33,32 @@ output "keys" {
       created   = time_rotating.customer_secret_key[i].rfc3339
       rotate_by = time_rotating.customer_secret_key[i].rotation_rfc3339
     }],
+    [for label, smtp in oci_identity_smtp_credential.this : {
+      kind      = "oci-smtp-credential"
+      name      = smtp.description
+      created   = smtp.time_created
+      rotate_by = try(timeadd(smtp.time_created, "8760h"), null)
+    }],
   )
+}
+
+output "credential_types" {
+  description = "Credential types the user may use; everything else is off."
+  value = [for type, on in {
+    api              = oci_identity_user_capabilities_management.this.can_use_api_keys
+    auth-token       = oci_identity_user_capabilities_management.this.can_use_auth_tokens
+    console-password = oci_identity_user_capabilities_management.this.can_use_console_password
+    s3               = oci_identity_user_capabilities_management.this.can_use_customer_secret_keys
+    smtp             = oci_identity_user_capabilities_management.this.can_use_smtp_credentials
+  } : type if on]
 }
 
 output "secret_id" {
   description = "OCID of the vault secret holding the S3 key, or null."
   value       = length(oci_vault_secret.s3) > 0 ? oci_vault_secret.s3[0].id : null
+}
+
+output "smtp_secret_id" {
+  description = "OCID of the vault secret holding the mail credential, or null."
+  value       = length(oci_vault_secret.smtp) > 0 ? oci_vault_secret.smtp[0].id : null
 }

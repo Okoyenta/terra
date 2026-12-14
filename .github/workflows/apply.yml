@@ -51,6 +51,8 @@ jobs:
       TF_VAR_cloudflare_account_id: ${{ secrets.TF_VAR_CLOUDFLARE_ACCOUNT_ID }}
       TF_VAR_everyday_zone_ids: ${{ secrets.TF_VAR_EVERYDAY_ZONE_IDS }}
       TF_VAR_alert_email: ${{ secrets.TF_VAR_ALERT_EMAIL }}
+      # Labels of the alert mail credentials, not secret; bootstrap only (docs/runbook.md#alert-mail-rotate).
+      TF_VAR_alert_mail_credentials: ${{ vars.ALERT_MAIL_CREDENTIALS || '["1"]' }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       # Read-only token: global verifies registration settings with it, so the write token needs no
       # Registrar rights (spec 002 research.md R6). Unset for bootstrap.

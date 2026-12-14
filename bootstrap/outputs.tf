@@ -11,6 +11,7 @@ locals {
     "pons-uat-dev"                 = "pons GitHub environments uat, dev"
     "app-storage-prod"             = "prod vault secret pons-media-prod-s3"
     "app-storage-staging"          = "prod vault secret pons-media-staging-s3"
+    "alert-mail"                   = "prod vault secret pons-alert-mail-smtp"
     "cloudflare:everyday"          = "GitHub environment everyday-apply"
     "cloudflare:global-plan"       = "GitHub environments everyday-plan and everyday-apply"
     "cloudflare:bootstrap-plan"    = "GitHub environment identity-plan"
@@ -48,6 +49,7 @@ output "pons_secret_ids" {
     media_staging_s3  = module.identity["app-storage-staging"].secret_id
     r2_backup_prod    = module.cloudflare_token["r2-backup-prod"].secret_id
     r2_backup_staging = module.cloudflare_token["r2-backup-staging"].secret_id
+    alert_mail_smtp   = module.identity["alert-mail"].smtp_secret_id
   }
 }
 
