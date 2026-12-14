@@ -30,24 +30,6 @@ locals {
       "code.appliedintelligent.com"    = "dev"
       "vscode.appliedintelligent.com"  = "dev"
     }
-    # TEMPORARY: the unused records removed from `records` below are still live until this change is
-    # applied, and the guard reads live records before the destroy (same as the apex, #26). Remove this
-    # list in a follow-up PR once they are gone; a stale entry matches nothing.
-    unmanaged_record_exceptions = [
-      "A admin.appliedintelligent.com 204.168.176.4",
-      "A auth.appliedintelligent.com 98.83.187.235",
-      "A dash.appliedintelligent.com 98.83.187.235",
-      "A lab.appliedintelligent.com 204.168.176.4",
-      "A www.appliedintelligent.com 204.168.176.4",
-      "NS main.appliedintelligent.com ns-1236.awsdns-26.org",
-      "NS main.appliedintelligent.com ns-1783.awsdns-30.co.uk",
-      "NS main.appliedintelligent.com ns-259.awsdns-32.com",
-      "NS main.appliedintelligent.com ns-843.awsdns-41.net",
-      "NS stage.appliedintelligent.com ns-1438.awsdns-51.org",
-      "NS stage.appliedintelligent.com ns-1804.awsdns-33.co.uk",
-      "NS stage.appliedintelligent.com ns-82.awsdns-10.com",
-      "NS stage.appliedintelligent.com ns-837.awsdns-40.net",
-    ]
     records = {
       "a-customer" = {
         id      = "6277f96ff5cb2363f83d57c72e73b82f"
