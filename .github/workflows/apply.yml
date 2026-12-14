@@ -92,6 +92,7 @@ jobs:
         env:
           REPLACE: ${{ inputs.replace }}
         run: |
+          set -o pipefail
           args=()
           while IFS= read -r addr; do
             # Trim whitespace in bash; xargs would also strip the quotes in ["key"] addresses.
@@ -115,7 +116,8 @@ jobs:
             fi
             args+=("-replace=$addr")
           done <<<"$REPLACE"
-          terraform -chdir="$ROOT_DIR" plan -input=false -no-color -lock-timeout=5m "${args[@]}" -out=tfplan
+          # Redacted like plan.yml: removing a generated credential would print it (spec 012 research R6).
+          terraform -chdir="$ROOT_DIR" plan -input=false -no-color -lock-timeout=5m "${args[@]}" -out=tfplan 2>&1 | scripts/plan-comment.sh --redact-only
 
       - name: Plan must match the plan the owner reviewed
         env:

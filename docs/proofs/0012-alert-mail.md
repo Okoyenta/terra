@@ -1,0 +1,55 @@
+# Proof 0012: alert mail
+
+Spec 012 (`specs/012-alert-mail`); steps in its `quickstart.md`. Times are UTC. Passwords and the owner's
+address are left out. Empty cells are still to be done.
+
+## Applies
+
+| # | Root | Expected (add / change / destroy) | Run | Result |
+|---|---|---|---|---|
+| 1 | `bootstrap` (rights, log filter) | 0 / 4 / 0 | | |
+| 2 | `global` (sender, records) | 6 / 0 / 0 | | |
+| 3 | `prod` (alarms) | 6 / 0 / 0 | | |
+| 4 | `bootstrap` (credential) | 7 / 1 / 0 | | |
+
+Apply 1: the plan step's log shows `(redacted)`, not values: _to fill in_.
+
+## Existing mail, before and after apply 2
+
+| What | Before | After |
+|---|---|---|
+| MX `appliedintelligent.com` | | |
+| TXT `appliedintelligent.com` (SPF and site verification) | | |
+| TXT `cf2024-1._domainkey.appliedintelligent.com` | | |
+| A message from an outside account to a domain address | | |
+
+## Proofs
+
+| # | What | Expected | Result |
+|---|---|---|---|
+| 1 | `scripts/alert-mail-proof.sh` | 3 accepted; both other senders and the wrong password refused | |
+| 2 | Headers of the three messages | inbox, within 5 minutes; SPF, DKIM and DMARC pass | |
+| 3 | Existing mail (table above) | unchanged | |
+| 4 | `scripts/scope-proof.sh pons` and `pons-uat-dev` | allowed; refused | |
+| 5 | The secret, read by a production, a uat or dev server | refused each time | |
+| 6 | The identity's sign-in methods | one SMTP credential; nothing else | |
+| 7 | `EmailsAccepted` against the mail sent | equal | |
+| 8 | Cross the volume limit | one warning from `prod-alerts` | |
+| 9 | Mail to an address that does not exist | the undelivered alarm fires | |
+| 10 | A routine rotation from the runbook | no gap; the old credential refused; time taken | |
+| 11 | Search of every run's log, after 10 | no password | |
+| 12 | Public DMARC record | `v=DMARC1; p=reject` | |
+
+## Verified on the first real run
+
+| # | What | Result |
+|---|---|---|
+| V1 | The DKIM key is created before its CNAME exists | |
+| V2 | The sender is created before DKIM is active | |
+| V3 | OCI accepts the condition on the sender's address | |
+| V4 | `read credentials` is enough to refresh a plan | |
+| V5 | The `1d` alarm interval | |
+| V6 | The six metrics appear in `ai/prod` | |
+| V7 | Cost on the first invoice with mail on it | |
+
+Also open: the first weekly drift check after the last apply is clean.

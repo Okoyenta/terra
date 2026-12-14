@@ -3,14 +3,16 @@
 # stdin (contracts/ci-workflows.md, plan.yml output). Writes markdown to stdout and the counts line
 # to $GITHUB_OUTPUT (as `counts`) when that variable is set.
 #   usage: terraform show -no-color tfplan | scripts/plan-comment.sh <root>
-#          some-text | scripts/plan-comment.sh --redact-only   # redaction alone (drift.yml errors)
+#          some-text | scripts/plan-comment.sh --redact-only   # redaction alone (plan.yml and apply.yml logs, drift.yml errors)
 set -euo pipefail
 
 # Defence in depth: Terraform already hides sensitive values; also redact anything that looks like
 # a credential attribute, so no secret reaches a comment even if a provider forgets to mark it.
+# A value runs to its closing quote, past escaped ones (\"), and a changed value is hidden on both
+# sides of the arrow (spec 012 research R6; scripts/tests/alert-mail.test.sh).
 redact() {
   sed -E \
-    -e 's/((key|secret|token|password|passphrase|content|private_key|value)[a-z_]*"?[[:space:]]*=[[:space:]]*)"[^"]*"/\1"(redacted)"/I' \
+    -e 's/((key|secret|token|password|passphrase|content|private_key|value)[a-z_]*"?[[:space:]]*=[[:space:]]*)"([^"\\]|\\.)*"( -> "([^"\\]|\\.)*")?/\1"(redacted)"/I' \
     -e 's/(Bearer )[A-Za-z0-9._~+\/=-]+/\1(redacted)/g'
 }
 

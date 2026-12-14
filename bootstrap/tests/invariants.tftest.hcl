@@ -534,3 +534,44 @@ run "media_keys_cannot_purge_history_or_share" {
     error_message = "Object Storage may run lifecycle rules in ai:prod only, where the media buckets live (spec 007 FR-011)."
   }
 }
+
+# Spec 012 research R5: SMTP credentials are their own policy type (`manage users` does not cover
+# them), and only the prod compartment holds the mail sender.
+run "pipeline_can_manage_alert_mail" {
+  command = plan
+
+  assert {
+    condition = (
+      contains(module.identity["terraform-identity"].policy_statements, "Allow group terraform-identity to manage credentials in tenancy") &&
+      contains(module.identity["terraform-identity-plan"].policy_statements, "Allow group terraform-identity-plan to read credentials in tenancy")
+    )
+    error_message = "The bootstrap credentials must manage and read SMTP credentials (spec 012 research R5)."
+  }
+
+  assert {
+    condition = (
+      contains(module.identity["terraform-ci"].policy_statements, "Allow group terraform-ci to manage email-family in compartment ai:prod") &&
+      contains(module.identity["terraform-ci-plan"].policy_statements, "Allow group terraform-ci-plan to read email-family in compartment ai:prod")
+    )
+    error_message = "The everyday credentials must manage and read the mail service in ai:prod (spec 012 research R5)."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for name, i in module.identity : [
+        for st in i.policy_statements :
+        !can(regex(" (email-[a-z-]+|approved-senders|suppressions|custom-return-path) ", st)) || can(regex(" in compartment ai:prod($| )", st))
+      ]
+    ]))
+    error_message = "No identity may hold a mail right outside ai:prod (spec 012 research R5)."
+  }
+
+  assert {
+    condition = alltrue(flatten([
+      for name, i in module.identity : [
+        for st in i.policy_statements : !strcontains(st, " credentials in ")
+      ] if !contains(["terraform-identity", "terraform-identity-plan"], name)
+    ]))
+    error_message = "Only the bootstrap credentials may touch SMTP credentials (spec 012 research R5)."
+  }
+}
