@@ -94,9 +94,9 @@ real resources; an agent never runs them. Every apply and uat run needs the owne
 
 ### Delivery of PR 1
 
-- [ ] T019 [US4] Run `pre-commit run --all-files` and `scripts/run-tests.sh`; open PR 1 "Give pons a separate identity for uat and dev, and keep the existing one to prod (no spend)" with cost 0 USD and the rollback of research R3; check the `bootstrap` plan comment shows 6 to add, 3 to change, 0 to destroy, and stop if it does not
-- [ ] T020 [US4] (owner) Merge PR 1 and apply root `bootstrap` with those counts; record the run in `docs/proofs/0011-split-pons-credentials.md` (quickstart step 3)
-- [ ] T021 [US4] (owner) Run the identity proof for `pons` and `pons-uat-dev` and `scope-proof.yml`; paste the tables into `docs/proofs/0011-split-pons-credentials.md` (quickstart step 4; SC-001 to SC-003)
+- [X] T019 [US4] Run `pre-commit run --all-files` and `scripts/run-tests.sh`; open PR 1 "Give pons a separate identity for uat and dev, and keep the existing one to prod (no spend)" with cost 0 USD and the rollback of research R3; check the `bootstrap` plan comment shows 6 to add, 3 to change, 0 to destroy, and stop if it does not
+- [X] T020 [US4] (owner) Merge PR 1 and apply root `bootstrap` with those counts; record the run in `docs/proofs/0011-split-pons-credentials.md` (quickstart step 3)
+- [X] T021 [US4] (owner) Run the identity proof for `pons` and `pons-uat-dev` and `scope-proof.yml`; paste the tables into `docs/proofs/0011-split-pons-credentials.md` (quickstart step 4; SC-001 to SC-003)
 
 **Checkpoint**: the cloud identities are split and proved. No server has changed.
 
@@ -108,9 +108,9 @@ real resources; an agent never runs them. Every apply and uat run needs the owne
 
 **Independent Test**: on a uat server made from the PR branch, the new key and the owner's log in and `pons-ci` is refused.
 
-- [ ] T022 [US3] After PR 1 is applied, create branch `011-split-pons-credentials-2-login-keys` from `main` and write the failing `scripts/tests/login-keys.test.sh`: key material per folder as in data-model.md Login keys accepted, only public keys present, the two pons keys differ, and no file in `.github/workflows/` sets `ssh_public_keys`; include a self-check that each mistake is caught (research R5)
-- [ ] T023 [US3] (owner) Place `pons-ci-uat-dev.pub` in `stacks/uat/keys/` and `stacks/dev/keys/` (data-model.md Credential sets.Login key, public half)
-- [ ] T024 [US3] Remove `stacks/uat/keys/pons-ci.pub` and `stacks/dev/keys/pons-ci.pub`; leave `stacks/prod/keys/` untouched; T022 passes
+- [X] T022 [US3] After PR 1 is applied, create branch `011-split-pons-credentials-2-login-keys` from `main` and write the failing `scripts/tests/login-keys.test.sh`: key material per folder as in data-model.md Login keys accepted, only public keys present, the two pons keys differ, and no file in `.github/workflows/` sets `ssh_public_keys`; include a self-check that each mistake is caught (research R5)
+- [X] T023 [US3] (owner) Place `pons-ci-uat-dev.pub` in `stacks/uat/keys/` and `stacks/dev/keys/` (data-model.md Credential sets.Login key, public half)
+- [X] T024 [US3] Remove `stacks/uat/keys/pons-ci.pub` and `stacks/dev/keys/pons-ci.pub`; leave `stacks/prod/keys/` untouched; T022 passes
 
 **Checkpoint**: key files are right; the live proof follows in Phase 8, once PR 2 is complete.
 
@@ -122,15 +122,15 @@ real resources; an agent never runs them. Every apply and uat run needs the owne
 
 **Independent Test**: for each key a reader finds where the private half goes, how running servers get it, and how to check the old one is refused.
 
-- [ ] T025 [P] [US5] Add `login-key-rotate` to `docs/runbook.md` for `pons-ci` and `pons-ci-uat-dev`: make the pair, change the `.pub` in the right `stacks/*/keys/`, pons adds the new key on running servers and proves it before removing the old, the refusal check with the SSH options of research R7, and that the other set is not involved
-- [ ] T026 [P] [US5] Add the login-key row to the rotation table in `README.md`, linking to `docs/runbook.md#login-key-rotate`
-- [ ] T027 [P] [US5] Publish `specs/011-split-pons-credentials/contracts/pons-credentials.md` as `docs/pons/credentials.md`, and state in `docs/pons/dev-role.md` which identity and login key reach dev that the swap there is pons's (FR-013), and that no git credential on dev may push, replacing its current git credentials line (FR-015)
+- [X] T025 [P] [US5] Add `login-key-rotate` to `docs/runbook.md` for `pons-ci` and `pons-ci-uat-dev`: make the pair, change the `.pub` in the right `stacks/*/keys/`, pons adds the new key on running servers and proves it before removing the old, the refusal check with the SSH options of research R7, and that the other set is not involved
+- [X] T026 [P] [US5] Add the login-key row to the rotation table in `README.md`, linking to `docs/runbook.md#login-key-rotate`
+- [X] T027 [P] [US5] Publish `specs/011-split-pons-credentials/contracts/pons-credentials.md` as `docs/pons/credentials.md`, and state in `docs/pons/dev-role.md` which identity and login key reach dev that the swap there is pons's (FR-013), and that no git credential on dev may push, replacing its current git credentials line (FR-015)
 
 ---
 
 ## Phase 8: Delivery of PR 2 and live proof
 
-- [ ] T028 [P] Update `CLAUDE.md` "Current state" with spec 011 and its open owner and pons steps
+- [X] T028 [P] Update `CLAUDE.md` "Current state" with spec 011 and its open owner and pons steps
 - [ ] T029 [P] Update the pons identity row, the access-token text and the specs table in `terra Infrastructure Repository Build Guide.md`, and ship it in PR 2. The owner's pending edits to that file go first, in their own pull request; ask the owner before committing them
 - [ ] T030 Run `pre-commit run --all-files` and `scripts/run-tests.sh`; open PR 2 "Give uat and dev their own pons login key (no spend)" with cost 0 USD and the server-level box; check the `dev` plan shows no changes, and stop if it does not
 - [ ] T031 [US3] (owner) Run `uat` create from the PR 2 branch, do the three login checks, run `uat` destroy; record in `docs/proofs/0011-split-pons-credentials.md` (quickstart step 5; SC-004)
