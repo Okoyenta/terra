@@ -1,6 +1,6 @@
 # terra: Infrastructure Repository Build Guide
 
-Dec 4, 2026, updated Dec 12, 2026 to show what was built · @Evaristus Okoyenta
+Dec 4, 2026, updated Dec 14, 2026 to show what was built · @Evaristus Okoyenta
 
 ## Summary
 
@@ -13,7 +13,7 @@ The goals for the first version, and where they stand:
 - Every change goes through a pull request with a plan, and production applies need an approval. **Done:** `plan.yml` on every PR; `apply.yml` runs only when the owner starts it from `main` and types the counts of the plan they reviewed.
 - Nothing in terra holds an app secret or app configuration. **Held:** the only secrets terra makes are infrastructure credentials, kept in OCI vaults and never in outputs.
 
-**Precedence.** The ratified constitution (`.specify/memory/constitution.md`) overrides this guide. Each milestone was built through Spec Kit (`specs/001` to `specs/010`); the specs record the details and the decisions behind them. `docs/proofs/` holds the evidence from the real resources, and `docs/runbook.md` has one entry for every alarm and every manual procedure.
+**Precedence.** The ratified constitution (`.specify/memory/constitution.md`) overrides this guide. Each milestone was built through Spec Kit (`specs/001` to `specs/011`); the specs record the details and the decisions behind them. `docs/proofs/` holds the evidence from the real resources, and `docs/runbook.md` has one entry for every alarm and every manual procedure.
 
 | terra owns | terra does not own (pons does) |
 | --- | --- |
@@ -28,7 +28,7 @@ The goals for the first version, and where they stand:
 
 GitHub Actions runs each stack: global holds the account-wide pieces, prod holds the always-on servers, uat comes and goes for tests, and dev is a coding server that is stopped unless someone is using it. pons then finds the servers by their tags and installs the software.
 
-## Status (Dec 12, 2026)
+## Status (Dec 14, 2026)
 
 | Milestone | Spec | State |
 | --- | --- | --- |
@@ -43,13 +43,14 @@ GitHub Actions runs each stack: global holds the account-wide pieces, prod holds
 | Pages sites | `specs/008-r2-backups-pages` (PR 2b) | **Not built.** Waits until the owner settles the site and blog domains; kept on the local branch `008-global-sites-wip` |
 | Monitoring heartbeat | `specs/009-monitoring-heartbeat` | Applied, **paused**. Switched on by PR 3 (`monitoring_heartbeat_enabled = true`) once pons's Alertmanager sends signals. Proof `0009-monitoring-heartbeat.md` |
 | dev server | `specs/010-dev-server` | Applied 2026-12-11; start/stop cycle proved. Browser checks of T3 Code and VS Code, and the "dev cannot reach prod" check, wait for pons's `dev` role. Proof `0010-dev-server.md` |
+| Separate pons credentials | `specs/011-split-pons-credentials` | Identities applied and proved 2026-12-14 (#74). New uat and dev servers take the login key `pons-ci-uat-dev` (#75). The running dev server keeps `pons-ci` until pons swaps it. Proof `0011-split-pons-credentials.md` |
 | Workers disk to 50 GB | PR #63 | Applied 2026-12-11 by replacing `workers` (new private IP 10.10.2.148) |
 
 **What is left, all owner steps or pons work:**
 
-- pons: create the MySQL databases and users, install `mysqld_exporter`, the admin rotation playbook, the apps' S3 settings per Compose project, backup jobs with unique names, Alertmanager's watchdog route to the heartbeat, and the `dev` role (T3 Code on 3773, code-server on 8080; contract in `docs/pons/dev-role.md`).
+- pons: create the MySQL databases and users, install `mysqld_exporter`, the admin rotation playbook, the apps' S3 settings per Compose project, backup jobs with unique names, Alertmanager's watchdog route to the heartbeat, and the `dev` role (T3 Code on 3773, code-server on 8080; contract in `docs/pons/dev-role.md`). Swap the login key on the running dev server and keep the production credentials in environments that accept `main` only (`docs/pons/credentials.md`).
 - terra after pons: switch the heartbeat on (spec 009 PR 3); unpause the site monitors (`sites_monitored`) once the sites serve.
-- Proofs still open: R2 backup proof and expiry checks, media day-32 cleanup, the dev browser and isolation checks, pons's own reads of its vault secrets (pons has no OCI profile yet).
+- Proofs still open: R2 backup proof and expiry checks, media day-32 cleanup, the dev browser and isolation checks, pons's first inventory run with each of its identities.
 - Pages (spec 008 PR 2b) once the site and blog domains are decided.
 
 ## Accounts and prerequisites
@@ -71,10 +72,11 @@ Bootstrap creates every OCI identity and its API key; only the owner's own conso
 | `terraform-ci-plan` | `plan.yml`, `drift.yml` | Read only | GitHub environment `everyday-plan` |
 | `terraform-identity` / `terraform-identity-plan` | bootstrap apply / plan | Identities, policies, keys | GitHub environments `identity-apply` / `identity-plan` |
 | `terraform-uat` | `uat.yml`, `uat-reaper.yml` | Only `ai/uat`, the uat state store, the uat secrets and topic | GitHub environment `uat` |
-| `dev-operator` | `dev.yml` | Start/stop the dev server, update (not create/delete) the dev alarms to silence `dev-dev-down` | GitHub environment `dev-operator` (plus variable `DEV_COMPARTMENT_ID`) |
-| `pons` | pons | Reads its `pons-*` vault secrets and the instance inventory | pons's own repository |
+| `dev-operator` | `dev.yml` | Start/stop the dev server, manage the dev alarms (except moving them) to silence `dev-dev-down` | GitHub environment `dev-operator` (plus variable `DEV_COMPARTMENT_ID`) |
+| `pons` | pons, production (staging included) | Reads its `pons-*` secrets in the prod vault and the prod inventory; nothing in uat or dev | pons's GitHub environments `staging`, `prod`, `shared` |
+| `pons-uat-dev` | pons, uat and dev | Reads the uat and dev inventory and `pons-access-ci` in each; nothing in prod | pons's GitHub environments `uat`, `dev` |
 
-Each environment holds `OCI_PRIVATE_KEY`, `OCI_FINGERPRINT`, `OCI_USER_OCID`, `OCI_TENANCY_OCID`, `OCI_REGION` and `OCI_NAMESPACE`, plus the Cloudflare tokens it needs (`CLOUDFLARE_API_TOKEN` to write, `CLOUDFLARE_READ_TOKEN` to plan; both issued by bootstrap) and `BETTERUPTIME_API_TOKEN`. Public keys live in `bootstrap/keys/` (named by month, so rotation adds a file); server SSH public keys live in `stacks/<env>/keys/`.
+Each environment holds `OCI_PRIVATE_KEY`, `OCI_FINGERPRINT`, `OCI_USER_OCID`, `OCI_TENANCY_OCID`, `OCI_REGION` and `OCI_NAMESPACE`, plus the Cloudflare tokens it needs (`CLOUDFLARE_API_TOKEN` to write, `CLOUDFLARE_READ_TOKEN` to plan; both issued by bootstrap) and `BETTERUPTIME_API_TOKEN`. Public keys live in `bootstrap/keys/` (named by month, so rotation adds a file); server SSH public keys live in `stacks/<env>/keys/`: the owner's everywhere, `pons-ci` in prod, `pons-ci-uat-dev` in uat and dev. They apply only when a server is created.
 
 Secrets made by terra or bootstrap are never outputs. They live in the environment's vault: the tunnel tokens (`server-<role>-tunnel-token`, read by the server itself), the CI Access token (`pons-access-ci`), the MySQL admin password (`pons-mysql-admin`), the media S3 keys (`pons-media-prod-s3`, `pons-media-staging-s3`), the R2 backup keys (`pons-r2-backup-prod`, `pons-r2-backup-staging`) and the heartbeat address (`pons-betterstack-heartbeat`).
 
@@ -91,7 +93,7 @@ Three layers: `bootstrap` (first run from a laptop, then CI with approval), `sta
 ```
 terra/
 ├── bootstrap/                 # compartments, vaults, 3 state stores, every identity, policy and key
-│   └── keys/                  # API public keys of the seven CI and tool identities
+│   └── keys/                  # API public keys of the eight CI and tool identities
 ├── stacks/
 │   ├── global/                # budget, zone and records, R2 backups, the permanent uat tunnel/Access/topic
 │   ├── prod/                  # network, servers, tunnels, Access, MySQL, media, heartbeat
@@ -103,8 +105,8 @@ terra/
 │   ├── server-identity/  state-store/  storage/  storage-service-identity/  tunnel/
 │   ├── uptime-monitor/  vault/
 ├── scripts/                   # CI helpers, proofs, dev power, uat age; scripts/tests/ for their tests
-├── docs/                      # runbook.md, proofs/, github-settings.md, pons/dev-role.md
-├── specs/                     # one Spec Kit folder per milestone (001 to 010)
+├── docs/                      # runbook.md, proofs/, github-settings.md, pons/ (dev-role.md, credentials.md)
+├── specs/                     # one Spec Kit folder per milestone (001 to 011)
 ├── .github/workflows/         # checks, plan, apply, drift, uat, uat-reaper, dev, scope-proof, lock-providers
 ├── .terraform-version
 ├── .tflint.hcl
@@ -190,7 +192,7 @@ Every server also gets `ssh-<role>` (people and CI) without listing it.
 | Module | Used by | Creates |
 | --- | --- | --- |
 | **compartment**, **vault**, **state-store**, **alert-topic** | bootstrap | Compartments `ai`, `ai/prod`, `ai/uat`, `ai/dev`, `terraform`; one vault per environment; the three state stores with their alarms; bootstrap's alert topic |
-| **ci-identity**, **cloudflare-token** | bootstrap | The seven CI and tool users, groups, policies and API keys; the scoped Cloudflare tokens (write, read-only, R2 backup keys) |
+| **ci-identity**, **cloudflare-token** | bootstrap | The eight CI and tool users, groups, policies and API keys; the scoped Cloudflare tokens (write, read-only, R2 backup keys) |
 | **server-identity**, **mysql-identity**, **storage-service-identity** | bootstrap | Dynamic groups and policies: a server reads only its own `server-*` secret; MySQL joins prod's NSGs and manages its VNIC; Object Storage may run lifecycle rules in `ai/prod` |
 | **budget** | global | Tenancy budget of 20 USD with alerts at 1 USD, 50%, 100% and a 100% forecast |
 | **domains** | global | Reads registration settings from the Registrar API (v5 has no registrar resource) and fails on a mismatch; appliedintelligent.com is exempt (E3, Spaceship) |
@@ -256,7 +258,7 @@ No server has a public IP and no rule anywhere accepts traffic from the internet
 | `mysql` | TCP 3306 | `db-client` members only |
 | default security list | Nothing | Emptied by terra |
 
-**SSH and deploys.** `ssh-app`, `ssh-workers`, `ssh-dev` and `ssh-uat` are SSH routes in each server's tunnel behind Access. People log in with `cloudflared access ssh` and an email code; CI uses a service token (`pons-access-ci`, or `uat-ci` for uat). A request without a login is redirected to the Access login page, never to the origin (proved). Cloudflare Zero Trust is [free under 50 users](https://www.cloudflare.com/plans/sase-zero-trust.md).
+**SSH and deploys.** `ssh-app`, `ssh-workers`, `ssh-dev` and `ssh-uat` are SSH routes in each server's tunnel behind Access. People log in with `cloudflared access ssh` and an email code; CI uses each environment's own service token (`prod-ci`, `uat-ci`, `dev-ci`), stored as `pons-access-ci` in that environment's vault. A request without a login is redirected to the Access login page, never to the origin (proved). Cloudflare Zero Trust is [free under 50 users](https://www.cloudflare.com/plans/sase-zero-trust.md).
 
 **Break-glass access.** OCI Bastion is enabled with no sessions; its allow-list holds a documentation address until an incident, when the owner widens it to their own /32 by PR (runbook `bastion-break-glass`).
 
@@ -383,7 +385,7 @@ Workflow details: `concurrency: tfstate-<root>`; credentials written to temp fil
 Every milestone is built. Ticks mean the code is merged and applied.
 
 - [x] **1. Accounts.** OCI tenancy in `eu-frankfurt-1` on Pay As You Go; Cloudflare zone active; repo with `.terraform-version`, pre-commit and `.tflint.hcl`. Checks catch planted defects (proof 0000).
-- [x] **2. Bootstrap.** Compartments, vaults, three state stores, seven identities; laptop run, state moved, CI with approval; `checks`, `plan`, `apply`, `scope-proof` (spec 001).
+- [x] **2. Bootstrap.** Compartments, vaults, three state stores, seven identities (eight since spec 011); laptop run, state moved, CI with approval; `checks`, `plan`, `apply`, `scope-proof` (spec 001).
 - [x] **3. Global stack.** Budget, zone and records adopted, always-HTTPS and TLS 1.2, weekly drift (spec 002).
 - [x] **4. Prod network** (spec 003).
 - [x] **5. Prod servers.** `app` and `workers`, tunnels, Access, alarms, capacity retry; SSH through Access proved (spec 004).

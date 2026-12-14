@@ -82,6 +82,15 @@ buttons and the 22:00 UTC stop through `scripts/dev-power.sh` with the `dev-oper
 the `DEV_COMPARTMENT_ID` variable on the `dev-operator` environment, the dev apply, the proofs
 (`docs/proofs/0010-dev-server.md`). Linked pons work: the `dev` role serving T3 Code (3773) and
 code-server (8080) on the ports in `stacks/dev/servers.tf`; the contract is `docs/pons/dev-role.md`.
+Spec 011
+(`specs/011-split-pons-credentials`) splits pons's credentials. `pons` with login key `pons-ci` is
+production only; `pons-uat-dev` with `pons-ci-uat-dev` is uat and dev only (their inventory and
+`pons-access-ci` in each). PR 1 (bootstrap) is applied and proved; PR 2 changes the keys in
+`stacks/{uat,dev}/keys`, guarded by `scripts/tests/login-keys.test.sh`. A `pons-*` secret added to
+`pons_secret_names` also goes in `pons_prod_secrets` in `scripts/scope-proof.sh`. Open: the uat run and
+login checks of PR 2 (`docs/proofs/0011-split-pons-credentials.md`). Linked pons work: swap the key on
+the running dev server (it still accepts `pons-ci`), hold the production set only in environments that
+accept `main`, and no push-capable git credential on dev; the contract is `docs/pons/credentials.md`.
 The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the

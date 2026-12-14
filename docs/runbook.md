@@ -267,6 +267,31 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   `replace = module.uat_tunnel.random_bytes.secret`, between uat runs. The next uat server reads the
   new token at first boot, so no step 3 is needed.
 
+## login-key-rotate
+
+- **When**: yearly, or at once after a suspected exposure (then [key-exposure](#key-exposure) applies).
+- **The keys** (spec 011): `pons-ci` opens the production servers; `pons-ci-uat-dev` opens uat and dev.
+  Rotating one never involves the other. The private halves are in pons's GitHub environments:
+  `staging`, `prod` and `shared` for the first, `uat` and `dev` for the second.
+- **Know first**: terra gives a server its login keys only when it is created. Changing a file here does
+  nothing to a running server; pons changes those.
+- **Do**:
+  1. On the laptop, outside the repository: `ssh-keygen -t ed25519 -C <name> -f ~/.ssh/<name>-new`
+     (no passphrase: pons uses it unattended).
+  2. PR replacing the public half, keeping the file name: `stacks/prod/keys/pons-ci.pub`, or
+     `pons-ci-uat-dev.pub` in **both** `stacks/uat/keys/` and `stacks/dev/keys/` (a uat run is needed
+     before merge, see [uat-test](#uat-test)). Plans for prod and dev stay empty.
+  3. On each running server the key opens (`app` and `workers`, or `dev-dev` started first), through
+     pons: add the new key, log in with it, remove the old one. Never remove the owner's key. uat needs
+     nothing: the next one is created with the new key.
+  4. Replace the private half in the environments above, then delete the laptop copies.
+- **Check**: the new key logs in and the old one gets `Permission denied (publickey)`. Use
+  `ssh -F /dev/null -o IdentitiesOnly=yes -o IdentityAgent=none -i <key>` with the
+  `cloudflared access ssh` proxy command; without those options SSH may offer the owner's key and hide
+  the refusal.
+- **If pons cannot log in**: the owner's key still works through Access; failing that,
+  [bastion-break-glass](#bastion-break-glass).
+
 ## access-token-rotate
 
 - **Alert**: Cloudflare notification `[WARNING] prod-ci Access token expiring`, emailed to the
