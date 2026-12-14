@@ -1,570 +1,424 @@
 # terra: Infrastructure Repository Build Guide
 
-Dec 4, 2026 · @Evaristus Okoyenta
+Dec 4, 2026, updated Dec 12, 2026 to show what was built · @Evaristus Okoyenta
 
 ## Summary
 
-terra is the Terraform repository that creates everything we rent from Oracle Cloud (OCI) and Cloudflare: servers, networks, firewalls, the managed MySQL, DNS, OCI media buckets, R2 backup buckets, Pages projects and budget alerts. It stops at the operating system boundary. Once a server exists and is reachable, pons takes over and installs software on it.
+terra is the Terraform repository that creates everything we rent from Oracle Cloud (OCI) and Cloudflare, plus the Better Stack monitors: servers, networks, firewalls, the managed MySQL, DNS, Cloudflare Tunnels and Access, OCI media buckets, R2 backup buckets and budget alerts. It stops at the operating system boundary. Once a server exists and is reachable, pons takes over and installs software on it.
 
-The goals for the first version:
+The goals for the first version, and where they stand:
 
-- Production runs on up to four Arm servers inside the OCI Always Free allowance, sized by variables.
-- The infra UAT server can be created and destroyed from a GitHub Actions button.
-- Every change goes through a pull request with a plan, and production applies need an approval.
-- Nothing in terra holds an app secret or app configuration.
+- Production runs on Arm servers inside the OCI Always Free allowance, sized by variables. **Done:** `app` and `workers` (1 core, 6 GB, 50 GB each) run in prod.
+- The infra UAT server can be created and destroyed from a GitHub Actions button. **Done:** `uat.yml` and the hourly `uat-reaper.yml`.
+- Every change goes through a pull request with a plan, and production applies need an approval. **Done:** `plan.yml` on every PR; `apply.yml` runs only when the owner starts it from `main` and types the counts of the plan they reviewed.
+- Nothing in terra holds an app secret or app configuration. **Held:** the only secrets terra makes are infrastructure credentials, kept in OCI vaults and never in outputs.
+
+**Precedence.** The ratified constitution (`.specify/memory/constitution.md`) overrides this guide. Each milestone was built through Spec Kit (`specs/001` to `specs/010`); the specs record the details and the decisions behind them. `docs/proofs/` holds the evidence from the real resources, and `docs/runbook.md` has one entry for every alarm and every manual procedure.
 
 | terra owns | terra does not own (pons does) |
 | --- | --- |
-| OCI compartments, network, subnets, gateways, security rules | Docker, Caddy, OS packages, users |
-| Arm servers and their boot volumes | Apps, Keycloak, Kill Bill, PostgreSQL software |
-| The MySQL HeatWave DB system (main database) and its admin user | Databases and users inside MySQL; the small PostgreSQL for AI data |
-| Cloudflare domain registrations, zones, DNS records, Tunnel, R2 buckets, Pages projects | Backup jobs that write to R2 |
-| OCI budget and alert rule | Monitoring and uptime checks |
-| The Terraform state stores (created by bootstrap) | App secrets and environment variables |
+| OCI compartments, vaults, network, subnets, gateways, security groups, the break-glass bastion | Docker, Caddy, OS packages, users |
+| Arm servers and their boot volumes; `cloudflared` installed once at first boot | Apps, Keycloak, Kill Bill, PostgreSQL software, `cloudflared` upgrades |
+| The MySQL HeatWave DB system (main database) and its admin password | Databases and users inside MySQL; the small PostgreSQL for AI data |
+| Cloudflare zone, DNS records and zone settings, Tunnels, Access apps and tokens, R2 buckets | Backup jobs that write to R2 |
+| OCI budget, OCI alarms and notification topics, Cloudflare tunnel alerts, Better Stack monitors and heartbeat | Prometheus, Grafana, Loki, Alertmanager and their rules |
+| The Terraform state stores, every CI and tool identity and their keys (bootstrap) | App secrets and environment variables |
 
 &#91;embedded content: terra at a glance · repo, workflows, stacks, clouds, handover\]
 
-GitHub Actions runs each stack: global sets up the accounts once, prod holds the always-on servers, and uat comes and goes for tests. pons then finds the servers by their tags and installs the software.
+GitHub Actions runs each stack: global holds the account-wide pieces, prod holds the always-on servers, uat comes and goes for tests, and dev is a coding server that is stopped unless someone is using it. pons then finds the servers by their tags and installs the software.
+
+## Status (Dec 12, 2026)
+
+| Milestone | Spec | State |
+| --- | --- | --- |
+| Bootstrap and the change pipeline | `specs/001-bootstrap-change-pipeline` | Applied; first run on the laptop on 2026-12-06, state moved into `terraform-state-bootstrap`, CI took over. Key rotation drill done (`terraform-ci-plan`). Proofs `0000-checks.md`, `0001-bootstrap-scope.md` |
+| Global: budget, zone, records | `specs/002-global-budget-domains` | Applied. 20 USD budget with four alerts; zone `appliedintelligent.com` and its records adopted without changes; always-HTTPS and TLS 1.2 on. Weekly drift check. Proofs `0002-*` |
+| Prod network | `specs/003-prod-network` | Applied. Proof `0003-prod-network.md` |
+| Prod servers, tunnels, Access, alarms | `specs/004-prod-servers` | Applied. `app` and `workers` reachable over Access SSH; tunnel and alarm alerts proved. Proof `0004-prod-servers.md` |
+| uat environment | `specs/005-uat-environment` | Applied; uat created and destroyed from the button. Proof `0005-uat-environment.md` |
+| Prod MySQL | `specs/006-prod-mysql` | Applied. Prod servers connect, uat cannot. Proof `0006-prod-mysql.md` |
+| Prod media storage | `specs/007-prod-media-storage` | Applied. `scripts/media-proof.sh` 34/34. Proof `0007-prod-media-storage.md`; day-32 cleanup check still to do |
+| R2 backups | `specs/008-r2-backups-pages` (PR 2a) | Applied 2026-12-11 (`ai-backups-prod`, `ai-backups-staging`). `scripts/backup-proof.sh` and the day-8/day-31 expiry checks still to do |
+| Pages sites | `specs/008-r2-backups-pages` (PR 2b) | **Not built.** Waits until the owner settles the site and blog domains; kept on the local branch `008-global-sites-wip` |
+| Monitoring heartbeat | `specs/009-monitoring-heartbeat` | Applied, **paused**. Switched on by PR 3 (`monitoring_heartbeat_enabled = true`) once pons's Alertmanager sends signals. Proof `0009-monitoring-heartbeat.md` |
+| dev server | `specs/010-dev-server` | Applied 2026-12-11; start/stop cycle proved. Browser checks of T3 Code and VS Code, and the "dev cannot reach prod" check, wait for pons's `dev` role. Proof `0010-dev-server.md` |
+| Workers disk to 50 GB | PR #63 | Applied 2026-12-11 by replacing `workers` (new private IP 10.10.2.148) |
+
+**What is left, all owner steps or pons work:**
+
+- pons: create the MySQL databases and users, install `mysqld_exporter`, the admin rotation playbook, the apps' S3 settings per Compose project, backup jobs with unique names, Alertmanager's watchdog route to the heartbeat, and the `dev` role (T3 Code on 3773, code-server on 8080; contract in `docs/pons/dev-role.md`).
+- terra after pons: switch the heartbeat on (spec 009 PR 3); unpause the site monitors (`sites_monitored`) once the sites serve.
+- Proofs still open: R2 backup proof and expiry checks, media day-32 cleanup, the dev browser and isolation checks, pons's own reads of its vault secrets (pons has no OCI profile yet).
+- Pages (spec 008 PR 2b) once the site and blog domains are decided.
 
 ## Accounts and prerequisites
 
-You need four accounts and a handful of local tools before the first `terraform init`.
-
 **Accounts**
 
-1. **OCI tenancy, upgraded to Pay As You Go.** Pick the home region carefully: Always Free compute and the free MySQL only exist there, and it cannot be changed later. Choose a region close to your users with a good Arm capacity record.
-2. **Cloudflare account** managing all our domains: each one registered at, or transferred to, Cloudflare Registrar, so registration, renewal and DNS live in one place. Buying or transferring a domain is done once in the dashboard; terra then manages each domain's settings (auto-renew, transfer lock, WHOIS privacy) and its zone.
-3. **GitHub organisation** holding the `terra`, `pons` and `fabrica` repositories.
-4. **A password manager** for the OCI API key and Cloudflare token. The MySQL admin password is not kept there: terra generates it and stores it only in the prod vault (spec 006).
+1. **OCI tenancy, home region `eu-frankfurt-1`, upgraded to Pay As You Go.** Always Free compute and the free MySQL only exist in the home region, and it cannot be changed.
+2. **Cloudflare account** holding the zone `appliedintelligent.com`. The domain is registered at **Spaceship**, not Cloudflare Registrar, so only DNS is on Cloudflare and terra does not check its registration settings (exception E3, spec 002). Zero Trust (Access) and R2 had to be enabled in the dashboard once before the first applies that used them.
+3. **Better Stack account**, free plan, for outside uptime monitors and the Alertmanager heartbeat.
+4. **GitHub organisation** holding the `terra`, `pons` and `fabrica` repositories. On the free plan private repositories have no required reviewers, so the approval is the owner starting `apply.yml` by hand (constitution, active exception "approval by dispatch").
 
-**Credentials terra needs**
+**Credentials**
 
-| Credential | Where it is made | Scope | Stored in |
+Bootstrap creates every OCI identity and its API key; only the owner's own console user and the Cloudflare token-creator token are made by hand.
+
+| Identity | Used by | Rights | Kept in |
 | --- | --- | --- | --- |
-| OCI API signing key (user `terraform-ci`) | OCI console, Identity, a dedicated user in group `terraform` | Policy limited to the `ai` compartment tree plus the state bucket | GitHub secrets `OCI_PRIVATE_KEY`, `OCI_FINGERPRINT`, `OCI_USER_OCID`, `OCI_TENANCY_OCID` |
-| Cloudflare API token | Cloudflare, My Profile, API Tokens | Zone DNS edit and Zone Settings edit for all our zones; account Registrar, R2, Pages, Cloudflare Tunnel, and Access apps, policies and service tokens edit | GitHub secret `CLOUDFLARE_API_TOKEN` |
-| Cloudflare Access service token (CI) | Created by terra | Lets GitHub Actions pass Cloudflare Access to the SSH hostnames; rotate yearly | Sensitive terra output, copied to pons's GitHub secrets |
-| SSH public key | Your laptop (`ssh-keygen -t ed25519`) | Initial login to servers; pons replaces it with its own users | Repository variable `TF_VAR_ssh_public_key` |
-| MySQL admin password | Generated by terra (`random_password`); never handled by a person | Admin user of the MySQL DB system; pons logs in with it to create databases and users | Prod vault secret `pons-mysql-admin`, read by pons (spec 006) |
+| `terraform-ci` (everyday) | `apply.yml` for global, prod, dev | Writes in the `ai` tree and the stacks state store | GitHub environment `everyday-apply` |
+| `terraform-ci-plan` | `plan.yml`, `drift.yml` | Read only | GitHub environment `everyday-plan` |
+| `terraform-identity` / `terraform-identity-plan` | bootstrap apply / plan | Identities, policies, keys | GitHub environments `identity-apply` / `identity-plan` |
+| `terraform-uat` | `uat.yml`, `uat-reaper.yml` | Only `ai/uat`, the uat state store, the uat secrets and topic | GitHub environment `uat` |
+| `dev-operator` | `dev.yml` | Start/stop the dev server, update (not create/delete) the dev alarms to silence `dev-dev-down` | GitHub environment `dev-operator` (plus variable `DEV_COMPARTMENT_ID`) |
+| `pons` | pons | Reads its `pons-*` vault secrets and the instance inventory | pons's own repository |
 
-Use a separate OCI user for CI rather than your own console user, so its key can be rotated or revoked without locking you out.
+Each environment holds `OCI_PRIVATE_KEY`, `OCI_FINGERPRINT`, `OCI_USER_OCID`, `OCI_TENANCY_OCID`, `OCI_REGION` and `OCI_NAMESPACE`, plus the Cloudflare tokens it needs (`CLOUDFLARE_API_TOKEN` to write, `CLOUDFLARE_READ_TOKEN` to plan; both issued by bootstrap) and `BETTERUPTIME_API_TOKEN`. Public keys live in `bootstrap/keys/` (named by month, so rotation adds a file); server SSH public keys live in `stacks/<env>/keys/`.
+
+Secrets made by terra or bootstrap are never outputs. They live in the environment's vault: the tunnel tokens (`server-<role>-tunnel-token`, read by the server itself), the CI Access token (`pons-access-ci`), the MySQL admin password (`pons-mysql-admin`), the media S3 keys (`pons-media-prod-s3`, `pons-media-staging-s3`), the R2 backup keys (`pons-r2-backup-prod`, `pons-r2-backup-staging`) and the heartbeat address (`pons-betterstack-heartbeat`).
 
 **Local tools**
 
-- Terraform 1.12 or later (the OCI native state backend needs 1.12). Pin the exact version in `.terraform-version`.
-- OCI CLI, configured with `~/.oci/config` for your own user.
-- `tflint`, `trivy` and `terraform-docs` for checks (see Conventions).
-- `pre-commit` to run formatting and checks before each commit.
+- Terraform 1.15.5 (pinned in `.terraform-version`; the native OCI backend needs at least 1.12).
+- OCI CLI with `~/.oci/config` for your own user; `cloudflared` for Access SSH.
+- `tflint`, `trivy`, `terraform-docs` and `pre-commit`.
 
 ## Repository layout
 
-The repo has three layers: `bootstrap` (first run from a laptop, then CI with approval), `stacks` (one Terraform root per environment, each with its own state), and `modules` (reusable pieces the stacks call).
+Three layers: `bootstrap` (first run from a laptop, then CI with approval), `stacks` (one Terraform root per environment, each with its own state) and `modules` (the pieces the stacks call). Stacks only call modules.
 
 ```
 terra/
 ├── bootstrap/                 # compartments, vaults, 3 state stores, every identity, policy and key
-│   ├── main.tf
-│   └── README.md
+│   └── keys/                  # API public keys of the seven CI and tool identities
 ├── stacks/
-│   ├── global/                # budget, Cloudflare zone settings, R2, Pages
-│   │   ├── backend.tf
-│   │   ├── main.tf
-│   │   ├── variables.tf
-│   │   ├── outputs.tf
-│   │   └── terraform.tfvars
-│   ├── prod/                  # VCN, prod servers, MySQL, Tunnel, prod DNS records
-│   │   └── (same files)
-│   └── uat/                   # throwaway server for infra tests
-│   └── dev/                   # T3 Code and VS Code (code-server) server
-│       └── (same files)
+│   ├── global/                # budget, zone and records, R2 backups, the permanent uat tunnel/Access/topic
+│   ├── prod/                  # network, servers, tunnels, Access, MySQL, media, heartbeat
+│   ├── uat/                   # throwaway server built with prod's modules
+│   └── dev/                   # T3 Code and VS Code (code-server) server, stopped by default
 ├── modules/
-│   ├── network/
-│   ├── server/
-│   ├── tunnel/
-│   ├── dns/
-│   ├── r2/
-│   ├── pages/
-│   └── budget/
-├── .github/workflows/
-│   ├── plan.yml
-│   ├── apply.yml
-│   ├── uat.yml
-│   └── uat-reaper.yml
+│   ├── access/  alert-topic/  budget/  ci-identity/  cloudflare-token/  compartment/
+│   ├── dns/  domains/  heartbeat/  mysql/  mysql-identity/  network/  r2/  server/
+│   ├── server-identity/  state-store/  storage/  storage-service-identity/  tunnel/
+│   ├── uptime-monitor/  vault/
+├── scripts/                   # CI helpers, proofs, dev power, uat age; scripts/tests/ for their tests
+├── docs/                      # runbook.md, proofs/, github-settings.md, pons/dev-role.md
+├── specs/                     # one Spec Kit folder per milestone (001 to 010)
+├── .github/workflows/         # checks, plan, apply, drift, uat, uat-reaper, dev, scope-proof, lock-providers
 ├── .terraform-version
 ├── .tflint.hcl
-├── .pre-commit-config.yaml
-└── README.md
+└── .pre-commit-config.yaml
 ```
 
-Why separate stacks instead of Terraform workspaces: prod and UAT have different shapes (UAT is one server and no Pages; its tunnel is permanent, in global), each gets its own state file so a UAT destroy can never touch production, and plans stay small and fast.
+Each stack has `backend.tf`, `providers.tf`, `versions.tf`, `main.tf`, `variables.tf`, `outputs.tf`, a `tests/` folder (`terraform test` with mocks, plan only) and a generated `README.md`. Prod's and dev's servers list sits in its own `servers.tf`. Each module has `main.tf`, `variables.tf`, `outputs.tf`, `versions.tf`, tests and a `terraform-docs` README. `stacks/<env>/terraform.tfvars` files are not committed.
 
-Each module folder holds `main.tf`, `variables.tf`, `outputs.tf`, `versions.tf` and a generated `README.md`.
+Why separate stacks instead of workspaces: prod, uat and dev have different shapes, each has its own state so a uat destroy can never touch production, and plans stay small.
 
 ## State and locking
 
-State lives in an OCI Object Storage bucket using Terraform's native `oci` backend, which locks state without a separate database. The backend [writes a lock object next to the state file](https://developer.hashicorp.com/terraform/language/backend/oci) using Object Storage's conditional-write header, and it is [supported from Terraform 1.12](https://blogs.oracle.com/cloud-infrastructure/terraform-oci-state-locking-backend). The older S3-compatible route is now marked deprecated by Oracle and has no locking.
+State lives in OCI Object Storage using Terraform's native `oci` backend, which [writes a lock object next to the state file](https://developer.hashicorp.com/terraform/language/backend/oci) and needs [Terraform 1.12 or later](https://blogs.oracle.com/cloud-infrastructure/terraform-oci-state-locking-backend). State stays on OCI so terra never depends on Cloudflare for its own state.
 
-State files are a few kilobytes, so they fit easily inside OCI's 20 GB free Object Storage. Backups stay on Cloudflare R2; state stays on OCI so terra never depends on the thing it manages for its own state.
+Bootstrap made three private, versioned state stores in the `terraform` compartment:
 
-**Bootstrap (once, from your laptop)**
+| Store | Holds | Who may write |
+| --- | --- | --- |
+| `terraform-state` | `stacks/global`, `stacks/prod`, `stacks/dev` | `terraform-ci` |
+| `terraform-state-bootstrap` | bootstrap | `terraform-identity` |
+| `terraform-state-uat` | `stacks/uat` | `terraform-uat` |
 
-1. In `bootstrap/`, with local state, create: the `ai`, `ai/prod`, `ai/uat`, `ai/dev` and `terraform` compartments, one vault per environment, three private versioned state stores in `terraform` (`terraform-state` for global/prod/dev, `terraform-state-bootstrap`, `terraform-state-uat`), and every identity, policy and key. See `bootstrap/README.md` and spec 001.
-2. Run `terraform apply` locally once, then move the state into `terraform-state-bootstrap` (`terraform init -migrate-state`) and delete the local copy after a zero-change CI plan. Later bootstrap changes go through CI with approval in `identity-apply`; the state is not kept in a password manager.
-3. Upload the CI user's API public key in the console and copy the fingerprint into GitHub secrets.
-
-Turn on bucket versioning: the backend docs strongly recommend it for recovering from accidental deletes.
-
-**Backend block (each stack)**
+**How bootstrap was done (2026-12-06/07):** a local-state apply from the owner's laptop created 95 resources; the state was moved into `terraform-state-bootstrap` with `terraform init -migrate-state`, a CI plan showed no changes, and the local copy was deleted. Later bootstrap changes go through `apply.yml` root `bootstrap` in the `identity-apply` environment. Concurrent plans were proved to wait for, or be refused by, the lock.
 
 ```hcl
 terraform {
   backend "oci" {
-    bucket    = "terraform-state"
-    namespace = "<object storage namespace>"
-    key       = "stacks/prod/terraform.tfstate"   # global / prod / uat
-    region    = "<home region>"
+    bucket = "terraform-state"
+    key    = "stacks/prod/terraform.tfstate"   # stacks/<name>/terraform.tfstate
+    # namespace, region and credentials come from -backend-config, never from the file
   }
 }
 ```
 
-Credentials are passed as a partial configuration (environment variables or `-backend-config`), never written in the file.
-
-**Reading another stack's outputs.** `prod` and `uat` read the zone ids and domain names from `global` (compartment ids come from bootstrap) with a `terraform_remote_state` data source pointing at `stacks/global/terraform.tfstate`. Keep cross-stack reads to that one direction: global feeds the others, never the reverse.
+**Reading another stack's outputs.** Other stacks read `global` with `terraform_remote_state`; nothing reads prod, uat or dev. uat reads no remote state at all.
 
 ## Providers and versions
 
-Use four providers, pinned to a minor version, with the lock file committed.
-
-| Provider | Source | Used for |
+| Provider | Pin | Used for |
 | --- | --- | --- |
-| OCI | `oracle/oci` | Compartments, network, servers, budgets, state bucket |
-| Cloudflare | `cloudflare/cloudflare` (v5) | DNS records, zone settings, R2 buckets, Pages projects |
-| Time | `hashicorp/time` | Yearly rotation of keys and tokens issued by bootstrap |
-| Random | `hashicorp/random` | Suffixes for unique names (UAT server, buckets) |
+| `oracle/oci` | `~> 9.15` | Compartments, identities, vaults, network, servers, MySQL, buckets, alarms, budget |
+| `cloudflare/cloudflare` (v5) | `~> 5.30` | Zone settings, DNS records, Tunnels, Access, R2, API tokens |
+| `BetterStackHQ/better-uptime` | `~> 0.22` | Site monitors and the heartbeat |
+| `hashicorp/random` | `~> 3.9` | The MySQL admin password, unique suffixes |
+| `hashicorp/time` | `~> 0.14` | Yearly key rotation, the uat `created_at` tag |
+| `hashicorp/http` | `~> 3.5` | Reading Cloudflare's API where v5 has no resource (domain checks) |
 
-Cloudflare's v5 provider is a [ground-up rewrite generated from their API schemas](https://developers.cloudflare.com/changelog/post/2025-02-03-terraform-v5-provider/), and Cloudflare now [calls v5 stable and recommends it](https://developers.cloudflare.com/changelog/product/terraform/). Start on v5 directly; most online examples still use v4 resource names, so check the registry docs rather than copying old snippets.
-
-```hcl
-terraform {
-  required_version = "~> 1.12"
-  required_providers {
-    oci        = { source = "oracle/oci",            version = "~> 7.0" }
-    cloudflare = { source = "cloudflare/cloudflare", version = "~> 5.0" }
-    random     = { source = "hashicorp/random",      version = "~> 3.6" }
-  }
-}
-```
-
-Pin to the newest minor at the time you start (replace `~> 7.0` and `~> 5.0` with what `terraform init` resolves), commit `.terraform.lock.hcl`, and run `terraform init -upgrade` in a dedicated PR once a month. Generate lock hashes for both `linux_arm64` and `linux_amd64` (`terraform providers lock -platform=...`) so CI and your laptop agree.
+Cloudflare v5 is a [ground-up rewrite](https://developers.cloudflare.com/changelog/post/2025-02-03-terraform-v5-provider/); most online examples still use v4 names, so check the registry docs. Lock files carry hashes for `linux_arm64` and `linux_amd64`; `lock-providers.yml` regenerates them after a provider change.
 
 ## Stacks
 
-Four stacks, applied in order: `global` first, then `prod`, and `uat` only when an infra change needs testing; dev is independent and can come any time.
-
 | Stack | Creates | Changes how often | Applied by |
 | --- | --- | --- | --- |
-| **global** | OCI budget with four alert rules; Cloudflare zones and records for every domain, plus zone settings (always HTTPS, minimum TLS 1.2); registration settings verified, not written; R2 buckets `ai-backups-prod` and `ai-backups-staging`; Pages projects for the company site and blogs | Rarely | CI after approval |
-| **prod** | VCN `prod`, private app and data subnets, NAT and service gateways, security rules; servers `app` and `workers`; MySQL HeatWave DB system (main database); OCI Object Storage buckets ai-media-prod and ai-media-staging; Cloudflare Tunnel with routes and DNS records for `appliedintelligent.com`, `staging.appliedintelligent.com` and app subdomains | When servers are added or resized | CI after approval |
-| **uat** | VCN `uat` (separate from prod), one private subnet with its own NAT gateway (tenancy NAT limit 3), one A1 server built with prod's modules. The uat tunnel, `ssh-uat` behind Access, its tokens and the `uat-alerts` topic are permanent and live in `stacks/global/uat.tf` (spec 005) | Created and destroyed per test | The UAT workflow |
-| **dev** | VCN dev (10.30.0.0/16, separate from prod, no route to the prod databases), one private subnet with its own NAT gateway, one A1 server (1 core, 6 GB, 50 GB) for T3 Code, VS Code in the browser (code-server) and coding agents, its tunnel, and Access apps for ssh-dev, code.appliedintelligent.com and vscode.appliedintelligent.com (spec 010) | Rarely; the server is stopped by default: start/stop buttons in the `dev` workflow and a nightly stop at 22:00 UTC, never drift | CI after approval |
+| **global** | OCI budget (20 USD) with four alert rules; the zone `appliedintelligent.com` with all its records adopted, always-HTTPS, minimum TLS 1.2; R2 stores `ai-backups-prod` and `ai-backups-staging`; the permanent uat tunnel, `ssh-uat` behind Access, the `uat-ci` token and the `uat-alerts` topic (`uat.tf`). Records owned by prod and dev are listed in `records_owned_elsewhere` | Rarely | `apply.yml`, root `global` |
+| **prod** | VCN `prod` with app and data subnets, NAT and service gateways, emptied default security list, NSGs `internal`, `db-client`, `mysql`, closed bastion `prodbastion`; servers `app` and `workers`; one tunnel per server and its hostnames (apex, `staging`, `grafana`, `ssh-app`, `ssh-workers`); Access policies `prod-people` and `prod-ci`; alarms, tunnel and token-expiry alerts; paused site monitors; MySQL (`MySQL.Free`); media buckets; the paused heartbeat | When servers are added or resized | `apply.yml`, root `prod` |
+| **uat** | VCN `uat` (10.20.0.0/16) with its own NAT gateway, one server `uat` (1 core, 6 GB, 50 GB) built with prod's modules. No Cloudflare provider, no remote state | Created and destroyed per test | `uat.yml` |
+| **dev** | VCN `dev` (10.30.0.0/16) with its own NAT gateway, server `dev-dev` (1 core, 6 GB, 50 GB), its tunnel with `ssh-dev`, `code.appliedintelligent.com` (T3 Code) and `vscode.appliedintelligent.com` (code-server) behind Access, `dev-alerts` topic | Rarely. The server is stopped by default and its running state is never configuration | `apply.yml`, root `dev`; `dev.yml` starts and stops it |
 
-Why staging is in `prod`: staging is not separate infrastructure, it is a second Compose project on the prod servers. terra only adds its DNS record; everything else about staging belongs to pons.
+Staging is not separate infrastructure: it is a second Compose project on the prod servers. terra only adds its hostname and its media and backup stores.
 
-Why UAT gets its own VCN: a throwaway server should never sit in the same network as the production database. A separate VCN also lets you test network and firewall changes without touching prod.
-
-**Example `stacks/prod/terraform.tfvars`**
+**The servers list.** `stacks/prod/servers.tf` is the one place to add, remove or resize a prod server; instances, NSG membership, tunnels, hostnames, Access apps, alarms and tags all derive from it:
 
 ```hcl
-region       = "<home region>"
-vcn_cidr     = "10.10.0.0/16"
-
 servers = {
-  app = { ocpus = 1, memory_gb = 6,  boot_gb = 50 , subnet = "app"   ,  role = "app" }
-  # no db server: MySQL is managed, PostgreSQL for AI runs on workers
-  workers = { ocpus = 1, memory_gb = 6, boot_gb = 50,  subnet = "data"   , role = "workers" }
+  app = {
+    ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "app", db_client = true
+    routes = {
+      "@"       = { service = "http://localhost:80", access = "public" }
+      "staging" = { service = "http://localhost:80", access = "public" }
+    }
+  }
+  workers = {
+    ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "data", db_client = true
+    routes = { "grafana" = { service = "http://localhost:3000", access = "people" } }
+  }
 }
-
-mysql_enabled = true   # free managed MySQL: apps, Keycloak, Kill Bill
 ```
 
-The `servers` map is the one place you change to add, remove or resize a server. Everything else (instances, DNS, security rules, tags) is derived from it.
+Every server also gets `ssh-<role>` (people and CI) without listing it.
 
 ## Modules
 
-Ten small modules. Each does one thing, takes plain inputs, and returns ids and addresses as outputs.
+| Module | Used by | Creates |
+| --- | --- | --- |
+| **compartment**, **vault**, **state-store**, **alert-topic** | bootstrap | Compartments `ai`, `ai/prod`, `ai/uat`, `ai/dev`, `terraform`; one vault per environment; the three state stores with their alarms; bootstrap's alert topic |
+| **ci-identity**, **cloudflare-token** | bootstrap | The seven CI and tool users, groups, policies and API keys; the scoped Cloudflare tokens (write, read-only, R2 backup keys) |
+| **server-identity**, **mysql-identity**, **storage-service-identity** | bootstrap | Dynamic groups and policies: a server reads only its own `server-*` secret; MySQL joins prod's NSGs and manages its VNIC; Object Storage may run lifecycle rules in `ai/prod` |
+| **budget** | global | Tenancy budget of 20 USD with alerts at 1 USD, 50%, 100% and a 100% forecast |
+| **domains** | global | Reads registration settings from the Registrar API (v5 has no registrar resource) and fails on a mismatch; appliedintelligent.com is exempt (E3, Spaceship) |
+| **dns** | global, prod, dev | Cloudflare DNS records |
+| **r2** | global | Private R2 buckets with expiry, unfinished-upload rule, optional lock, `r2.dev` off |
+| **network** | prod, uat, dev | VCN without internet gateway or peering, NAT and service gateways, private subnets, emptied default list, NSGs `internal`, `db-client`, `mysql`, a closed bastion |
+| **server** | prod, uat, dev | One `VM.Standard.A1.Flex` Ubuntu 24.04 aarch64 instance, no public IP, legacy IMDS off, cloud-init that installs `cloudflared` with the token read from the vault; alarms `down`, `cpu`, `memory`; tags. Never sets `state` |
+| **tunnel** | global, prod, dev | One Cloudflare Tunnel per server, its routes and proxied records, its token in the vault, tunnel-health and token-expiry notifications |
+| **access** | global, prod, dev | Access applications and policies (people by email, CI by service token) and the CI service token, stored in the vault |
+| **uptime-monitor** | prod | Better Stack monitors for public hostnames (paused until the sites serve) |
+| **mysql** | prod | `MySQL.Free` DB system, 50 GB, at `.20` of the data subnet, `mysql` NSG only, deletion protection, final backup; generated admin password in the vault as `pons-mysql-admin`; 70% storage alarm |
+| **storage** | prod | Private media buckets and lifecycle rules; one storage alarm for the compartment. No keys (those are bootstrap's) |
+| **heartbeat** | prod | One Better Stack heartbeat (paused unless `enabled`) and the vault secret with its address |
 
-| Module | Inputs | Creates | Outputs |
-| --- | --- | --- | --- |
-| **network** | `env`, `compartment_id`, `cidr`, `subnets`, `bastion_subnet_key`, `bastion_client_cidrs`, `tags` | VCN (no internet gateway, no peering), NAT gateway, service gateway, private subnets with one route table each, the default security list emptied and the default route table and DHCP options taken over, network security groups (`internal`, `db-client`, `mysql`), a closed bastion (`<env>bastion`) | `vcn_id`, `vcn_cidr`, `subnet_ids`, `nsg_ids`, `nat_gateway_id`, `service_gateway_id`, `bastion_id`, `bastion_client_cidrs` |
-| **server** | `env`, `role`, `compartment_id`, `availability_domain`, `ocpus`, `memory_gb`, `boot_gb`, `subnet_id`, `nsg_ids`, `ssh_public_keys`, `region`, `token_secret_id`, `alarm_topic_id`, `alarm_thresholds`, `tags` | One `VM.Standard.A1.Flex` instance with Ubuntu 24.04 (aarch64), no public IP, legacy metadata endpoint off; cloud-init that reads the tunnel token from the vault and starts `cloudflared`; alarms `down`, `cpu`, `memory`; freeform tags | `id`, `private_ip`, `name`, `role`, `alarm_ids` (no `public_ip`) |
-| **dns** | `zone_id`, `records` (name, type, content, proxied) | Cloudflare DNS records | record ids |
-| **r2** | `account_id`, `stores` (keyed prod/staging: name, `expire_days`, `lock_days`, `abort_upload_days`), `location` | Private Standard R2 buckets with an expiry rule, an unfinished-upload rule, an optional lock and the `r2.dev` URL declared off (spec 008) | `bucket_names`, `endpoint`, `retention` |
-| **pages** | `account_id`, `projects` (name, production branch, custom domain) | Pages projects and their custom domains | project subdomains |
-| **budget** | `compartment_id`, `amount`, `alert_email` | One tenancy budget of 20 USD a month, with alerts at 1 USD (any spend at all), 50% and 100%, plus a forecast alert | budget id |
-| **mysql** | `env`, `compartment_id`, `availability_domain`, `subnet_id`, `subnet_cidr`, `host_number`, `nsg_ids`, `maintenance_window_start`, `backup_window_start`, `vault`, `alarm_topic_id`, `storage_alarm_percent`, `contact_email`, `tags` | The MySQL HeatWave DB system (`MySQL.Free`, 50 GB, at `.20` of the data subnet, `mysql` NSG only, deletion protection on, final backup required); the generated admin password and its vault secret `pons-mysql-admin`; the storage alarm at 70% (spec 006) | `id`, `endpoint`, `admin_secret_id`, `nsg_ids`, `alarm_ids` |
-| **heartbeat** | `name`, `period_seconds`, `alert_after_seconds`, `enabled`, `severity`, `runbook_entry`, `secret_name`, `vault`, `tags` | One Better Stack heartbeat (paused unless `enabled`) and the vault secret holding its address (spec 009) | `heartbeat_id`, `paused`, `secret_id` (never the address) |
-| monitoring | compartment\_id, alert\_email, server\_ids, mysql\_id, zone\_id | OCI Notifications topic, alarms per server and for MySQL storage, Cloudflare notification policies | topic\_id |
-| **storage** | `env`, `compartment_id`, `region`, `buckets` (name, serves, versioning, previous\_version\_days), `abort_multipart_days`, `alarm_topic_id`, `storage_alarm_gb`, `tags` | Private OCI Object Storage buckets for app files, their lifecycle rules and one storage alarm for the compartment. No user or key: those are bootstrap's (spec 007) | `bucket_names`, `namespace`, `s3_endpoint`, `alarm_id`, `settings` |
+The guide's planned **pages** module is not built yet (spec 008 PR 2b). The planned single **monitoring** module was split: alarms live in **server**, **mysql** and **storage**; Cloudflare notifications in **tunnel**; topics in **alert-topic**; outside checks in **uptime-monitor** and **heartbeat**.
 
-The eighth module, **tunnel**, takes `account_id`, `zone_id` and a list of hostnames with the local service each one points to (for example `appliedintelligent.com` to `http://localhost:80`, where Caddy listens). It creates the Cloudflare Tunnel, its routing config and a proxied DNS record per hostname, and outputs the tunnel tokens as sensitive values. It makes one tunnel per server (app, workers, and dev, and uat while it exists), the SSH hostnames (ssh-app, ssh-workers, ssh-dev, ssh-uat), Grafana's hostname, T3 Code's hostname (code.appliedintelligent.com), and the Cloudflare Access applications and policies in front of them: your email for people, a service token for CI. Domain registration settings (auto-renew, lock, privacy) are verified, not written: `cloudflare_registrar_domain` existed only in Cloudflare provider v4, and v5 has no registrar resource, so the **domains** module reads them from the Registrar API and fails the plan on a mismatch (spec 002, exception E1).
+**MySQL notes**
 
-**MySQL module notes**
+- Main database for apps, Keycloak and Kill Bill, prod and staging. Free systems are standalone, fixed shape `MySQL.Free`, 50 GB that cannot grow ([Oracle](https://docs.oracle.com/en-us/iaas/mysql-database/doc/creating-always-free-db-system.html)).
+- `ignore_changes = [mysql_version, configuration_id, admin_password, availability_domain]`. Never set `mysql_version` ([it forces recreation](https://blogs.oracle.com/mysql/?p=3384)); never change the admin password in Terraform (runbook `mysql-admin-rotate`). Maintenance `sun 05:00` UTC.
+- Oracle refuses a backup policy on an Always Free system, so terra sets none (#42); pons dumps to R2 nightly.
+- At 10.10.2.20 in the data subnet; reachable on 3306 only from `db-client` members (`app`, `workers`). Proved: both prod servers get MySQL's greeting, uat does not.
+- terra creates only the admin password; pons creates every database and user.
 
-- The main database for apps, Keycloak and Kill Bill, prod and staging, each with its own database and user. Free systems are standalone only (no high availability) and use fixed shape `MySQL.Free` and 50 GB storage, [per Oracle's Always Free guide](https://docs.oracle.com/en-us/iaas/mysql-database/doc/creating-always-free-db-system.html).
-- Free storage cannot grow. To grow, change it to a paid shape (it then becomes a charged system whose storage can be increased) or restore a backup into a bigger paid system.
-- Do not set `mysql_version`. Oracle upgrades free systems automatically, and a changed version in Terraform [forces the DB system to be recreated](https://blogs.oracle.com/mysql/?p=3384). The module has `lifecycle { ignore_changes = [mysql_version, configuration_id, admin_password, availability_domain] }`: the provider cannot update the admin password or the availability domain in place either (spec 006 research R4, R7). Upgrades run in the weekly maintenance window, `sun 05:00` UTC by default (06:00 in Lagos, Saturday night in the US).
-- The admin password is generated by terra and kept only in the prod vault as `pons-mysql-admin` (and in state). Rotation replaces the generated password, which writes a new secret version, then pons changes it inside MySQL (`docs/runbook.md#mysql-admin-rotate`).
-- Place it in the data subnet with only the `mysql` NSG (port 3306 from `app` and `workers`).
-- Automatic backups keep only 1 day, so pons also dumps it to R2 every night.
-- terra creates only the admin user. pons creates every database and user.
+**Storage notes**
 
-**Storage module notes**
+- App files go to OCI Object Storage over the S3-compatible API, through the service gateway. Backups go to R2, another company.
+- `ai-media-prod` is versioned, previous versions deleted after 30 days; `ai-media-staging` is unversioned; both abandon unfinished uploads after 7 days. Alarm `prod-media-storage` at 15 GiB.
+- The S3 keys are bootstrap's, one per environment, each confined to its bucket; the prod key cannot delete previous versions.
+- R2: `ai-backups-prod` expires after 30 days and is locked for 30 days (so backup names must be unique); `ai-backups-staging` expires after 7 days. Cloudflare has no R2 usage alert on this plan, so `drift.yml` checks usage against 8 GB (`scripts/r2-usage.sh`).
 
-- App files (uploads, media, exports, files the agents and media jobs work on) go to OCI Object Storage, never to a server's disk, so any server can handle any request. Backups stay on Cloudflare R2, with a different company from the servers.
-- Two private buckets, `ai-media-prod` and `ai-media-staging`, so staging can never touch prod files. Prod keeps previous versions for 30 days, then a lifecycle rule removes them; staging keeps none. Both abandon uploads left unfinished for 7 days (spec 007).
-- Apps use the S3-compatible API (`https://<namespace>.compat.objectstorage.<region>.oraclecloud.com`), so the same code works with R2 or any S3 store later.
-- Access is one Customer Secret Key per environment, on the bootstrap users `app-storage-prod` and `app-storage-staging`, each confined to its own bucket. The prod key cannot delete previous versions, so a stolen key cannot erase the history. The keys are not outputs: bootstrap stores them in the prod vault as `pons-media-prod-s3` and `pons-media-staging-s3`, and pons reads them with its own credential.
-- Servers reach the buckets through the VCN's service gateway, not the NAT gateway.
-- A Cloudflare download cache (a `media.appliedintelligent.com` route) is deferred until there is a measured need; apps hand out time-limited signed links made with their key.
-- The free allowance is 20 GiB shared with the Terraform state (a few megabytes, with its own alarms). The `prod-media-storage` alarm warns at 15 GiB, summing every bucket in `ai/prod` (runbook `media-storage`).
+**Server notes**
 
-**Server module notes**
-
-```hcl
-resource "oci_core_instance" "this" {
-  availability_domain = var.availability_domain
-  compartment_id      = var.compartment_id
-  display_name        = "${var.env}-${var.name}"
-  shape               = "VM.Standard.A1.Flex"  # every server: prod, dev and uat
-
-  shape_config {
-    ocpus         = var.ocpus
-    memory_in_gbs = var.memory_gb
-  }
-
-  source_details {
-    source_type             = "image"
-    source_id               = data.oci_core_images.ubuntu_arm.images[0].id
-    boot_volume_size_in_gbs = var.boot_gb
-  }
-
-  create_vnic_details {
-    subnet_id        = var.subnet_id
-    nsg_ids          = var.nsg_ids
-    assign_public_ip = false
-  }
-
-  metadata = {
-    ssh_authorized_keys = var.ssh_public_key
-    user_data           = base64encode(local.cloud_init)
-  }
-
-  freeform_tags = { env = var.env, role = var.role, managed_by = "terra" }
-
-  lifecycle {
-    ignore_changes = [
-      source_details[0].source_id,      # a new image release never replaces a server
-      metadata["user_data"],            # boot data runs once
-      metadata["ssh_authorized_keys"],  # keys change through pons, not by replacing the server
-      availability_domain,              # a server made by a capacity retry stays where it is
-    ]
-    # prevent_destroy cannot read a variable; see the note below
-  }
-}
-```
-
-- `ignore_changes` on the image stops a new Ubuntu image release from replacing a running server. OS updates are pons's job.
-- No server gets a public IP. DNS points at the Cloudflare Tunnel, not at an address, so a rebuilt server needs no DNS change.
-- Terraform cannot put `prevent_destroy` behind a variable. Protect prod by requiring approval on apply and by reviewing any plan that says "destroy".
+- Instances ignore `source_details[0].source_id`, `metadata["user_data"]`, `metadata["ssh_authorized_keys"]` and `availability_domain`: a new image, boot script or key never replaces a server, and a server made by a capacity retry stays where it is.
+- Boot volumes are 50 GB, OCI's minimum (47 GB was refused). Disks cannot shrink; making one smaller means replacing the server (runbook `server-replace`, done for `workers` in #63).
+- First boot: the boot script reads the tunnel token with the instance's own identity into a root-only env file and starts `cloudflared`; package installs retry so a brief DNS failure cannot leave a server without its tunnel (#45). The script must not run from `/run` (mounted `noexec`; #30).
+- `prevent_destroy` cannot read a variable: prod is protected by the `allow-destroy` label guard in `plan.yml` and the owner's dispatch of `apply.yml`.
 
 ## Networking and security
 
-No server has a public IP address, and no server accepts connections from the internet. Web traffic reaches the app server through a Cloudflare Tunnel, which the server opens outward to Cloudflare. Admin SSH, deploys and Grafana go through the same tunnels, behind Cloudflare Access. Servers reach the internet only outward, through the NAT gateway, for OS updates and image pulls.
-
-NAT gateways are not available to accounts that only use Always Free resources ([Oracle community thread](https://community.oracle.com/CustomerConnect/discussion/616587/allow-using-nat-service-gateways-instead-of-ephemeral-public-ips-in-always-free-tier)), so this design needs the Pay As You Go upgrade, which is already in the plan.
+No server has a public IP and no rule anywhere accepts traffic from the internet. Web traffic reaches the servers through Cloudflare Tunnels that the servers open outward. Admin SSH, CI deploys, Grafana, T3 Code and VS Code go through the same tunnels, behind Cloudflare Access. Servers reach the internet only outward through a NAT gateway, and Oracle services through the service gateway. NAT gateways need Pay As You Go ([Oracle community](https://community.oracle.com/CustomerConnect/discussion/616587/allow-using-nat-service-gateways-instead-of-ephemeral-public-ips-in-always-free-tier)).
 
 &#91;embedded content: prod and UAT networks · who can reach what\]
-
-Visitors reach the app server only through the Tunnel; you and GitHub Actions reach a server's SSH only through Cloudflare Access. The databases accept connections only from the app and workers servers. The UAT network is separate and exists only during a test.
 
 **Address plan**
 
 | Network | CIDR | Holds |
 | --- | --- | --- |
-| prod VCN | 10.10.0.0/16 | All production servers; one NAT gateway for outbound traffic |
-| prod app subnet (private) | 10.10.1.0/24 | `app` server |
-| prod data subnet (private) | 10.10.2.0/24 | `workers`, MySQL HeatWave |
-| uat VCN | 10.20.0.0/16 | The throwaway UAT server; outbound through its own NAT gateway (the NAT limit is raised to 3, spec 005) |
-| uat subnet (private) | 10.20.1.0/24 | `uat` server |
-| dev VCN, one private subnet | 10.30.0.0/16, subnet 10.30.1.0/24 | dev server; its own NAT gateway (one per VCN works, settled 2026-12-08); no peering to prod |
+| prod VCN | 10.10.0.0/16 | NAT gateway, service gateway, `prodbastion` |
+| prod app subnet | 10.10.1.0/24 | `app` |
+| prod data subnet | 10.10.2.0/24 | `workers` (10.10.2.148), MySQL (10.10.2.20) |
+| uat VCN / subnet | 10.20.0.0/16 / 10.20.1.0/24 | `uat-uat` while a test runs; its own NAT gateway |
+| dev VCN / subnet | 10.30.0.0/16 / 10.30.1.0/24 | `dev-dev`; its own NAT gateway; no peering, no route to MySQL or prod |
+
+**NAT gateways.** The limit reads `nat-gateway-count = 1` per region, but in practice it is one per VCN: uat got its own on 2026-12-08 and dev on 2026-12-11, with no limit increase (the console refused the increase request). The earlier "hub NAT" idea is impossible in OCI (spec 003 research R1).
 
 **Network security groups**
 
 | NSG | Inbound | From |
 | --- | --- | --- |
-| `internal` | All TCP | Servers in the same VCN |
-| `mysql` | TCP 3306 | `app` and `workers` NSG members only |
-| (none) | Nothing | The internet: no rule anywhere allows inbound traffic from outside the VCN |
+| `internal` | All TCP | Servers in the same VCN; SSH only from the bastion's private address |
+| `db-client` | (membership only) | Marks servers allowed to reach MySQL |
+| `mysql` | TCP 3306 | `db-client` members only |
+| default security list | Nothing | Emptied by terra |
 
-There is no `web` or `ssh` rule. The tunnels are outbound connections, and SSH travels inside them, so nothing needs an open inbound port.
+**SSH and deploys.** `ssh-app`, `ssh-workers`, `ssh-dev` and `ssh-uat` are SSH routes in each server's tunnel behind Access. People log in with `cloudflared access ssh` and an email code; CI uses a service token (`pons-access-ci`, or `uat-ci` for uat). A request without a login is redirected to the Access login page, never to the origin (proved). Cloudflare Zero Trust is [free under 50 users](https://www.cloudflare.com/plans/sase-zero-trust.md).
 
-**Cloudflare Tunnel.** A small program, `cloudflared`, runs on the app server and keeps an outbound connection open to Cloudflare. Cloudflare sends visitor requests down that connection to Caddy. [Cloudflare's docs](https://developers.cloudflare.com/tunnel/concepts/) describe it the same way: the connection starts inside your network, so the server needs no public IP or open inbound port. Tunnels are [free for any organisation](https://www.cloudflare.com/en-gb/products/tunnel). terra creates the tunnel, its public hostnames (`appliedintelligent.com`, `staging.appliedintelligent.com`, app subdomains) and their DNS records; pons installs `cloudflared` with the tunnel token. Run two `cloudflared` copies (on `app` and `workers`) if you want the site to survive one server restarting.
+**Break-glass access.** OCI Bastion is enabled with no sessions; its allow-list holds a documentation address until an incident, when the owner widens it to their own /32 by PR (runbook `bastion-break-glass`).
 
-**How updates reach the servers.** There is no jump server, bastion or VPN to run. Each server's Cloudflare Tunnel also carries SSH: terra publishes `ssh-app.appliedintelligent.com` and `ssh-workers.appliedintelligent.com` as SSH routes in the tunnels, with Cloudflare Access in front. From your laptop you run `ssh` with `cloudflared access ssh` as the proxy command and log in once in the browser (your email, a one-time code or GitHub). GitHub Actions does the same with a Cloudflare Access service token, so pons's Ansible reaches the servers with no open port. Cloudflare Zero Trust is [free for teams under 50 users](https://www.cloudflare.com/plans/sase-zero-trust.md). Servers fetch their own OS updates and Docker images outward through the NAT gateway.
-
-**Break-glass access.** If Cloudflare itself is down, use the OCI Bastion service: free, time-limited SSH sessions into the private subnets from a laptop. terra enables it but creates no sessions. The bastion's allow-list holds a documentation address until an incident; the owner widens it to their own /32 by PR, and the `internal` NSG allows SSH only from the bastion's private address (runbook `bastion-break-glass`). (Tailscale was considered and dropped: its free plan is for non-commercial use only.)
-
-**First boot.** cloud-init does one thing: installs `cloudflared` and starts it with that server's tunnel token. terra stores the token only in the environment's vault (`server-<role>-tunnel-token`); the boot data carries just the secret's id, and the server reads the token with its own instance identity into a root-only env file that `cloudflared` loads (spec 004 research R5). The server's tunnel comes up within a minute, so even the very first deploy needs no open port. After that, pons owns `cloudflared` upgrades.
-
-**Hardening done by terra**
-
-- No public IPs on any server, including the UAT server (`assign_public_ip = false`).
-- No inbound rule from the internet in any NSG or security list.
-- Instance metadata service v1 disabled (`instance_options { are_legacy_imds_endpoints_disabled = true }`).
-- Boot volumes encrypted with Oracle-managed keys (the default).
-- Separate compartments for prod and UAT, so a UAT policy mistake cannot reach prod resources.
+**Hardening done by terra:** `assign_public_ip = false` everywhere; no inbound internet rule (also enforced by repo trivy checks); `are_legacy_imds_endpoints_disabled = true`; Oracle-managed encryption on boot volumes; separate compartments for prod, uat and dev; each server can read only its own tunnel token.
 
 ## Capacity rules
 
-terra refuses a plan that would leave the free allowance, so a typo in `servers` cannot quietly create a bill.
-
-**The limits to enforce**
-
 | Limit | Value | Source |
 | --- | --- | --- |
-| Arm cores across all A1 servers | `free_ocpus` variable: 2 by default, 4 once the first Pay As You Go invoice confirms it is free | OCI Always Free (see environments note) |
-| Arm memory across all A1 servers | `free_memory_gb`: 12 by default, 24 if confirmed | OCI Always Free |
-| Number of servers | 4 at most | Each boot volume is at least 50 GB, [so up to four instances fit](https://docs.oracle.com/en-us/iaas/Content/FreeTier/resourceref.htm) |
-| Block storage (boot plus block volumes) | 200 GB total | OCI Always Free |
-| MySQL HeatWave free systems | 1 per tenancy, home region, 50 GB fixed storage | OCI Always Free |
-| Object Storage | 20 GB total (media buckets plus Terraform state) | OCI Always Free |
+| Arm cores across all A1 servers | 4 free (owner's ruling 2026-12-08); prod's guard `free_ocpus` stays at 2 | OCI Always Free |
+| Arm memory | 24 GB free; prod's guard `free_memory_gb` stays at 12 | OCI Always Free |
+| Block storage | 200 GB (`free_storage_gb`) | OCI Always Free |
+| MySQL HeatWave | 1 free system, 50 GB fixed | OCI Always Free |
+| Object Storage | 20 GB (media plus state) | OCI Always Free |
 
-**Every server uses the A1 shape, and the free hours are shared.** Oracle counts free A1 hours across the whole tenancy, not per server. Beyond the free amount, A1 costs [$0.01 per OCPU-hour and $0.0015 per GB-hour](https://www.oracle.com/il/cloud/compute/arm/). The free allowance is 4 cores, 24 GB and 200 GB (owner's ruling, 2026-12-08): `app`, `workers`, `dev` and a UAT run together use exactly 4 cores and 24 GB, so `dev` costs nothing (spec 010). It is stopped by default anyway, so it never holds the allowance's headroom while unused. Because each stack's check can only see its own servers, the tenancy budget alert is the real guard.
+| Server | Size | Boot volume | Cost |
+| --- | --- | --- | --- |
+| `app` | 1 core, 6 GB | 50 GB | free |
+| `workers` | 1 core, 6 GB | 50 GB | free |
+| `dev` (stopped by default) | 1 core, 6 GB | 50 GB | free |
+| `uat` (temporary) | 1 core, 6 GB | 50 GB | free |
+| MySQL | `MySQL.Free` | 50 GB | free |
+| **Total** | 4 cores, 24 GB | 200 GB | **0 USD** |
 
-**Server sizes.** Every server uses shape `VM.Standard.A1.Flex` (Ampere Arm) with Ubuntu 24.04 aarch64. Cores and memory come in whole steps and can be changed later with a reboot; boot volumes can grow but never shrink.
+All four servers together fill the free allowance exactly, so uat and dev cost nothing. Any growth now costs money: no server disk above 50 GB without the owner reopening that decision.
 
-| Server | Shape | Size | Boot volume | Cost today (2 cores, 12 GB free) | Cost if 4 cores, 24 GB is confirmed |
-| --- | --- | --- | --- | --- | --- |
-| `app` (apps prod + staging, Caddy, Keycloak, Kill Bill, cloudflared) | A1 | 1 core, 6 GB | 50 GB | free | free |
-| `workers` (agents, jobs, PostgreSQL for AI, monitoring) | A1 | 1 core, 6 GB | 50 GB (100 GB until 2026-12-10) | free | free |
-| `dev` (T3 Code, VS Code in the browser, coding agents) | A1 | 1 core, 6 GB | 50 GB | free within the 4-core/24 GB allowance (spec 010); stopped by default | free |
-| `uat` (temporary) | A1 | 1 core, 6 GB | 50 GB | free within the 4-core/24 GB allowance (spec 005) | free |
-| MySQL HeatWave (managed, main database) | managed | 8 GB memory, 50 GB storage | n/a | free | free |
-| **A1 total** |  | 3 cores, 18 GB (4 cores, 24 GB while UAT runs) | 150 of 200 GB (200 while UAT runs) |  |  |
+**Enforced in code.** Prod's `servers` variable has `validation` blocks (not a `check`, which only warns) that fail the plan when totals exceed `free_ocpus`, `free_memory_gb` or `free_storage_gb`, or a server is not a whole 1 to 4 cores, at least 50 GB, and so on. Each stack sees only its own servers, so the tenancy budget (alert at any spend over 1 USD) is the real guard.
 
-Prod stays at 1 core and 6 GB per server so the always-on prod servers fit the free allowance under any reading of Oracle's limits. While `uat` exists, disks total 241 GB; the extra 41 GB for a few hours costs a fraction of a cent.
-
-Moving the main database to the free managed MySQL removes the `db` server, so the free allowance is split between `app` and `workers` from day one, and all of it goes to prod. PostgreSQL with pgvector, used only for AI data (embeddings and agent memory), runs on `workers` beside the agents that use it, with a memory limit of about 1 GB; `workers` first had a 100 GB disk to hold it; since 2026-12-10 every server, `workers` included, is at OCI's 50 GB minimum, so `app`, `workers`, `dev` and a UAT run fill the free 200 GB of block storage exactly. At 1 core and 6 GB each, both servers are tight; they move to 2 cores and 12 GB each as soon as 4 cores and 24 GB is confirmed free.
-
-**Enforce it in code** (in `stacks/prod/main.tf`):
-
-```hcl
-locals {
-  total_ocpus  = sum([for s in var.servers : s.ocpus])
-  total_memory = sum([for s in var.servers : s.memory_gb])
-  total_boot   = sum([for s in var.servers : s.boot_gb])
-}
-
-check "free_tier" {
-  assert {
-    condition     = local.total_ocpus <= var.free_ocpus - var.uat_reserve_ocpus
-    error_message = "Servers use ${local.total_ocpus} OCPUs; the free limit leaves ${var.free_ocpus - var.uat_reserve_ocpus}."
-  }
-}
-```
-
-A `check` block only warns. For a hard stop, put the same condition in a `precondition` inside the server module call, or as a `validation` on the `servers` variable that compares against the limit variables. Use the hard stop for prod.
-
-**Out-of-capacity errors**
-
-OCI often answers "Out of host capacity" for Arm in busy regions. Handle it like this:
-
-- The server module takes an availability domain; the stack picks it from the sorted list with `availability_domain_offset` (default 0). Only the retry step sets the offset.
-- For prod, `apply.yml` runs `scripts/capacity-retry.sh`: up to 3 attempts, 10 minutes apart, only when the error contains "Out of host capacity". Each retry re-plans with the next offset and applies only if the new plan stays inside the reviewed counts (runbook `capacity-retry`).
-- Pay As You Go accounts tend to get capacity more easily; this is another reason to upgrade.
-- Create the prod servers once and keep them. Resizing an A1 instance's cores and memory works in place and is far less likely to hit capacity limits than creating a new one.
+**Out of capacity.** For prod (and dev), `apply.yml` runs `scripts/capacity-retry.sh`: up to 3 attempts, 10 minutes apart, only on "Out of host capacity", each re-planning in the next availability domain and applying only inside the reviewed counts (runbook `capacity-retry`).
 
 ## Handover to pons
 
-pons finds servers by their tags, not by reading terra's state, so the two repos never share files or credentials beyond a read-only OCI key.
+pons finds servers by tags, not by reading terra's state.
 
-**Tags on every resource**
+| Tag | Values |
+| --- | --- |
+| `env` | `prod`, `uat`, `dev` |
+| `role` | `app`, `workers`, `uat`, `dev` |
+| `stack` | `global`, `prod`, `uat`, `dev` |
+| `managed_by` | `terra` |
 
-| Tag | Values | Used by |
+pons uses the `oracle.oci.oci` dynamic inventory filtered on `managed_by == "terra"` and grouped by `env` and `role`.
+
+**Outputs**
+
+| Output | Stack | Consumed by |
 | --- | --- | --- |
-| `env` | `prod`, `uat` | pons inventory groups, cost reports |
-| `role` | `app`, `workers`, `uat` | pons inventory groups (which playbooks run where) |
-| `managed_by` | `terra` | Spotting resources created by hand |
-| `stack` | `global`, `prod`, `uat` | Tracing a resource back to its state file |
+| `server_private_ips`, `server_ids`, `hostnames` | prod | pons group vars |
+| `tunnel_token_secret_ids` | prod, dev | the server itself at first boot; pons after a rotation |
+| `access_ci_client_id`, `access_ci_secret_id` | prod | pons reads the CI Access token (`pons-access-ci`) |
+| `mysql_endpoint`, `mysql_admin_secret_id`, `mysql_id` | prod | pons: apps, Keycloak, Kill Bill, `mysqld_exporter`; admin password from `pons-mysql-admin` |
+| `media_buckets`, `media_s3_endpoint`, `object_storage_namespace` | prod | pons app config; keys from `pons-media-prod-s3`, `pons-media-staging-s3` |
+| `monitoring_heartbeat_secret_id` | prod | pons points Alertmanager's watchdog at `pons-betterstack-heartbeat` |
+| `r2_buckets`, `r2_endpoint` | global | pons backup jobs; keys from `pons-r2-backup-prod`, `pons-r2-backup-staging` |
+| `ssh_hostnames`, `code_hostname`, `vscode_hostname`, `inventory_tags` | dev | pons `dev` role |
+| `ssh_hostname`, `private_ips`, `tags`, `access_secret_id`, `commit` | uat | written to the `uat.yml` run summary as the handover |
 
-**Inventory.** pons uses Ansible's OCI dynamic inventory plugin (`oracle.oci.oci`), filtered on `freeform_tags.managed_by == "terra"` and grouped by `env` and `role`. A new server added to `servers` in terra shows up in pons on the next run with no extra step. pons uses a separate OCI user with read-only `inspect`/`read` permissions on instances.
-
-**Outputs terra publishes** (for people and for pons variables):
-
-| Output | Example | Consumed by |
-| --- | --- | --- |
-| `tunnel_token_secret_ids` | `{ app = "ocid1.vaultsecret…" }` | The server itself, at first boot (pons re-reads it after a rotation) |
-| `access_ci_client_id`, `access_ci_secret_id` | `…access`, `ocid1.vaultsecret…` | pons reads the CI Access token from the vault (`pons-access-ci`) |
-| `server_private_ips` | `{ app = "10.10.1.10", workers = "10.10.2.10" }` | pons group vars (database host for apps) |
-| `r2_buckets` | `ai-backups-prod`, `ai-backups-staging` | pons backup jobs |
-| `pages_projects` | `site`, `blog-1`, `blog-2` | fabrica deploy workflows |
-| `mysql_endpoint`, `mysql_admin_secret_id`, `mysql_id` | `{ host = "10.10.2.20", port = 3306 }`, `ocid1.vaultsecret…`, `ocid1.mysqldbsystem…` | pons group vars for apps, Keycloak and Kill Bill; pons reads the admin credential from the vault (`pons-mysql-admin`) with its own key; `mysqld_exporter` |
-| `media_buckets`, `media_s3_endpoint`, `object_storage_namespace` | `{ prod = "ai-media-prod", staging = "ai-media-staging" }`, `https://<ns>.compat.objectstorage.<region>.oraclecloud.com`, `<ns>` | pons app config per Compose project; the S3 keys come from the vault (`pons-media-prod-s3`, `pons-media-staging-s3`), never from an output |
-| `monitoring_heartbeat_secret_id` | `ocid1.vaultsecret…` | pons reads the heartbeat address from the vault (`pons-betterstack-heartbeat`) and points Alertmanager's watchdog at it (spec 009) |
-
-The apply workflow writes these to the job summary. Copy changed values into pons GitHub variables when they change, which is rare.
-
-**Secrets.** terra never creates app secrets. It handles five secrets: the Better Stack heartbeat address (created by terra, stored only in the prod vault as `pons-betterstack-heartbeat`, read by pons; spec 009), the S3-compatible keys for the media buckets (created by bootstrap, one per environment, stored only in the prod vault as `pons-media-prod-s3` and `pons-media-staging-s3`, read by pons; spec 007), the MySQL admin password (generated by terra, stored only in the prod vault as `pons-mysql-admin`, read by pons; spec 006), the Cloudflare Tunnel tokens (created by terra, stored only in the environment's vault and read by the server itself) and the Cloudflare Access service token for CI (created by terra, stored only in the vault as `pons-access-ci`, read by pons). None is an output. It still ends up in state, which is why the state bucket is private and versioned and only the CI user and you can read it. The R2 backup keys are made by bootstrap, one Cloudflare token per bucket with object rights only, and stored only in the prod vault as `pons-r2-backup-prod` and `pons-r2-backup-staging` for pons (spec 008). Prod backups are locked for their 30 days, so even a leaked key cannot delete them. R2 usage is checked weekly by the drift run against 8 GB, because Cloudflare has no R2 usage alert on this plan. The Pages site-deploy token is a bootstrap sensitive output that the owner copies into fabrica's CI secrets.
+No output carries a credential; `scripts/tests/heartbeat-address.test.sh` fails if one does. Changing an output pons depends on needs a linked pons change.
 
 ## Monitoring
 
-Monitoring is self-hosted Prometheus, Grafana and Loki, run on `workers` and installed by pons. terra's part is small: the alarms the cloud providers raise themselves, and one outside check that notices when the monitoring stack itself is down.
+Prometheus, Grafana, Loki, Alertmanager and Alloy run on `workers`, installed by pons. terra's part:
 
-| Piece | Repo | What it is |
+| Piece | What it is | State |
 | --- | --- | --- |
-| Prometheus, Alertmanager, Loki, Grafana | pons | Containers on `workers`, data on its 50 GB disk |
-| Grafana Alloy on every server | pons | Collects host and container metrics for Prometheus and ships logs to Loki ([Promtail reached end of life on 2 March 2026](https://grafana.com/docs/alloy/latest/set-up/migrate/from-promtail/), so Alloy replaces it) |
-| Exporters | pons | `mysqld_exporter` for the managed MySQL, `postgres_exporter` for the AI database, Caddy's own metrics |
-| Dashboards and alert rules | pons | Kept as files in pons and loaded by Grafana and Prometheus at start-up |
-| App metrics and traces | fabrica | Each app exposes `/metrics`; errors and traces later |
-| OCI alarms and a notification topic | terra | Server down, CPU or memory high (made by the `server` module for every server, to the `prod-alerts` topic), MySQL storage over 70%; email via an OCI Notifications topic |
-| Budget alert | terra | Already in the `global` stack |
-| Cloudflare notifications | terra | Tunnel disconnected, origin errors |
-| Outside uptime and heartbeat check | terra | Better Stack, free plan (10 monitors, 10 heartbeats, 3-minute checks, 1 status page), set up with its Terraform provider: uptime monitors for the public sites, a heartbeat that Alertmanager pings every minute, alerting after 5 minutes of silence (period 60 s plus grace 240 s), created paused until pons sends signals (spec `specs/009-monitoring-heartbeat`). The heartbeat address is stored only in the prod vault as `pons-betterstack-heartbeat` and read by pons; it is never an output. The status page is deferred until there are users |
+| Server alarms | `<env>-<role>-down` (CRITICAL), `-cpu`, `-memory` (WARNING) per server, to `prod-alerts`, `uat-alerts` or `dev-alerts` | Live; prod down alarm proved by stopping `workers` |
+| MySQL storage | Alarm at 70% | Live |
+| Media storage | `prod-media-storage` at 15 GiB | Live |
+| State stores | Growth alarms from bootstrap | Live |
+| Budget | 1 USD, 50%, 100%, forecast | Live |
+| Cloudflare | Tunnel health and Access token expiry notifications | Live; tunnel-down email proved |
+| R2 usage | Weekly check against 8 GB in `drift.yml` | Live |
+| Better Stack site monitors | Apex and staging | Created **paused** (`sites_monitored = false`) until the sites serve |
+| Better Stack heartbeat | Alertmanager signals every 60 s, alert after 5 minutes of silence | Created **paused**; switched on by spec 009 PR 3 |
 
-**Why an outside check is required.** A self-hosted stack cannot warn you when the server it runs on is down. Alertmanager fires a constant `Watchdog` alert to the outside service; silence from it is the alarm.
+Every alarm names its severity and its `docs/runbook.md` entry in the message body.
 
-**Access.** Grafana is published at `grafana.appliedintelligent.com` through the `workers` tunnel, behind Cloudflare Access: only the emails in the policy can reach it, and every request is checked by Cloudflare before it touches the server. Grafana keeps its own login as a second layer.
-
-**What one stack watches.** Prod and staging, labelled `env=prod` and `env=staging`. The UAT server gets the same OCI alarms as a prod server, sent to the low-priority `uat-alerts` topic (spec 005).
-
-**Memory limits on `workers`** (6 GB): Prometheus 512 MB, Loki 512 MB, Grafana 256 MB, Alertmanager 64 MB, PostgreSQL 1 GB, Alloy 128 MB; the rest is for agents and jobs. Retention: metrics 15 days, logs 7 days. These are starting limits to tune once real usage is visible.
-
-**terra additions:** a `monitoring` module with the OCI Notifications topic, one alarm per server, the MySQL storage alarm, and the Cloudflare notification policies. The internal NSG already lets Prometheus on `workers` reach the exporters on `app`.
+**dev alarms.** When `dev.yml` stops the dev server, it adds one suppression (about 89 days) on `dev-dev-down`, so a stopped dev does not page anyone; on start it removes it after a 10-minute grace.
 
 ## CI/CD
 
-Four GitHub Actions workflows. Nobody runs `terraform apply` against `global` or `prod` from a laptop once CI works.
-
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| `plan.yml` | Pull request touching `stacks/**` or `modules/**` | Detects which stacks changed; runs `fmt -check`, `validate`, `tflint`, `trivy config`, then `terraform plan` per changed stack; posts the plan as a PR comment; fails if the plan destroys anything in `prod` unless the PR has the label `allow-destroy` |
-| `apply.yml` | Push to `main` | Re-plans each changed stack and applies it inside the GitHub Environment `infra-prod` (required reviewer: you, wait timer optional). `global` before `prod` |
-| `uat.yml` | Manual (`workflow_dispatch`, "Use workflow from" the branch) with input `action: create` or `destroy` | Applies `stacks/uat` from that branch with the `terraform-uat` credential only; on create, lists the handover pons needs (SSH hostname, private IP, tags, compartment, Access token secret id) and sets the commit status `uat-tested`. Destroy uses the commit that created the uat |
-| `uat-reaper.yml` | Schedule, every hour | Destroys `stacks/uat` if any VCN or instance in `ai/uat` is more than 3 hours old by OCI's own creation time (the `created_at` tag is informative only: a branch could rewrite it), so a forgotten test never eats the free allowance |
+| `checks.yml` | Every push and PR | `fmt`, `validate`, `tflint`, `trivy`, `terraform-docs`, `terraform test` on every root and module, script tests; job `uat-required` keeps a server-level PR red until its commit is `uat-tested` |
+| `plan.yml` | PR (also on label changes) | Detects changed roots (`scripts/changed-roots.sh`), plans each with the read-only credential, posts the plan with import/add/change/destroy counts as a comment; fails a plan that destroys or replaces in prod, or an R2 store or Pages project in global, unless the PR has the `allow-destroy` label |
+| `apply.yml` | Manual, from `main`; inputs `root` (bootstrap, global, prod, dev), `reviewed_plan`, optional `replace` | Re-plans and applies only if the counts match exactly what the owner typed. Starting it is the approval (no reviewers on the free plan). Bootstrap applies in `identity-apply`, the rest in `everyday-apply`. Capacity retry for prod; stops a newly created dev server after its first boot |
+| `drift.yml` | Mondays 03:17 UTC | Plans global, prod and dev; a non-empty plan opens an issue; checks R2 usage |
+| `uat.yml` | Manual, from any branch; `create` or `destroy` | Applies `stacks/uat` from that branch with the `terraform-uat` credential; writes the pons handover; sets the commit status `uat-tested` |
+| `uat-reaper.yml` | Hourly at :17 | Destroys uat when any VCN or instance in `ai/uat` is over 3 hours old by OCI's creation time; succeeds quietly when there is no uat (#71) |
+| `dev.yml` | Manual `start`/`stop`; nightly 22:00 UTC stop | Runs `scripts/dev-power.sh` with the `dev-operator` credential |
+| `scope-proof.yml` | Manual | Proves each identity can do what it should and nothing more |
+| `lock-providers.yml` | Manual | Regenerates provider lock files for both platforms |
 
 **Infra change flow**
 
-1. Open a PR in terra (or a server-level PR in pons).
-2. Run `uat.yml` with `create` on that branch. terra builds the throwaway server and marks the commit `uat-tested` (the `uat-required` check marks a server-level PR red until then).
-3. pons runs its full playbook against the UAT server, using the handover in the run summary, then its smoke checks.
-4. Run `uat.yml` with `destroy` (or let the reaper do it).
-5. Merge. `apply.yml` waits for your approval, then applies to prod.
+1. Open a PR; `checks` and `plan` run.
+2. Server-level change (network, firewall, image, cloud-init, server module)? Run `uat.yml create` from the branch; pons runs its playbook and smoke checks on uat; run `destroy` (or let the reaper do it).
+3. Merge.
+4. Start `apply.yml` with the root and the counts from the PR's plan.
+5. Record the result in `docs/proofs/` when the spec asks for it.
 
-**Workflow details worth getting right**
-
-- Use `concurrency: terra-${{ stack }}` so two runs never touch the same stack at once (state locking is the second line of defence).
-- Save the plan file from the plan step and apply exactly that file in `apply.yml` only if you apply in the same run; otherwise re-plan on `main`. Re-planning is simpler and fine for a solo team.
-- Pass OCI credentials as `TF_VAR_*` and `OCI_*` environment variables from secrets; write the private key to a temp file with `0600` permissions and delete it at the end.
-- Use the `hashicorp/setup-terraform` action with the version read from `.terraform-version`.
-- Cache `.terraform/providers` keyed on the lock file to speed up runs.
-- Turn on branch protection for `main`: PR required, `plan.yml` must pass.
-
-**Drift check.** Add a weekly scheduled `plan` of `global` and `prod` that opens an issue if the plan is not empty. That catches changes made by hand in the OCI or Cloudflare dashboards.
+Workflow details: `concurrency: tfstate-<root>`; credentials written to temp files and deleted at the end; actions pinned by commit; `-lock-timeout=5m`; never `-auto-approve` on a laptop, `-lock=false` or `-target`.
 
 ## Conventions
 
-**Naming**
-
 | Thing | Pattern | Example |
 | --- | --- | --- |
-| OCI display names | `<env>-<role>` | `prod-app`, `prod-db`, `uat-app` |
-| Network pieces | `<env>-<kind>` (bastion: `<env>bastion`, letters and digits only) | `prod-vcn`, `prod-app`, `prod-nsg-internal`, `prodbastion` |
-| Terraform resource names | `this` for the single main resource in a module, otherwise a short noun | `oci_core_instance.this`, `oci_core_subnet.private` |
-| Variables and outputs | snake\_case, units in the name | `memory_gb`, `boot_gb`, `server_private_ips` |
-| R2 buckets | `ai-<purpose>-<env>` | `ai-backups-prod` |
-| Hostnames | `<role>.<subnet>.<env>.oraclevcn.com` (OCI's built-in VCN DNS; set the VCN and subnet DNS labels to match) | `db.private.prod.oraclevcn.com` |
+| Instances | `<env>-<role>` | `prod-app`, `prod-workers`, `uat-uat`, `dev-dev` |
+| Network pieces | `<env>-<kind>`; bastion `<env>bastion` | `prod-vcn`, `prod-app`, `prodbastion` |
+| Alarms | `<env>-<role>-<signal>` | `prod-workers-down` |
+| Vault secrets | `server-<role>-tunnel-token`, `pons-<what>` | `pons-mysql-admin` |
+| Buckets | `ai-<purpose>-<env>` | `ai-media-prod`, `ai-backups-staging` |
+| Hostnames | `<label>.appliedintelligent.com` | `ssh-app`, `grafana`, `code`, `vscode` |
+| Variables | snake_case, units in the name | `memory_gb`, `boot_gb` |
 
-**Code style**
-
-- `terraform fmt` on every commit (pre-commit hook).
-- Every variable has a `type` and a `description`; add a `validation` where a wrong value is costly (CIDRs, sizes, shapes).
-- No hard-coded OCIDs. Look them up with data sources (images, availability domains, the object storage namespace) or pass them as variables.
-- Modules never configure providers; stacks do.
-- Comments explain why, not what.
-
-**Checks run in pre-commit and CI**
-
-| Tool | Catches |
-| --- | --- |
-| `terraform fmt -check` and `terraform validate` | Formatting and syntax |
-| `tflint` | Unused variables, deprecated arguments, naming |
-| `trivy config` | Open security rules, public buckets, unencrypted volumes |
-| `terraform-docs` | Keeps each module README's inputs and outputs table current |
-
-**Commits and PRs**
-
-- One stack per PR where possible, so a plan comment is short enough to read properly.
-- PR title says what changes in the real world: "Add workers server (1 OCPU, 6 GB)", not "update tfvars".
-- Never edit state by hand. Use `terraform state mv` or `moved` blocks for refactors, and `import` blocks to adopt anything created in the dashboard.
+- Every variable has a type and description, with `validation` where a mistake is costly. No hard-coded OCIDs.
+- Modules never configure providers.
+- **Never use `terraform state` subcommands** (constitution): refactor with `moved`, adopt with `import`, drop with `removed` blocks.
+- Every new resource ships with its alerting and a runbook entry in the same change. Any change that can add spend states its monthly cost in the spec and PR.
+- PR titles say what changes in the real world and the spend: "Add the dev server (1 OCPU, 6 GB), stopped by default (no spend)". One stack per PR where possible.
 
 ## Build order
 
-Eight milestones, each ending with something you can see working. Tick them off as you go.
+Every milestone is built. Ticks mean the code is merged and applied.
 
-- [ ] **1. Accounts.** OCI tenancy in the chosen home region, upgraded to Pay As You Go; Cloudflare zone active; terra repo created with the layout above, `.terraform-version`, pre-commit and `.tflint.hcl`.
-
-  Done when: `pre-commit run --all-files` passes on the empty repo.
-- [ ] **2. Bootstrap.** `bootstrap/` creates the compartments, vaults, three state stores and every identity (spec 001); first run from the laptop, then state moved and CI with approval. `checks.yml`, `plan.yml` and `apply.yml` are wired up here.
-
-  Done when: the bucket exists and the CI user's key works with `oci os ns get`.
-- [ ] **3. Global stack.** The tenancy budget (20 USD, alerts from 1 USD), Cloudflare zone settings.
-
-  Done when: a PR shows a plan comment and merging applies after your approval.
-- [ ] **4. Network module and prod network.** VCN, subnets, gateways, NSGs.
-
-  Done when: the plan shows only network resources and the console shows the VCN.
-- [ ] **5. Server module and the `app` server.** Cloudflare Tunnel with routes for `appliedintelligent.com` and `staging.appliedintelligent.com`, capacity checks in place.
-
-  Done when: you can SSH in through Cloudflare Access and `curl` through Cloudflare reaches the server (a default Caddy page from pons, or a temporary `python3 -m http.server`).
-- [ ] **6. UAT stack and workflows.** `stacks/uat`, `uat.yml` and `uat-reaper.yml`.
-
-  Done when: you can create and destroy a UAT server from the Actions tab, and the reaper removes one you left running.
-- [ ] **7. Database pieces.** The MySQL HeatWave DB system in the data subnet, with deletion protection on (spec `specs/006-prod-mysql`), and the media buckets (spec `specs/007-prod-media-storage`).
-
-  Done when: from the app server you can reach MySQL on port 3306, and nothing outside the VCN can; `scripts/media-proof.sh` passes.
-- [ ] **8. Cloudflare extras.** R2 backup buckets with lifecycle rules and Pages projects for the company site and blogs.
-
-  Done when: a test file uploads to R2 and a hello-world page deploys to Pages on its custom domain.
-- [ ] **8b. Monitoring heartbeat.** An outside Better Stack heartbeat for Alertmanager, created paused and switched on once pons sends signals (spec `specs/009-monitoring-heartbeat`).
-
-  Done when: with the heartbeat on, stopping Alertmanager for over 5 minutes emails the owner, and it resolves when Alertmanager is back.
-- [ ] **9. Dev stack (when you want T3 Code).** `stacks/dev` (spec 010): its own network and NAT gateway, one A1 server stopped by default, tunnel and Access apps; the `dev` workflow starts and stops it, and stops it every night at 22:00 UTC; pons adds a `dev` role (Node, git, agent CLIs, T3 Code).
-
-  Done when: `code.appliedintelligent.com` opens T3 Code and `vscode.appliedintelligent.com` opens VS Code (code-server) after the Cloudflare login, and the dev server cannot reach MySQL or the prod servers.
-
-After milestone 5 you can start pons in parallel, since it only needs a reachable server. Create `workers` in milestone 5 alongside `app`: both are entries in the `servers` map.
+- [x] **1. Accounts.** OCI tenancy in `eu-frankfurt-1` on Pay As You Go; Cloudflare zone active; repo with `.terraform-version`, pre-commit and `.tflint.hcl`. Checks catch planted defects (proof 0000).
+- [x] **2. Bootstrap.** Compartments, vaults, three state stores, seven identities; laptop run, state moved, CI with approval; `checks`, `plan`, `apply`, `scope-proof` (spec 001).
+- [x] **3. Global stack.** Budget, zone and records adopted, always-HTTPS and TLS 1.2, weekly drift (spec 002).
+- [x] **4. Prod network** (spec 003).
+- [x] **5. Prod servers.** `app` and `workers`, tunnels, Access, alarms, capacity retry; SSH through Access proved (spec 004).
+- [x] **6. uat stack and workflows** (spec 005).
+- [x] **7. Database pieces.** MySQL (spec 006) and media buckets (spec 007); `media-proof.sh` passes.
+- [~] **8. Cloudflare extras.** R2 backup stores applied (spec 008 PR 2a); `backup-proof.sh` still to run. Pages waits for the domain decision (PR 2b).
+- [~] **8b. Monitoring heartbeat.** Applied paused (spec 009); switched on when pons sends signals.
+- [x] **9. Dev stack.** Applied, stopped by default, start/stop proved (spec 010); browser checks wait for pons's `dev` role.
 
 ## Risks and open questions
 
 | Risk | Effect | What we do |
 | --- | --- | --- |
-| Oracle changes the free allowance again | Servers suddenly cost money | Tenancy budget with alerts from 1 USD; capacity limits are variables; design fits 2 cores and 12 GB |
-| Oracle reclaims idle free instances | A server is stopped | Pay As You Go accounts are not subject to idle reclamation of Always Free instances in the same way; confirm after upgrading |
-| No Arm capacity in the home region | New servers or UAT fail to create | Keep prod servers; resize in place; retry across availability domains |
-| A plan destroys a prod server | Data loss | Destroy guard in `plan.yml`, approval on apply, nightly backups to R2 |
-| One shared database server fails | All apps down | Nightly dumps to R2; a tested restore procedure in pons; boot volume backups (5 free) |
-| State bucket deleted or corrupted | terra cannot plan | Bucket versioning; only CI user and you have access |
-| MySQL auto-upgrade breaks an app, Keycloak or Kill Bill | Login, billing or an app down | Set the maintenance window; read release notes; staging shares the same server, so it sees the upgrade at the same time, which makes nightly R2 dumps essential |
-| The free MySQL's 50 GB fills up | Writes fail | Storage alarm at 70%; move to a paid shape before it fills |
+| Oracle changes the free allowance | Servers cost money | Budget alert from 1 USD; prod's guard still assumes 2 cores and 12 GB |
+| No Arm capacity in the region | New servers or uat fail to create | Keep prod servers; resize in place; capacity retry across availability domains |
+| A plan destroys a prod server | Data loss | `allow-destroy` guard, reviewed counts on apply, nightly backups to R2 |
+| State store deleted or corrupted | terra cannot plan | Versioning; only CI identities and the owner can write; runbook `state-restore` |
+| MySQL auto-upgrade breaks an app | Login, billing or an app down | Sunday maintenance window; nightly R2 dumps (runbook `mysql-maintenance`) |
+| The free MySQL's 50 GB fills | Writes fail | Alarm at 70%; move to a paid shape before it fills |
+| The free 200 GB block storage is full | Any new disk costs money | All four servers at 50 GB; growth needs the owner's decision |
+| A forgotten uat or a running dev | Uses the allowance | Reaper after 3 hours; nightly dev stop |
 
-**Open questions**
+**Settled since the first draft**
 
-- Which home region? It decides latency for users and Arm capacity, and cannot change later.
-- Is 4 cores and 24 GB free on Pay As You Go? Decide after the first invoice; until then `free_ocpus = 2`.
-- Should your laptop also use the Cloudflare WARP client (direct access to private IPs) instead of per-host SSH hostnames?
-- When the free MySQL's fixed 50 GB fills up: move to a paid MySQL shape, where storage can grow, or first move staging's databases off it?
-- Should Cloudflare R2 and Pages be managed by terra, or created by hand once? terra is assumed, but the v5 Pages resource has had drift bugs; keep Pages in a separate module so it can be dropped if it misbehaves.
+- Home region: `eu-frankfurt-1`.
+- 4 cores and 24 GB is treated as free (owner's ruling 2026-12-08); uat and dev cost 0 USD.
+- One NAT gateway per VCN works; no limit increase needed.
+- R2 is managed by terra. The domain stays at Spaceship.
+- Approval is the owner's dispatch of `apply.yml`, because the free GitHub plan has no reviewers.
+
+**Still open**
+
+- The site and blog domains, which unblock Pages (spec 008 PR 2b) and the site monitors.
+- When the free MySQL fills: a paid shape, or move staging's databases off it first?
+- Whether to use the Cloudflare WARP client instead of per-host SSH hostnames.
 
 ## Sources
 
