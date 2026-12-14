@@ -131,8 +131,8 @@ real resources; an agent never runs them. Every apply and uat run needs the owne
 ## Phase 8: Delivery of PR 2 and live proof
 
 - [X] T028 [P] Update `CLAUDE.md` "Current state" with spec 011 and its open owner and pons steps
-- [ ] T029 [P] Update the pons identity row, the access-token text and the specs table in `terra Infrastructure Repository Build Guide.md`, and ship it in PR 2. The owner's pending edits to that file go first, in their own pull request; ask the owner before committing them
-- [ ] T030 Run `pre-commit run --all-files` and `scripts/run-tests.sh`; open PR 2 "Give uat and dev their own pons login key (no spend)" with cost 0 USD and the server-level box; check the `dev` plan shows no changes, and stop if it does not
+- [X] T029 [P] Update the pons identity row, the access-token text and the specs table in `terra Infrastructure Repository Build Guide.md`, and ship it in PR 2. The owner's pending edits to that file go first, in their own pull request; ask the owner before committing them
+- [X] T030 Run `pre-commit run --all-files` and `scripts/run-tests.sh`; open PR 2 "Give uat and dev their own pons login key (no spend)" with cost 0 USD and the server-level box; check the `dev` plan shows no changes, and stop if it does not
 - [ ] T031 [US3] (owner) Run `uat` create from the PR 2 branch, do the three login checks, run `uat` destroy; record in `docs/proofs/0011-split-pons-credentials.md` (quickstart step 5; SC-004)
 - [ ] T032 (owner) Merge PR 2 with `checks` and `uat-tested` green; start `drift.yml` from `main` and record that prod and dev are clean in `docs/proofs/0011-split-pons-credentials.md` (SC-006)
 - [ ] T033 [US1] (owner) Prove `app` and `workers` refuse the new key and their login gates refuse the uat and dev tokens, and that their accepted keys equal T004; record in `docs/proofs/0011-split-pons-credentials.md` (quickstart step 6; SC-005)
