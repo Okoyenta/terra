@@ -7,21 +7,23 @@ address are left out. Empty cells are still to be done.
 
 | # | Root | Expected (add / change / destroy) | Run | Result |
 |---|---|---|---|---|
-| 1 | `bootstrap` (rights, log filter) | 0 / 4 / 0 | | |
+| 1 | `bootstrap` (rights, log filter) | 0 / 4 / 0 | [49382691197](https://github.com/Okoyenta/terra/actions/runs/49382691197), 2026-12-14 20:16 | 0 added, 4 changed, 0 destroyed |
 | 2 | `global` (sender, records) | 6 / 0 / 0 | | |
 | 3 | `prod` (alarms) | 6 / 0 / 0 | | |
 | 4 | `bootstrap` (credential) | 7 / 1 / 0 | | |
 
 Apply 1 prints no credential, so the log filter is proved by its test there, and on a real removal by
-proof 11. The plan step's log still shows the plan and its counts: _to fill in_.
+proof 11. The plan step's log still shows the plan and its counts: yes.
 
 ## Existing mail, before and after apply 2
 
+Looked up at 1.1.1.1 on 2026-12-14 20:20.
+
 | What | Before | After |
 |---|---|---|
-| MX `appliedintelligent.com` | | |
-| TXT `appliedintelligent.com` (SPF and site verification) | | |
-| TXT `cf2024-1._domainkey.appliedintelligent.com` | | |
+| MX `appliedintelligent.com` | 6 route1, 61 route2, 69 route3 `.mx.cloudflare.net` | |
+| TXT `appliedintelligent.com` (SPF and site verification) | `v=spf1 include:_spf.mx.cloudflare.net ~all`; `google-site-verification=I6FI…` | |
+| TXT `cf2024-1._domainkey.appliedintelligent.com` | RSA key, `p=MIIBIjAN…IDAQAB` | |
 | A message from an outside account to a domain address | | |
 
 ## Proofs

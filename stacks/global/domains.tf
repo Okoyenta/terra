@@ -8,6 +8,10 @@ locals {
   # Domains whose registration is not verified, each a recorded exception (plan.md):
   # E3 appliedintelligent.com is registered at Spaceship, so Cloudflare Registrar cannot read it.
   registration_exceptions = ["appliedintelligent.com"]
+
+  # Adopted records plus the ones terra generates (alert-mail.tf). A key in both would silently
+  # replace a live record; stacks/global/tests checks that none is.
+  zone_records = { for d, z in local.domains : d => merge(z.records, try(local.generated_records[d], {})) }
 }
 
 module "dns" {
@@ -19,7 +23,7 @@ module "dns" {
   zone_type  = each.value.zone_type
   settings   = each.value.settings
   # The extra `id` attribute (used by imports.tf) is dropped by the module's object type.
-  records = each.value.records
+  records = local.zone_records[each.key]
   # A live record deliberately left out of code; each needs a plan.md Complexity Tracking row.
   unmanaged_record_exceptions = try(each.value.unmanaged_record_exceptions, [])
   # Hostnames another stack routes to its tunnels (spec 004 R6); only tunnel CNAMEs are accepted there.
