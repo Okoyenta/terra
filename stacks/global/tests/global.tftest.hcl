@@ -136,8 +136,8 @@ run "domains_are_wired_and_outputs_keyed_by_name" {
   }
 
   assert {
-    condition     = length(local.import_records) == 20 && length(local.import_settings) == 2
-    error_message = "Every inventoried record but the apex A record (moved to prod, spec 004) and the two settings are imported."
+    condition     = length(local.import_records) == 7 && length(local.import_settings) == 2
+    error_message = "The inventoried records still in use (customer, 3 MX, 3 TXT) and the two settings are imported; the apex moved to prod (spec 004) and 13 unused records were removed."
   }
 }
 
