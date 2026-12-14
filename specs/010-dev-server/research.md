@@ -177,7 +177,8 @@ The module's `down` alarm is `CpuUtilization[1m].absent()` for 5 minutes, which 
 - Outputs: `server_private_ips`, `inventory_tags`, `access_ci_secret_id`, `tunnel_token_secret_ids`
   (ids only), `ssh_hostnames`, `code_hostname`. pons reads `pons-access-ci` in `ai:dev` (new
   bootstrap statement). pons's `dev` role must find the server running: the owner presses start
-  first; pons does not get the dev-operator credential.
+  first; pons does not get the dev-operator credential. (Amended by spec 011: the read now belongs to
+  `pons-uat-dev`; `pons` is production only.)
 
 ## R13. PR order
 

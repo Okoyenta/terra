@@ -58,6 +58,15 @@ locals {
     "use ons-topics",  # an alarm's destination (verify at the first create; fallback use ons-family)
   ]
 
+  # What pons's tag-based dynamic inventory reads, per environment (FR-017, D2). Both pons identities
+  # take it, each for its own environments only (spec 011 research R2).
+  pons_inventory = {
+    for env in ["prod", "uat", "dev"] : env => [
+      "Allow group GROUP to read instance-family in compartment ai:${env}",
+      "Allow group GROUP to read virtual-network-family in compartment ai:${env}",
+    ]
+  }
+
   # A credential that can plan must also take the state lock: it may write lock objects only.
   plan_lock_rule = "Allow group GROUP to manage objects in compartment terraform where all {target.bucket.name = '%s', target.object.name = '*.lock'}"
 
@@ -189,23 +198,33 @@ locals {
       ]
     }
 
-    # --- pons: named secrets, plus inventory reads for its tag-based dynamic inventory (FR-017, D2) ---
+    # --- pons, production: named secrets, plus inventory reads for its tag-based dynamic inventory
+    # (FR-017, D2). Staging runs on the production servers, so it belongs here. Held by pons only in
+    # environments that accept `main` (spec 011; docs/pons/credentials.md) ---
     "pons" = {
-      description = "pons (Ansible) reads its named secrets and the server inventory; key held in the pons repository."
+      description = "pons (Ansible), production only: reads its named secrets and the server inventory; key held in pons's GitHub environments staging, prod and shared."
       api         = true
       statements = concat(
         [
           "Allow group GROUP to read secret-bundles in compartment ai:prod where any {${join(", ", [for n in var.pons_secret_names : "target.secret.name = '${n}'"])}}",
-          # The uat-ci Access token, written by global, to reach ssh-uat (spec 005 research R1, R3).
-          "Allow group GROUP to read secret-bundles in compartment ai:uat where target.secret.name = 'pons-access-ci'",
-          # The dev-ci Access token, written by the dev stack, to reach ssh-dev (spec 010 FR-018).
-          "Allow group GROUP to read secret-bundles in compartment ai:dev where target.secret.name = 'pons-access-ci'",
           "Allow group GROUP to inspect compartments in tenancy",
         ],
-        flatten([for env in ["prod", "uat", "dev"] : [
-          "Allow group GROUP to read instance-family in compartment ai:${env}",
-          "Allow group GROUP to read virtual-network-family in compartment ai:${env}",
-        ]]),
+        local.pons_inventory["prod"],
+      )
+    }
+
+    # --- pons, uat and dev: unmerged branches run with this one, so it never names ai:prod. It reads
+    # the inventory and one secret per environment, the Access token that opens ssh-uat or ssh-dev
+    # (spec 011 FR-003, FR-004) ---
+    "pons-uat-dev" = {
+      description = "pons (Ansible), uat and dev only: reads their server inventory and Access tokens; key held in pons's GitHub environments uat and dev."
+      api         = true
+      statements = concat(
+        ["Allow group GROUP to inspect compartments in tenancy"],
+        flatten([for env in ["uat", "dev"] : concat(
+          ["Allow group GROUP to read secret-bundles in compartment ai:${env} where target.secret.name = 'pons-access-ci'"],
+          local.pons_inventory[env],
+        )]),
       )
     }
 

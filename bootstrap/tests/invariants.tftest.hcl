@@ -383,15 +383,65 @@ run "uat_credential_holds_only_what_a_run_uses" {
   }
 }
 
-run "pons_reads_only_the_uat_ci_token_in_uat" {
+# Spec 011: pons holds two identities, so code from an unmerged branch can never reach production.
+# Equality, not "contains": any widening of either one fails here (spec 011 research R5).
+run "pons_reaches_production_only" {
   command = plan
 
   assert {
     condition = (
-      [for st in module.identity["pons"].policy_statements : st if strcontains(st, "secret-bundles in compartment ai:uat")] ==
-      ["Allow group pons to read secret-bundles in compartment ai:uat where target.secret.name = 'pons-access-ci'"]
+      toset(module.identity["pons"].policy_statements) == toset([
+        "Allow group pons to read secret-bundles in compartment ai:prod where any {${join(", ", [for n in var.pons_secret_names : "target.secret.name = '${n}'"])}}",
+        "Allow group pons to read instance-family in compartment ai:prod",
+        "Allow group pons to read virtual-network-family in compartment ai:prod",
+        "Allow group pons to inspect compartments in tenancy",
+      ])
     )
-    error_message = "pons must read exactly one uat secret, pons-access-ci (spec 005 research R1, R3)."
+    error_message = "pons must hold exactly its named production secrets and the production inventory, and nothing in uat or dev (spec 011 FR-001, FR-002)."
+  }
+}
+
+run "pons_uat_dev_never_reaches_production" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for st in module.identity["pons-uat-dev"].policy_statements :
+      !strcontains(st, "ai:prod") && !strcontains(st, "compartment terraform") &&
+      (!strcontains(st, "in tenancy") || st == "Allow group pons-uat-dev to inspect compartments in tenancy")
+    ])
+    error_message = "pons-uat-dev must hold no right in production, in the state stores or across the tenancy beyond compartment names (spec 011 FR-004)."
+  }
+
+  assert {
+    condition = alltrue([
+      for st in module.identity["pons-uat-dev"].policy_statements : can(regex("^Allow group pons-uat-dev to (read|inspect) ", st))
+    ])
+    error_message = "pons-uat-dev may only read (spec 011 FR-004)."
+  }
+
+  # Without a matching key file the module quietly creates an identity that cannot log in.
+  assert {
+    condition     = length(module.identity["pons-uat-dev"].api_key_fingerprints) >= 1
+    error_message = "pons-uat-dev has no API key: commit bootstrap/keys/pons-uat-dev-<yyyymm>.pub.pem (spec 011 research R5)."
+  }
+}
+
+run "pons_uat_dev_reads_inventory_and_one_token_each" {
+  command = plan
+
+  assert {
+    condition = (
+      toset(module.identity["pons-uat-dev"].policy_statements) == toset(concat(
+        ["Allow group pons-uat-dev to inspect compartments in tenancy"],
+        flatten([for env in ["uat", "dev"] : [
+          "Allow group pons-uat-dev to read secret-bundles in compartment ai:${env} where target.secret.name = 'pons-access-ci'",
+          "Allow group pons-uat-dev to read instance-family in compartment ai:${env}",
+          "Allow group pons-uat-dev to read virtual-network-family in compartment ai:${env}",
+        ]]),
+      ))
+    )
+    error_message = "pons-uat-dev must list uat and dev servers and read pons-access-ci in each, and nothing else (spec 011 FR-003, FR-004)."
   }
 }
 
@@ -416,19 +466,6 @@ run "dev_operator_silences_only_dev_alarms" {
       !can(regex(" (manage instances|manage instance-family|all-resources|secret-family|secret-bundles|secrets|vaults|keys|objects|buckets) ", st))
     ])
     error_message = "The dev operator must not manage instances or reach secrets, vaults, keys or objects (FR-014)."
-  }
-}
-
-# Spec 010 FR-018: pons reads dev's CI Access token to reach ssh-dev, and nothing else in dev's vault.
-run "pons_reads_only_the_dev_ci_token_in_dev" {
-  command = plan
-
-  assert {
-    condition = (
-      [for st in module.identity["pons"].policy_statements : st if strcontains(st, "secret-bundles in compartment ai:dev")] ==
-      ["Allow group pons to read secret-bundles in compartment ai:dev where target.secret.name = 'pons-access-ci'"]
-    )
-    error_message = "pons must read exactly one dev secret, pons-access-ci (spec 010 FR-018)."
   }
 }
 

@@ -18,7 +18,7 @@ credential reads their metadata only; the uat credential reads metadata only (sp
 | `pons-access-ci` | `prod-vault` | `{"client_id","client_secret"}` of Access service token `prod-ci` | prod stack (spec 004) | pons, CI deploys |
 | `pons-betterstack-heartbeat` | `prod-vault` | `{"url"}` of the Better Stack heartbeat for Alertmanager | prod stack (spec 009) | pons |
 | `server-uat-tunnel-token` | `uat-vault` | Cloudflare tunnel run token (base64) of the permanent uat tunnel | global stack (spec 005) | the uat server (first boot) |
-| `pons-access-ci` | `uat-vault` | `{"client_id","client_secret"}` of Access service token `uat-ci` (opens `ssh-uat` only) | global stack (spec 005) | pons (named grant), the uat server |
+| `pons-access-ci` | `uat-vault` | `{"client_id","client_secret"}` of Access service token `uat-ci` (opens `ssh-uat` only) | global stack (spec 005) | `pons-uat-dev` (spec 011), the uat server |
 
 Later briefs add `server-<role>-tunnel-token` (brief 4, uat 5, dev 10), `pons-mysql-admin`
 (brief 6) and `pons-betterstack-heartbeat` (brief 9, done by spec 009); each `pons-*` addition also extends

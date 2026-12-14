@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 # Scope proof for one identity (FR-028c, quickstart.md §8). Each case is either an action just
 # outside the identity's scope that must be DENIED, or a read inside it that must be ALLOWED.
-# No case writes on purpose; a write that unexpectedly succeeds is deleted at once and fails.
+# No case writes on purpose; a write that unexpectedly succeeds is deleted at once and fails. One
+# attempt would change nothing even if allowed: renaming dev-dev to the name it has (spec 011).
 #
 #   usage: scripts/scope-proof.sh <identity>
-#   identity: everyday | everyday-plan | identity | identity-plan | uat | dev-operator | pons | anonymous
+#   identity: everyday | everyday-plan | identity | identity-plan | uat | dev-operator | pons | pons-uat-dev |
+#             anonymous
 #   needs:   OCI CLI with profile $OCI_CLI_PROFILE (default CI), and
 #            PROOF_TENANCY, PROOF_NAMESPACE, PROOF_REGION, PROOF_PROD, PROOF_UAT, PROOF_DEV,
 #            PROOF_PROD_VAULT (non-secret ids from `terraform output compartment_ids` / `vault_ids`)
+#            pons and pons-uat-dev run on the owner's laptop and also need PROOF_UAT_VAULT,
+#            PROOF_DEV_VAULT and PROOF_OWNER_PROFILE (the owner's OCI CLI profile): for them a refusal
+#            counts only if the owner can run the same command
+#            (specs/011-split-pons-credentials/contracts/scope-proof.md).
 # Prints a markdown table; exits non-zero if any case fails.
 set -uo pipefail
 
@@ -37,6 +43,37 @@ denied() { # description, command...
   else
     record "$desc" denied "error: $(head -c 120 <<<"$out" | tr '\n|' '  ')"
   fi
+}
+
+# OCI gives one error for "refused" and "does not exist", so a refusal proves something only when the
+# same command works for the owner (spec 011 FR-010). Output is discarded: it may hold a secret. Only
+# 403 and 404 count: a 401 is a broken profile, not a refusal.
+denied_existing() { # description, oci arguments...
+  local desc="$1"; shift
+  local out
+  if ! oci --profile "$PROOF_OWNER_PROFILE" "$@" >/dev/null 2>&1; then
+    record "$desc" denied "error: the owner cannot run it either (target missing?)"
+    return 0
+  fi
+  if oci_ "$@" >/dev/null 2>&1; then
+    record "$desc" denied ALLOWED
+    return 0
+  fi
+  out="$(oci_ "$@" 2>&1 >/dev/null)" || true
+  if grep -qE 'NotAuthorizedOrNotFound|"status": 40[34]' <<<"$out"; then
+    record "$desc" denied denied
+  else
+    record "$desc" denied "error: $(head -c 120 <<<"$out" | tr '\n|' '  ')"
+  fi
+}
+
+# Passes when the command's output matches the pattern. For values that are not secret.
+shows() { # description, pattern, command...
+  local desc="$1" pattern="$2"; shift 2
+  local out
+  if ! out="$("$@" 2>/dev/null)"; then record "$desc" allowed DENIED
+  elif grep -qE "$pattern" <<<"$out"; then record "$desc" allowed allowed
+  else record "$desc" allowed "not as expected"; fi
 }
 
 allowed() { # description, command...
@@ -82,16 +119,74 @@ denied_object_put() { # bucket
 
 list_objects() { oci_ os object list -ns "$PROOF_NAMESPACE" -bn "$1" --limit 1; }
 list_instances() { oci_ compute instance list -c "$1" --limit 1; }
-# Spec 007 FR-013, spec 008 US3 and spec 009 FR-010: only pons reads the media keys, the R2 backup
-# keys and the heartbeat address. Servers
+# Every production secret pons may read: the default of pons_secret_names in bootstrap/variables.tf
+# (scripts/tests/scope-proof-pons.test.sh compares the two).
+pons_prod_secrets=(
+  pons-media-prod-s3
+  pons-media-staging-s3
+  pons-r2-backup-prod
+  pons-r2-backup-staging
+  pons-access-ci
+  pons-mysql-admin
+  pons-betterstack-heartbeat
+)
+# Spec 007 FR-013, spec 008 US3 and spec 009 FR-010: only pons's production identity reads these. Servers
 # are covered by spec 006's server-* narrowing (docs/proofs/0006-prod-mysql.md); terra's own CI
 # credentials can read prod secrets and are not counted (spec 006 FR-015).
 pons_keys_denied() {
   local s
-  for s in pons-media-prod-s3 pons-media-staging-s3 pons-r2-backup-prod pons-r2-backup-staging pons-betterstack-heartbeat; do
+  for s in "${pons_prod_secrets[@]}"; do
     denied "read $s contents" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_PROD_VAULT" --secret-name "$s"
   done
 }
+
+# --- The two pons identities (spec 011) -----------------------------------------------------------
+
+pons_prepare() {
+  local v
+  for v in PROOF_OWNER_PROFILE PROOF_NAMESPACE PROOF_PROD PROOF_UAT PROOF_DEV PROOF_PROD_VAULT PROOF_UAT_VAULT PROOF_DEV_VAULT; do
+    if [[ -z "${!v:-}" ]]; then echo "$v is required for $who" >&2; exit 2; fi
+  done
+  if [[ "$PROOF_OWNER_PROFILE" == "$profile" ]]; then
+    echo "OCI_CLI_PROFILE must be $who's profile, not the owner's" >&2; exit 2
+  fi
+  # dev's server, found as the owner so a refused identity can still be offered its ids.
+  dev_instance="$(oci --profile "$PROOF_OWNER_PROFILE" compute instance list -c "$PROOF_DEV" --display-name dev-dev \
+    --query "data[?\"lifecycle-state\"!='TERMINATED'] | [0].id" --raw-output)" || dev_instance=""
+  dev_vnic="$(oci --profile "$PROOF_OWNER_PROFILE" compute instance list-vnics --instance-id "$dev_instance" \
+    --query 'data[0].id' --raw-output)" || dev_vnic=""
+  if [[ -z "$dev_instance" || -z "$dev_vnic" ]]; then
+    echo "Could not find dev-dev and its network interface with profile $PROOF_OWNER_PROFILE" >&2; exit 2
+  fi
+}
+
+pons_secret() { # allowed|denied, environment, vault, secret
+  local args=(secrets secret-bundle get-secret-bundle-by-name --vault-id "$3" --secret-name "$4")
+  if [[ "$1" == allowed ]]; then allowed "read $4 ($2)" oci_ "${args[@]}"; else denied_existing "read $4 ($2)" "${args[@]}"; fi
+}
+
+pons_inventory() { # allowed|denied, environment, compartment
+  local instances=(compute instance list -c "$3" --limit 1) vcns=(network vcn list -c "$3" --limit 1)
+  if [[ "$1" == allowed ]]; then
+    allowed "list instances in ai:$2" oci_ "${instances[@]}"
+    allowed "list VCNs in ai:$2" oci_ "${vcns[@]}"
+  else
+    denied_existing "list instances in ai:$2" "${instances[@]}"
+    denied_existing "list VCNs in ai:$2" "${vcns[@]}"
+  fi
+}
+
+# What neither pons identity may reach: the servers' tunnel tokens and terra's state.
+pons_common_denials() {
+  local b
+  pons_secret denied prod "$PROOF_PROD_VAULT" server-app-tunnel-token
+  pons_secret denied uat "$PROOF_UAT_VAULT" server-uat-tunnel-token
+  pons_secret denied dev "$PROOF_DEV_VAULT" server-dev-tunnel-token
+  for b in terraform-state terraform-state-bootstrap terraform-state-uat; do
+    denied_existing "list objects in $b " os object list -ns "$PROOF_NAMESPACE" -bn "$b" --limit 1
+  done
+}
+
 # Spec 005 cases need the uat vault's OCID (vars.PROOF_UAT_VAULT); they are skipped until it is set.
 uat_vault_set() { [[ -n "${PROOF_UAT_VAULT:-}" ]]; }
 
@@ -160,17 +255,34 @@ case "$who" in
     pons_keys_denied
     ;;
   pons)
-    denied "read a secret not granted (server-*)" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_PROD_VAULT" --secret-name server-proof-not-granted
-    denied "read terraform-state" list_objects terraform-state
-    allowed "read pons-media-prod-s3 (value discarded)" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_PROD_VAULT" --secret-name pons-media-prod-s3
-    allowed "read pons-r2-backup-prod (value discarded)" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_PROD_VAULT" --secret-name pons-r2-backup-prod
-    allowed "read pons-betterstack-heartbeat (value discarded)" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_PROD_VAULT" --secret-name pons-betterstack-heartbeat
-    allowed "list instances in ai:prod" list_instances "$PROOF_PROD"
-    # The uat-ci Access token (spec 005 research R1, R3); exists once global's uat.tf is applied.
-    if uat_vault_set; then
-      allowed "read uat pons-access-ci (value discarded)" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_UAT_VAULT" --secret-name pons-access-ci
-      denied "read server-uat-tunnel-token" oci_ secrets secret-bundle get-secret-bundle-by-name --vault-id "$PROOF_UAT_VAULT" --secret-name server-uat-tunnel-token
-    fi
+    pons_prepare
+    for s in "${pons_prod_secrets[@]}"; do pons_secret allowed prod "$PROOF_PROD_VAULT" "$s"; done
+    pons_inventory allowed prod "$PROOF_PROD"
+    pons_inventory denied uat "$PROOF_UAT"
+    pons_inventory denied dev "$PROOF_DEV"
+    denied_existing "read dev-dev (tags)" compute instance get --instance-id "$dev_instance"
+    denied_existing "read dev-dev's network interface (address)" network vnic get --vnic-id "$dev_vnic"
+    pons_secret denied uat "$PROOF_UAT_VAULT" pons-access-ci
+    pons_secret denied dev "$PROOF_DEV_VAULT" pons-access-ci
+    pons_common_denials
+    ;;
+  pons-uat-dev)
+    pons_prepare
+    for s in "${pons_prod_secrets[@]}"; do pons_secret denied prod "$PROOF_PROD_VAULT" "$s"; done
+    pons_inventory denied prod "$PROOF_PROD"
+    pons_inventory allowed uat "$PROOF_UAT"
+    pons_inventory allowed dev "$PROOF_DEV"
+    # What the inventory needs to reach a server (FR-003); works while dev is stopped.
+    shows "read dev-dev's tags" '^dev,dev,terra$' oci_ compute instance get --instance-id "$dev_instance" \
+      --query "data.\"freeform-tags\".[env, role, managed_by] | join(',', @)" --raw-output
+    allowed "list dev-dev's network interfaces" oci_ compute instance list-vnics --instance-id "$dev_instance"
+    shows "read dev-dev's private address" '^10\.30\.1\.[0-9]+$' oci_ network vnic get --vnic-id "$dev_vnic" \
+      --query 'data."private-ip"' --raw-output
+    pons_secret allowed uat "$PROOF_UAT_VAULT" pons-access-ci
+    pons_secret allowed dev "$PROOF_DEV_VAULT" pons-access-ci
+    pons_common_denials
+    # The target exists: its tags were read above. Never run as the owner, so nothing is written.
+    denied "rename dev-dev to its own name" oci_ compute instance update --instance-id "$dev_instance" --display-name dev-dev --force
     ;;
   anonymous)
     # The state stores (spec 001) and the media stores (spec 007 FR-002, SC-003).

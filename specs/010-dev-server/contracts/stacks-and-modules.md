@@ -42,6 +42,7 @@ No change to `network`, `server`, `tunnel`, `access` or `alert-topic`. Their REA
 - `dev-operator` gains `read alarms in compartment ai:dev` and the alarm-suppression grant in
   `ai:dev` (research R3).
 - `pons` gains `read secret-bundles in compartment ai:dev where target.secret.name = 'pons-access-ci'`.
+  (Amended by spec 011: moved to `pons-uat-dev`.)
 
 `tests/invariants.tftest.hcl` asserts both, and that `dev-operator` still has no `manage` on
 instances and nothing outside `ai:dev`. `specs/001-bootstrap-change-pipeline/contracts` and its

@@ -31,7 +31,8 @@ These cannot be created by code (FR-009):
 
 API keys are generated on your laptop; only the public half is ever committed. One key pair per
 API-key identity (`terraform-ci`, `terraform-ci-plan`, `terraform-identity`,
-`terraform-identity-plan`, `terraform-uat`, `dev-operator`, `pons`):
+`terraform-identity-plan`, `terraform-uat`, `dev-operator`, `pons`,
+`pons-uat-dev`):
 
 ```bash
 id=terraform-ci; ym=$(date +%Y%m)
@@ -40,7 +41,7 @@ openssl rsa -pubout -in "$HOME/oci-keys/$id-$ym.pem" -out "bootstrap/keys/$id-$y
 ```
 
 The file name must be `<identity>-<yyyymm>.pub.pem`, or `<identity>-<yyyymm>-<n>.pub.pem` for a second key in the same month. The private half goes straight into the
-identity's GitHub environment (or the pons repository) after the apply, and is then deleted from
+identity's GitHub environment (for the two pons identities, pons's own environments) after the apply, and is then deleted from
 the laptop.
 
 ## Who reaches ai/uat (spec 005)
@@ -52,7 +53,8 @@ the laptop.
   it) and manage secrets and the alert topic there, to write the permanent uat tunnel token, the `uat-ci` Access token and
   `uat-alerts`. `terraform-ci-plan` reads their metadata only, never contents (spec 001 FR-011 as
   amended by spec 005).
-- `pons` reads one uat secret, `pons-access-ci` (the `uat-ci` token for `ssh-uat`).
+- `pons-uat-dev` lists uat's servers and reads one uat secret, `pons-access-ci` (the `uat-ci` token for
+  `ssh-uat`). `pons` has no right here (spec 011).
 
 Spec 010 (dev server) adds:
 
@@ -61,7 +63,11 @@ Spec 010 (dev server) adds:
   2026-12-11), so `scripts/dev-power.sh` can set and clear the suppression on `dev-dev-down` around a
   deliberate stop. Monitoring has no per-alarm condition, so the right covers every dev alarm; a
   changed alarm shows in the weekly drift check.
-- `pons` reads one dev secret, `pons-access-ci` (the `dev-ci` token for `ssh-dev`).
+- `pons-uat-dev` lists dev's servers and reads one dev secret, `pons-access-ci` (the `dev-ci` token for
+  `ssh-dev`). `pons` has no right here (spec 011).
+
+pons's two identities (spec 011): `pons` is for production only, `pons-uat-dev` for uat and dev only.
+Unmerged branches run with the second, so it never holds a right in `ai:prod`.
 
 ## First run (laptop, local state)
 

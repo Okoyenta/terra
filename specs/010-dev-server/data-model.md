@@ -48,7 +48,7 @@ No output carries a credential.
 | Identity | Added statement(s) |
 |---|---|
 | `dev-operator` | `read alarms in compartment ai:dev`; the alarm-suppression create/delete right in `ai:dev` (R3, **verify** exact grant) |
-| `pons` | `read secret-bundles in compartment ai:dev where target.secret.name = 'pons-access-ci'` |
+| `pons` | `read secret-bundles in compartment ai:dev where target.secret.name = 'pons-access-ci'` (amended by spec 011: moved to `pons-uat-dev`) |
 
 Unchanged: `terraform-ci` / `terraform-ci-plan` already cover `ai:dev`; the `dev-servers` dynamic
 group reads only `server-*` in `ai:dev`.
