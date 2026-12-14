@@ -340,7 +340,8 @@ a test fails.
 
 - **FR-018**: dev's outputs MUST give pons the server's private address, its tags and the ids (never
   values) of the secrets pons reads. pons MUST be allowed to read `pons-access-ci` in the dev vault
-  and nothing else there.
+  and nothing else there. (Amended by spec 011: through its identity `pons-uat-dev`; `pons` is
+  production only.)
 
 **Tests, proofs and cost**
 

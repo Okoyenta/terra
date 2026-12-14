@@ -415,7 +415,7 @@ at the prod range or compartment, add a peering, or set the reaper limit to 30 h
   The 2026-12-07 decision to live with one NAT gateway is superseded.
 - pons reaches `ssh-uat` with its own Access service token `uat-ci`, made with the uat tunnel and
   stored in the uat vault as `pons-access-ci`; pons is granted read access to that one uat secret
-  (plan research R1, R3). prod's `prod-ci` token does not open `ssh-uat`.
+  (plan research R1, R3; amended by spec 011: through its identity `pons-uat-dev`, not `pons`). prod's `prod-ci` token does not open `ssh-uat`.
 - The build guide's "UAT has no Tunnel" line is stale (CLAUDE.md); every server, uat included, gets
   its own tunnel (constitution III).
 - Out of scope: dev (brief 10), MySQL (brief 6), pons's playbooks and its infra-test workflow.

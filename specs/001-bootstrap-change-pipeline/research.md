@@ -81,7 +81,8 @@ registry docs or a `plan`, with the stated fallback if it does not hold.
   | `terraform-uat` | `manage all-resources in compartment ai:uat`; `inspect compartments in tenancy`; `read objectstorage-namespaces`; objects in `terraform-state-uat` only. |
   | `dev-operator` | `read instances in compartment ai:dev`; `use instances in compartment ai:dev where request.permission = 'INSTANCE_POWER_ACTIONS'`; `manage alarms in compartment ai:dev` except `ALARM_MOVE`; `read metrics in compartment ai:dev` (spec 010 research R3; widened 2026-12-11). |
   | `app-storage-prod` / `app-storage-staging` | `read buckets` and `manage objects` in `ai:prod` where `target.bucket.name = 'ai-media-prod'` (resp. `ai-media-staging`). |
-  | `pons` | `read secret-bundles in compartment ai:prod` where `target.secret.name` is one of a variable list (`pons_secret_names`); `pons-access-ci` in `ai:uat` (spec 005) and `ai:dev` (spec 010); see R11 for inventory. |
+  | `pons` | `read secret-bundles in compartment ai:prod` where `target.secret.name` is one of a variable list (`pons_secret_names`); see R11 for inventory. Production only (amended by spec 011). |
+  | `pons-uat-dev` | `read secret-bundles` in `ai:uat` and `ai:dev` where `target.secret.name = 'pons-access-ci'`; see R11 for inventory (spec 011). |
   | dynamic groups `prod-servers`, `uat-servers`, `dev-servers` | matching rule `instance.compartment.id = <env compartment id>`; `read secret-bundles in compartment ai:<env>` where `target.secret.name = /server-*/` (own vault only). |
 
 - **Rationale**: the everyday credential never sees `ai:uat`, the `terraform` compartment or any
@@ -233,6 +234,8 @@ Storage policy references and the Cloudflare R2 docs:
 - **Decision (pending owner confirmation)**: pons also gets `read instance-family` and
   `read virtual-network-family` in `ai:prod`, `ai:uat`, `ai:dev` and `inspect compartments in
   tenancy`. FR-017 should be amended to say so.
+- **Amended by spec 011**: `pons` keeps `ai:prod` only; `pons-uat-dev` has the same reads in `ai:uat` and
+  `ai:dev`.
 
 ## R12. Scope proof and lock proof (FR-028)
 

@@ -278,7 +278,9 @@ old key is rejected.
 - **FR-017**: The **configuration tool (pons)** MUST get its own identity with read access to only
   the specific named secrets it needs, plus the read-only inventory access its tag-based server
   discovery needs (instances and VNICs in `ai/prod`, `ai/uat`, `ai/dev`, and listing
-  compartments), and no other rights.
+  compartments), and no other rights. (Amended by spec 011: two identities. `pons` has these rights in
+  `ai/prod` only; `pons-uat-dev` has the inventory of `ai/uat` and `ai/dev` and one named secret in
+  each, `pons-access-ci`.)
 - **FR-018**: A **token-creating Cloudflare credential**, used only by bootstrap and held only in
   the identity approval environment, MUST issue: one backup key per R2 backup bucket (each limited
   to its bucket); one site-deploy token limited to the Pages projects; and the **everyday
@@ -338,7 +340,7 @@ old key is rejected.
 - **State store**: a private, versioned, lockable place where one group of stacks keeps its
   state. Three exist: stacks, bootstrap, uat. Attributes: who may read/write it, versioning on.
 - **Identity**: a non-human user or group with one job (everyday CI, identity CI, uat CI, dev
-  operator, media storage prod, media storage staging, pons). Attributes: its permission rules,
+  operator, media storage prod, media storage staging, pons production, pons uat and dev). Attributes: its permission rules,
   its keys, the approval environment or consumer that holds its key.
 - **Permission rule**: a statement granting one identity one set of rights on one scope
   (compartment, store, bucket, secret, instance).

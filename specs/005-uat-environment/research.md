@@ -74,7 +74,8 @@ compartment opens no path from uat to prod.
   tenancy.
 
 pons's rule gains `read secret-bundles in compartment ai:uat where target.secret.name =
-'pons-access-ci'`.
+'pons-access-ci'`. (Amended by spec 011: this right now belongs to `pons-uat-dev`; `pons` is production
+only.)
 
 **Rationale**: branch code runs with this credential. With `all-resources` it could read the uat CI
 token and tunnel token, and delete the uat vault, key, secrets or topic that global owns. Without

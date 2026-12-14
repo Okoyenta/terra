@@ -89,7 +89,7 @@ global's DNS guard lists `ssh-uat` in `records_owned_elsewhere` (R12).
 | `terraform-ci` | + `use vaults`, `use keys`, `manage secret-family`, `manage ons-family` in `ai:uat` |
 | `terraform-ci-plan` | + `read vaults`, `read keys`, `read secrets` (metadata, never bundles), `read ons-family` in `ai:uat` |
 | `terraform-uat` | `manage all-resources` → the family list in research R3; state-bucket rules unchanged |
-| `pons` | + `read secret-bundles in ai:uat where target.secret.name = 'pons-access-ci'` |
+| `pons` | + `read secret-bundles in ai:uat where target.secret.name = 'pons-access-ci'` (amended by spec 011: moved to `pons-uat-dev`) |
 | uat server identity | unchanged (reads `ai:uat` secret bundles) |
 
 ## State transitions of a uat

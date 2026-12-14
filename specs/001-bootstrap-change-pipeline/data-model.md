@@ -64,7 +64,8 @@ readable by that environment's servers; `pons-*` by pons when listed in `pons_se
 | `terraform-identity-plan` | API key | GitHub env `identity-plan` |
 | `terraform-uat` | API key | GitHub env `uat` |
 | `dev-operator` | API key | GitHub env `dev-operator` |
-| `pons` | API key | pons repository secrets |
+| `pons` | API key | pons GitHub envs `staging`, `prod`, `shared` (amended by spec 011) |
+| `pons-uat-dev` | API key | pons GitHub envs `uat`, `dev` (spec 011) |
 | `app-storage-prod` | customer secret key | prod vault secret `pons-media-prod-s3` |
 | `app-storage-staging` | customer secret key | prod vault secret `pons-media-staging-s3` |
 

@@ -44,7 +44,7 @@
 | `terraform-ci` | `use vaults`, `use keys`, `manage secret-family`, `manage ons-family` in `compartment ai:uat` |
 | `terraform-ci-plan` | `read vaults`, `read keys`, `read secrets`, `read ons-family` in `compartment ai:uat` (never `secret-bundles`: any same-repository branch can reach this credential) |
 | `terraform-uat` | replace `manage all-resources in compartment ai:uat` with: `manage virtual-network-family`, `manage instance-family`, `manage volume-family`, `manage bastion-family`, `manage alarms`, `read metrics`, `read instance-agent-plugins`, `inspect work-requests`, `read secrets`, `read ons-topics`, `use ons-topics` in `compartment ai:uat` |
-| `pons` | `read secret-bundles in compartment ai:uat where target.secret.name = 'pons-access-ci'` |
+| `pons` | `read secret-bundles in compartment ai:uat where target.secret.name = 'pons-access-ci'` (amended by spec 011: moved to `pons-uat-dev`) |
 
 - `specs/001-bootstrap-change-pipeline/contracts/vault-secrets.md` gains rows for
   `server-uat-tunnel-token` and `pons-access-ci` (uat vault), writer global, readers as above.
