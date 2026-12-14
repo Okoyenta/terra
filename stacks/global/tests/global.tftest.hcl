@@ -28,6 +28,13 @@ mock_provider "oci" {
   mock_resource "oci_ons_notification_topic" {
     defaults = { id = "ocid1.onstopic.oc1.eu-frankfurt-1.mock-uat" }
   }
+
+  mock_resource "oci_email_dkim" {
+    defaults = {
+      dns_subdomain_name = "terra-202612._domainkey.alerts.appliedintelligent.com"
+      cname_record_value = "terra-202612.alerts.appliedintelligent.com.dkim.fra1.oracleemaildelivery.com"
+    }
+  }
 }
 
 mock_provider "cloudflare" {
@@ -82,6 +89,12 @@ override_data {
   override_during = plan
   target          = data.oci_identity_compartments.uat
   values          = { compartments = [{ id = "ocid1.compartment.oc1..mock-uat", name = "uat" }] }
+}
+
+override_data {
+  override_during = plan
+  target          = data.oci_identity_compartments.prod
+  values          = { compartments = [{ id = "ocid1.compartment.oc1..mock-prod", name = "prod" }] }
 }
 
 # Mock providers cannot import; the adopted objects are overridden instead.
@@ -300,4 +313,38 @@ run "rejects_usage_threshold_fraction" {
   }
 
   expect_failures = [var.r2_usage_alert_gb]
+}
+
+# Spec 012 US2: the sender's three records are added and no live record changes (FR-005).
+run "alert_mail_only_adds_records_under_its_subdomain" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for k, r in local.domain_appliedintelligent_com.records :
+      jsonencode(local.zone_records["appliedintelligent.com"][k]) == jsonencode(r)
+    ])
+    error_message = "Every existing record must be passed on exactly as it is (spec 012 FR-005)."
+  }
+
+  assert {
+    condition = (
+      setsubtract(keys(local.zone_records["appliedintelligent.com"]), keys(local.domain_appliedintelligent_com.records)) ==
+      toset(["alert-mail-spf", "alert-mail-dkim", "alert-mail-dmarc"])
+    )
+    error_message = "Alert mail adds exactly its SPF, DKIM and DMARC records (spec 012 FR-003)."
+  }
+
+  assert {
+    condition = alltrue([
+      for r in values(module.alert_mail.dns_records) :
+      r.type != "MX" && (r.name == "alerts.appliedintelligent.com" || endswith(r.name, ".alerts.appliedintelligent.com"))
+    ])
+    error_message = "Alert mail records stay at or under the alerts subdomain, and none receives mail (spec 012 FR-002)."
+  }
+
+  assert {
+    condition     = module.alert_mail.sender == "monitoring@alerts.appliedintelligent.com"
+    error_message = "The one approved sender is monitoring@alerts.appliedintelligent.com (spec 012 FR-001)."
+  }
 }

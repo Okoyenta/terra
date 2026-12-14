@@ -48,7 +48,7 @@ owner's go-ahead for that apply.
 - [X] T005 Add the four statements of research R5 to `bootstrap/identities.tf`, the two email ones outside `everyday_families`; T003 passes
 - [X] T006 [P] Correct the pattern in `scripts/plan-comment.sh` as in research R6, then pipe the raw plan step through the filter in `.github/workflows/plan.yml` and `.github/workflows/apply.yml`, keeping a failed plan a failed step; T004 passes
 - [X] T007 Run `scripts/run-tests.sh` and `pre-commit run --all-files`; open PR 1 "Let the pipeline manage alert mail and hide passwords in plan logs (no spend)", with the expected counts 0 add, 4 change, 0 destroy
-- [ ] T008 (owner) Merge PR 1 and apply `bootstrap`; record the run in `docs/proofs/0012-alert-mail.md` and confirm that its plan log still shows the plan and its counts through the filter (this plan prints no credential; proof 11 shows a real redaction)
+- [X] T008 (owner) Merge PR 1 and apply `bootstrap`; record the run in `docs/proofs/0012-alert-mail.md` and confirm that its plan log still shows the plan and its counts through the filter (this plan prints no credential; proof 11 shows a real redaction)
 
 **Checkpoint**: no new resource exists; the rights and the filter do.
 
@@ -63,15 +63,15 @@ and an outside message still arrives.
 
 ### Tests for User Story 2
 
-- [ ] T009 [P] [US2] On a new branch `012-alert-mail-2-sender` from `main` after PR 1 is merged, write `modules/alert-mail/tests/alert_mail.tftest.hcl`: exactly three records, with fixed keys, and the names, types and contents of data-model.md `Sending domain.records`; DMARC rejects; no MX; a trailing dot on the DKIM value is removed; the zone itself is refused as the domain (data-model.md `Sending domain.name`); a sender on another domain is refused (data-model.md `Sender.address`)
-- [ ] T010 [P] [US2] In `stacks/global/tests/global.tftest.hcl`, add a failing run: the zone's records equal the existing ones, unchanged, plus the module's three; and there is one sender
+- [X] T009 [P] [US2] On a new branch `012-alert-mail-2-sender` from `main` after PR 1 is merged, write `modules/alert-mail/tests/alert_mail.tftest.hcl`: exactly three records, with fixed keys, and the names, types and contents of data-model.md `Sending domain.records`; DMARC rejects; no MX; a trailing dot on the DKIM value is removed; the zone itself is refused as the domain (data-model.md `Sending domain.name`); a sender on another domain is refused (data-model.md `Sender.address`)
+- [X] T010 [P] [US2] In `stacks/global/tests/global.tftest.hcl`, add a failing run: the zone's records equal the existing ones, unchanged, plus the module's three; and there is one sender
 
 ### Implementation for User Story 2
 
-- [ ] T011 [US2] Create `modules/alert-mail/` (`versions.tf`, `variables.tf`, `main.tf`, `outputs.tf`, `README.md`): the sending domain, DKIM key and one sender, tagged; typed and validated inputs for data-model.md `Sending domain.name`, data-model.md `Sending domain.DKIM selector` and data-model.md `Sender.address`; outputs `dns_records` (data-model.md `Sending domain.records`), `sender` and `email_domain_id`; T009 passes
-- [ ] T012 [US2] Create `stacks/global/alert-mail.tf`: find `ai/prod` by name as `uat.tf` finds `ai/uat`, and call the module with the values of research R3
-- [ ] T013 [US2] In `stacks/global/domains.tf`, merge `dns_records` into the records of `appliedintelligent.com` at the `module.dns` call, leaving `local.domains` and `imports.tf` alone; T010 passes
-- [ ] T014 [US2] Regenerate `stacks/global/README.md` and `modules/alert-mail/README.md`; run `scripts/run-tests.sh` and `pre-commit run --all-files`; open PR 2 "Add the alerts subdomain and its sender address (0 USD)"; confirm the posted plan reads 6 add, 0 change, 0 destroy
+- [X] T011 [US2] Create `modules/alert-mail/` (`versions.tf`, `variables.tf`, `main.tf`, `outputs.tf`, `README.md`): the sending domain, DKIM key and one sender, tagged; typed and validated inputs for data-model.md `Sending domain.name`, data-model.md `Sending domain.DKIM selector` and data-model.md `Sender.address`; outputs `dns_records` (data-model.md `Sending domain.records`), `sender` and `email_domain_id`; T009 passes
+- [X] T012 [US2] Create `stacks/global/alert-mail.tf`: find `ai/prod` by name as `uat.tf` finds `ai/uat`, and call the module with the values of research R3
+- [X] T013 [US2] In `stacks/global/domains.tf`, merge `dns_records` into the records of `appliedintelligent.com` at the `module.dns` call, leaving `local.domains` and `imports.tf` alone; T010 passes
+- [X] T014 [US2] Regenerate `stacks/global/README.md` and `modules/alert-mail/README.md`; run `scripts/run-tests.sh` and `pre-commit run --all-files`; open PR 2 "Add the alerts subdomain and its sender address (0 USD)"; confirm the posted plan reads 6 add, 0 change, 0 destroy
 - [ ] T015 [US2] (owner) Before the apply, record the existing mail records and the arrival of an outside message in `docs/proofs/0012-alert-mail.md` (quickstart step 2)
 - [ ] T016 [US2] (owner) Merge PR 2 and apply `global`; wait until DKIM is active; record V1 and V2 in `docs/proofs/0012-alert-mail.md`, using their fallbacks in research.md if needed
 - [ ] T017 [US2] (owner) Repeat T015 after the apply and record that the answers are identical and the message arrived (SC-002) in `docs/proofs/0012-alert-mail.md`

@@ -85,6 +85,7 @@ The drift run uses `r2_usage_alert_bytes`. None carries a key or token.
 
 | Name | Source | Version |
 | ---- | ------ | ------- |
+| alert\_mail | ../../modules/alert-mail | n/a |
 | backups | ../../modules/r2 | n/a |
 | budget | ../../modules/budget | n/a |
 | dns | ../../modules/dns | n/a |
@@ -98,6 +99,7 @@ The drift run uses `r2_usage_alert_bytes`. None carries a key or token.
 | Name | Type |
 | ---- | ---- |
 | [oci_identity_compartments.ai](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/identity_compartments) | data source |
+| [oci_identity_compartments.prod](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/identity_compartments) | data source |
 | [oci_identity_compartments.uat](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/identity_compartments) | data source |
 | [oci_kms_keys.uat_secrets](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/kms_keys) | data source |
 | [oci_kms_vaults.uat](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/kms_vaults) | data source |
