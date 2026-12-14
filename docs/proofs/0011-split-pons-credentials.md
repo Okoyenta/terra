@@ -9,8 +9,12 @@ Login keys accepted by the production servers (`ssh-keygen -lf ~/.ssh/authorized
 
 | Server | Date | Fingerprints |
 |---|---|---|
-| `prod-app` | | |
-| `prod-workers` | | |
+| `prod-app` | 2026-12-14 14:47 | `SHA256:BpR50gp7gtzph9CePqauNdUH9QMhqC7xaxxLhW51DEE` (owner), `SHA256:hScry29c1XsEz44NOZDo+62ALNqyt7DJ4iZbtloUjK0` (`pons-ci`) |
+| `prod-workers` | 2026-12-14 14:47 | `SHA256:BpR50gp7gtzph9CePqauNdUH9QMhqC7xaxxLhW51DEE` (owner), `SHA256:hScry29c1XsEz44NOZDo+62ALNqyt7DJ4iZbtloUjK0` (`pons-ci`) |
+
+The list was not read before the change; this one is from after #75. Nothing in between could change it:
+neither pull request touched `stacks/prod`, the drift check is clean, and the keys are exactly the two in
+`stacks/prod/keys`.
 
 ## PR 1: cloud identities
 
@@ -25,8 +29,8 @@ Login keys accepted by the production servers (`ssh-keygen -lf ~/.ssh/authorized
 **Note on row 5.** In the `dev-operator` job, "create and delete a suppression on dev-dev-down" was
 refused, although this feature does not touch that identity. The likely cause: dev was stopped, so its
 standing suppression was in place (`dev-power-stop`, until 2027-03-10), and OCI allows one per alarm.
-The job was still green: the step pipes the script into `tee`, which hides its exit code. Until that is
-fixed, read the tables, not the job colour.
+The job was still green: the step pipes the script into `tee`, which hides its exit code. Fixed by
+#77; run 49304437876 is green with 65 cases passing and that one recorded as not run.
 
 ### Scope proof: pons
 
@@ -90,17 +94,17 @@ fixed, read the tables, not the job colour.
 
 | # | Check | Expected | Actual |
 |---|---|---|---|
-| 6 | `dev` plan on the PR | no changes | |
-| 7 | `uat` create from the PR branch | succeeds; `uat-tested` green | |
-| 8 | `ssh-uat` with `pons-ci-uat-dev` and the `uat-ci` token, clean `HOME` | a login; exactly 2 keys listed | |
-| 9 | `ssh-uat` with the owner's key | a login; the same 2 keys | |
-| 10 | `ssh-uat` with `pons-ci` | `Permission denied (publickey)` | |
-| 11 | `uat` destroy | succeeds | |
-| 12 | `drift.yml` from `main` after the merge | prod and dev clean | |
-| 13 | `ssh-app` and `ssh-workers` with `pons-ci-uat-dev`, past the owner's own Access login | `Permission denied (publickey)` on both | |
-| 14 | `ssh-app` and `ssh-workers` with the `uat-ci` token, then the `dev-ci` token, clean `HOME` | refused at the gate, four times | |
-| 15 | Login keys of `app` and `workers` | the same as "Before the change" | |
-| 16 | Whole-repository private key search | only the two module tests with fake headers | |
+| 6 | `dev` plan on the PR | no changes | #75: 0 to add, 0 to change, 0 to destroy |
+| 7 | `uat` create from the PR branch | succeeds; `uat-tested` green | Run 49304527047 (2026-12-14, commit `55e8a18`): 21 added; `uat-tested` green |
+| 8 | `ssh-uat` with `pons-ci-uat-dev` and the `uat-ci` token, clean `HOME` | a login; exactly 2 keys listed | 14:10: logged in on `uat-uat`; exactly 2 keys, `pons-ci-uat-dev` and the owner's. Token read by `pons-uat-dev` |
+| 9 | `ssh-uat` with the owner's key | a login; the same 2 keys | 14:10: logged in; the same 2 keys |
+| 10 | `ssh-uat` with `pons-ci` | `Permission denied (publickey)` | 14:10: `Permission denied (publickey)` |
+| 11 | `uat` destroy | succeeds | Run 49305498424: instance TERMINATED, no VCN left |
+| 12 | `drift.yml` from `main` after the merge | prod and dev clean | Run 49312721820 (#75 merged as `870d468`): global, prod and dev clean |
+| 13 | `ssh-app` and `ssh-workers` with `pons-ci-uat-dev`, past the owner's own Access login | `Permission denied (publickey)` on both | 14:47: `Permission denied (publickey)` on both |
+| 14 | `ssh-app` and `ssh-workers` with the `uat-ci` token, then the `dev-ci` token, clean `HOME` | refused at the gate, four times | 14:45: 403 all four times. Both tokens pass their own gate (`ssh-uat` and `ssh-dev` answer 530, tunnel down), so they are valid. Checked over HTTPS with the token headers |
+| 15 | Login keys of `app` and `workers` | the same as "Before the change" | 14:47: exactly the owner's and `pons-ci` on both; see the note under "Before the change" |
+| 16 | Whole-repository private key search | only the two module tests with fake headers | `main` at `870d468`: only those two |
 
 ## Open: linked pons work
 

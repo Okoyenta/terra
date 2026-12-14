@@ -28,7 +28,7 @@ real resources; an agent never runs them. Every apply and uat run needs the owne
 - [X] T001 Create branch `011-split-pons-credentials-1-bootstrap` from `main`, carrying `specs/011-split-pons-credentials/`; leave the owner's uncommitted edits in `terra Infrastructure Repository Build Guide.md` unstaged
 - [X] T002 (owner) Make both key pairs on the laptop, outside the repository (quickstart step 1), and place the public half at `bootstrap/keys/pons-uat-dev-<yyyymm>.pub.pem` (data-model.md Credential sets.Registered public key)
 - [X] T003 [P] Create `docs/proofs/0011-split-pons-credentials.md` with empty result tables for quickstart steps 3 to 8, including the open rows for the dev key swap (FR-013) and the key placement
-- [ ] T004 (owner) Record the login keys `app` and `workers` accept today (`ssh-keygen -lf ~/.ssh/authorized_keys`, fingerprints only) in `docs/proofs/0011-split-pons-credentials.md`, as the "before" of US4 scenario 4
+- [X] T004 (owner) Record the login keys `app` and `workers` accept today (`ssh-keygen -lf ~/.ssh/authorized_keys`, fingerprints only) in `docs/proofs/0011-split-pons-credentials.md`, as the "before" of US4 scenario 4
 
 ---
 
@@ -133,11 +133,11 @@ real resources; an agent never runs them. Every apply and uat run needs the owne
 - [X] T028 [P] Update `CLAUDE.md` "Current state" with spec 011 and its open owner and pons steps
 - [X] T029 [P] Update the pons identity row, the access-token text and the specs table in `terra Infrastructure Repository Build Guide.md`, and ship it in PR 2. The owner's pending edits to that file go first, in their own pull request; ask the owner before committing them
 - [X] T030 Run `pre-commit run --all-files` and `scripts/run-tests.sh`; open PR 2 "Give uat and dev their own pons login key (no spend)" with cost 0 USD and the server-level box; check the `dev` plan shows no changes, and stop if it does not
-- [ ] T031 [US3] (owner) Run `uat` create from the PR 2 branch, do the three login checks, run `uat` destroy; record in `docs/proofs/0011-split-pons-credentials.md` (quickstart step 5; SC-004)
-- [ ] T032 (owner) Merge PR 2 with `checks` and `uat-tested` green; start `drift.yml` from `main` and record that prod and dev are clean in `docs/proofs/0011-split-pons-credentials.md` (SC-006)
-- [ ] T033 [US1] (owner) Prove `app` and `workers` refuse the new key and their login gates refuse the uat and dev tokens, and that their accepted keys equal T004; record in `docs/proofs/0011-split-pons-credentials.md` (quickstart step 6; SC-005)
-- [ ] T034 Run the whole-repository key check and record it in `docs/proofs/0011-split-pons-credentials.md` (quickstart step 7; SC-007)
-- [ ] T035 Open a PR committing the filled `docs/proofs/0011-split-pons-credentials.md`, with the dev key swap and the key placement left open
+- [X] T031 [US3] (owner) Run `uat` create from the PR 2 branch, do the three login checks, run `uat` destroy; record in `docs/proofs/0011-split-pons-credentials.md` (quickstart step 5; SC-004)
+- [X] T032 (owner) Merge PR 2 with `checks` and `uat-tested` green; start `drift.yml` from `main` and record that prod and dev are clean in `docs/proofs/0011-split-pons-credentials.md` (SC-006)
+- [X] T033 [US1] (owner) Prove `app` and `workers` refuse the new key and their login gates refuse the uat and dev tokens, and that their accepted keys equal T004; record in `docs/proofs/0011-split-pons-credentials.md` (quickstart step 6; SC-005)
+- [X] T034 Run the whole-repository key check and record it in `docs/proofs/0011-split-pons-credentials.md` (quickstart step 7; SC-007)
+- [X] T035 Open a PR committing the filled `docs/proofs/0011-split-pons-credentials.md`, with the dev key swap and the key placement left open
 - [ ] T036 (owner, linked pons work) After pons swaps the key on the running dev server, record that `pons-ci-uat-dev` logs in on `ssh-dev` and `pons-ci` is refused, and close the row in `docs/proofs/0011-split-pons-credentials.md` (FR-013)
 - [ ] T037 (owner, linked pons work) Once pons's GitHub environments exist, put the private halves there per `docs/pons/credentials.md`, delete the laptop copies and the two OCI profiles, and record it in `docs/proofs/0011-split-pons-credentials.md`
 
