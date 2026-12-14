@@ -47,7 +47,7 @@ Looked up at 1.1.1.1 on 2026-12-14, 20:20 and 20:51.
 
 | # | What | Result |
 |---|---|---|
-| V1 | The DKIM key is created before its CNAME exists | yes, in 28 s (apply 2) |
+| V1 | The DKIM key is created before its CNAME exists | yes, in 28 s (apply 2); Oracle showed it active at 21:20, after needing attention at 20:54 |
 | V2 | The sender is created before DKIM is active | yes (apply 2) |
 | V3 | OCI accepts the condition on the sender's address | |
 | V4 | `read credentials` is enough to refresh a plan | |

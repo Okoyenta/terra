@@ -73,7 +73,7 @@ and an outside message still arrives.
 - [X] T013 [US2] In `stacks/global/domains.tf`, merge `dns_records` into the records of `appliedintelligent.com` at the `module.dns` call, leaving `local.domains` and `imports.tf` alone; T010 passes
 - [X] T014 [US2] Regenerate `stacks/global/README.md` and `modules/alert-mail/README.md`; run `scripts/run-tests.sh` and `pre-commit run --all-files`; open PR 2 "Add the alerts subdomain and its sender address (0 USD)"; confirm the posted plan reads 6 add, 0 change, 0 destroy
 - [ ] T015 [US2] (owner) Before the apply, record the existing mail records and the arrival of an outside message in `docs/proofs/0012-alert-mail.md` (quickstart step 2)
-- [ ] T016 [US2] (owner) Merge PR 2 and apply `global`; wait until DKIM is active; record V1 and V2 in `docs/proofs/0012-alert-mail.md`, using their fallbacks in research.md if needed
+- [X] T016 [US2] (owner) Merge PR 2 and apply `global`; wait until DKIM is active; record V1 and V2 in `docs/proofs/0012-alert-mail.md`, using their fallbacks in research.md if needed
 - [ ] T017 [US2] (owner) Repeat T015 after the apply and record that the answers are identical and the message arrived (SC-002) in `docs/proofs/0012-alert-mail.md`
 
 **Checkpoint**: the sender exists; nobody can use it yet; existing mail is proved unchanged.
