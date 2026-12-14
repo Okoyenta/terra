@@ -12,7 +12,8 @@ address are left out. Empty cells are still to be done.
 | 3 | `prod` (alarms) | 6 / 0 / 0 | | |
 | 4 | `bootstrap` (credential) | 7 / 1 / 0 | | |
 
-Apply 1: the plan step's log shows `(redacted)`, not values: _to fill in_.
+Apply 1 prints no credential, so the log filter is proved by its test there, and on a real removal by
+proof 11. The plan step's log still shows the plan and its counts: _to fill in_.
 
 ## Existing mail, before and after apply 2
 

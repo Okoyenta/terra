@@ -47,8 +47,8 @@ owner's go-ahead for that apply.
 - [X] T004 [P] Write `scripts/tests/alert-mail.test.sh`, failing at first: every `terraform … plan` step in `.github/workflows/plan.yml` and `.github/workflows/apply.yml` is piped through `scripts/plan-comment.sh --redact-only` with `pipefail` set; a sample plan that removes a credential comes out of the filter with no part of its password, also when the password contains an escaped quote or backslash or is shown as `"old" -> "new"`; the counts line passes through unchanged
 - [X] T005 Add the four statements of research R5 to `bootstrap/identities.tf`, the two email ones outside `everyday_families`; T003 passes
 - [X] T006 [P] Correct the pattern in `scripts/plan-comment.sh` as in research R6, then pipe the raw plan step through the filter in `.github/workflows/plan.yml` and `.github/workflows/apply.yml`, keeping a failed plan a failed step; T004 passes
-- [ ] T007 Run `scripts/run-tests.sh` and `pre-commit run --all-files`; open PR 1 "Let the pipeline manage alert mail and hide passwords in plan logs (no spend)", with the expected counts 0 add, 4 change, 0 destroy
-- [ ] T008 (owner) Merge PR 1 and apply `bootstrap`; record the run in `docs/proofs/0012-alert-mail.md` and confirm that its plan log shows `(redacted)`, not values
+- [X] T007 Run `scripts/run-tests.sh` and `pre-commit run --all-files`; open PR 1 "Let the pipeline manage alert mail and hide passwords in plan logs (no spend)", with the expected counts 0 add, 4 change, 0 destroy
+- [ ] T008 (owner) Merge PR 1 and apply `bootstrap`; record the run in `docs/proofs/0012-alert-mail.md` and confirm that its plan log still shows the plan and its counts through the filter (this plan prints no credential; proof 11 shows a real redaction)
 
 **Checkpoint**: no new resource exists; the rights and the filter do.
 

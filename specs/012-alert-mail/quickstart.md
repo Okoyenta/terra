@@ -28,7 +28,7 @@ done
 
 | # | Root | Expected counts | Then check |
 |---|---|---|---|
-| 1 | `bootstrap` | 0 add, 4 change, 0 destroy | the plan step's log shows `(redacted)`, not values |
+| 1 | `bootstrap` | 0 add, 4 change, 0 destroy | the plan step's log still shows the plan and its counts through the filter |
 | 2 | `global` | 6 add, 0 change, 0 destroy | the domain's DKIM is active; the three records resolve |
 | 3 | `prod` | 6 add, 0 change, 0 destroy | six alarms, all OK |
 | 4 | `bootstrap` | 7 add, 1 change, 0 destroy | secret `pons-alert-mail-smtp` exists |
