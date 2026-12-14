@@ -110,7 +110,7 @@ The job was still green: the step pipes the script into `tee`, which hides its e
 
 | # | Check | Expected | Actual |
 |---|---|---|---|
-| 17 | pons swaps the login key on the running dev server | `pons-ci-uat-dev` logs in on `ssh-dev`; `pons-ci` is refused | **open** |
-| 18 | Private halves placed in pons's GitHub environments; laptop copies and OCI profiles deleted | done | **open** |
+| 17 | pons swaps the login key on the running dev server | `pons-ci-uat-dev` logs in on `ssh-dev`; `pons-ci` is refused | 2026-12-14 16:14, by hand with the owner's key (pons has no playbooks yet): replaced in the `ubuntu`, `root` and `opc` key files. `pons-ci-uat-dev` and the owner's key log in on `dev-dev`; `pons-ci` gets `Permission denied (publickey)` |
+| 18 | Private halves placed in pons's GitHub environments; laptop copies and OCI profiles deleted | done | 2026-12-14: 6 secrets in each of `staging`, `prod`, `shared`, `uat`, `dev`, none repository-wide; laptop copies and both profiles deleted. From an unmerged branch only `uat` ran, and its two stored keys matched; the other four refused the branch. The keys stored in those four are first used by row 19 |
 | 19 | pons's first inventory run with each identity | the expected hosts are listed | **open** |
 | 20 | pons's first playbook run on uat | succeeds with the uat and dev set | **open** |

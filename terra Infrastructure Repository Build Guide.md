@@ -43,12 +43,12 @@ GitHub Actions runs each stack: global holds the account-wide pieces, prod holds
 | Pages sites | `specs/008-r2-backups-pages` (PR 2b) | **Not built.** Waits until the owner settles the site and blog domains; kept on the local branch `008-global-sites-wip` |
 | Monitoring heartbeat | `specs/009-monitoring-heartbeat` | Applied, **paused**. Switched on by PR 3 (`monitoring_heartbeat_enabled = true`) once pons's Alertmanager sends signals. Proof `0009-monitoring-heartbeat.md` |
 | dev server | `specs/010-dev-server` | Applied 2026-12-11; start/stop cycle proved. Browser checks of T3 Code and VS Code, and the "dev cannot reach prod" check, wait for pons's `dev` role. Proof `0010-dev-server.md` |
-| Separate pons credentials | `specs/011-split-pons-credentials` | Identities applied and proved 2026-12-14 (#74). New uat and dev servers take the login key `pons-ci-uat-dev` (#75). The running dev server keeps `pons-ci` until pons swaps it. Proof `0011-split-pons-credentials.md` |
+| Separate pons credentials | `specs/011-split-pons-credentials` | Identities applied and proved 2026-12-14 (#74). New uat and dev servers take the login key `pons-ci-uat-dev` (#75). The running dev server's key was swapped and the private keys moved to pons's GitHub environments on 2026-12-14. Proof `0011-split-pons-credentials.md` |
 | Workers disk to 50 GB | PR #63 | Applied 2026-12-11 by replacing `workers` (new private IP 10.10.2.148) |
 
 **What is left, all owner steps or pons work:**
 
-- pons: create the MySQL databases and users, install `mysqld_exporter`, the admin rotation playbook, the apps' S3 settings per Compose project, backup jobs with unique names, Alertmanager's watchdog route to the heartbeat, and the `dev` role (T3 Code on 3773, code-server on 8080; contract in `docs/pons/dev-role.md`). Swap the login key on the running dev server and keep the production credentials in environments that accept `main` only (`docs/pons/credentials.md`).
+- pons: create the MySQL databases and users, install `mysqld_exporter`, the admin rotation playbook, the apps' S3 settings per Compose project, backup jobs with unique names, Alertmanager's watchdog route to the heartbeat, and the `dev` role (T3 Code on 3773, code-server on 8080; contract in `docs/pons/dev-role.md`). Never put a git credential that can push on dev (`docs/pons/credentials.md`).
 - terra after pons: switch the heartbeat on (spec 009 PR 3); unpause the site monitors (`sites_monitored`) once the sites serve.
 - Proofs still open: R2 backup proof and expiry checks, media day-32 cleanup, the dev browser and isolation checks, pons's first inventory run with each of its identities.
 - Pages (spec 008 PR 2b) once the site and blog domains are decided.

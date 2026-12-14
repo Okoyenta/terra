@@ -87,9 +87,10 @@ Spec 011
 production only; `pons-uat-dev` with `pons-ci-uat-dev` is uat and dev only (their inventory and
 `pons-access-ci` in each). It is applied and proved
 (`docs/proofs/0011-split-pons-credentials.md`). The keys in `stacks/{uat,dev}/keys` are guarded by `scripts/tests/login-keys.test.sh`. A `pons-*` secret added to
-`pons_secret_names` also goes in `pons_prod_secrets` in `scripts/scope-proof.sh`. Linked pons work, still open: swap the key on
-the running dev server (it still accepts `pons-ci`), hold the production set only in environments that
-accept `main`, and no push-capable git credential on dev; the contract is `docs/pons/credentials.md`.
+`pons_secret_names` also goes in `pons_prod_secrets` in `scripts/scope-proof.sh`. The running dev server has
+the new key, and pons's GitHub environments hold the private halves, the production set only where
+`main` alone is accepted. Standing rule for pons: no push-capable git credential on dev; the contract
+is `docs/pons/credentials.md`. Open: pons's first inventory run and first uat playbook run.
 The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the

@@ -29,6 +29,7 @@ Rotation: [runbook](../runbook.md#login-key-rotate) and the root README.
    Branch code run on uat shares dev's credentials, so a push credential there would lead to `main` and
    the production set. Read-only credentials are allowed. pons's brief 1
    must say the same.
-4. Swap the login key on the running dev server, with dev started. Add `pons-ci-uat-dev`; prove a login
+4. At every later key rotation, swap the login key on the running dev server, with dev started (first
+   done 2026-12-14). Add `pons-ci-uat-dev`; prove a login
    with it; remove `pons-ci`; prove it is refused. Never remove the owner's key. Report the result to
    terra's `docs/proofs/0011-split-pons-credentials.md`.

@@ -138,8 +138,8 @@ real resources; an agent never runs them. Every apply and uat run needs the owne
 - [X] T033 [US1] (owner) Prove `app` and `workers` refuse the new key and their login gates refuse the uat and dev tokens, and that their accepted keys equal T004; record in `docs/proofs/0011-split-pons-credentials.md` (quickstart step 6; SC-005)
 - [X] T034 Run the whole-repository key check and record it in `docs/proofs/0011-split-pons-credentials.md` (quickstart step 7; SC-007)
 - [X] T035 Open a PR committing the filled `docs/proofs/0011-split-pons-credentials.md`, with the dev key swap and the key placement left open
-- [ ] T036 (owner, linked pons work) After pons swaps the key on the running dev server, record that `pons-ci-uat-dev` logs in on `ssh-dev` and `pons-ci` is refused, and close the row in `docs/proofs/0011-split-pons-credentials.md` (FR-013)
-- [ ] T037 (owner, linked pons work) Once pons's GitHub environments exist, put the private halves there per `docs/pons/credentials.md`, delete the laptop copies and the two OCI profiles, and record it in `docs/proofs/0011-split-pons-credentials.md`
+- [X] T036 (owner, linked pons work) After pons swaps the key on the running dev server, record that `pons-ci-uat-dev` logs in on `ssh-dev` and `pons-ci` is refused, and close the row in `docs/proofs/0011-split-pons-credentials.md` (FR-013)
+- [X] T037 (owner, linked pons work) Once pons's GitHub environments exist, put the private halves there per `docs/pons/credentials.md`, delete the laptop copies and the two OCI profiles, and record it in `docs/proofs/0011-split-pons-credentials.md`
 
 ---
 
