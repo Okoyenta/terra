@@ -174,12 +174,14 @@ run "prod_owns_the_tunnel_hostnames" {
       "ssh-app.appliedintelligent.com"     = "prod"
       "ssh-workers.appliedintelligent.com" = "prod"
       "grafana.appliedintelligent.com"     = "prod"
+      "auth.appliedintelligent.com"        = "prod"
+      "auth-admin.appliedintelligent.com"  = "prod"
       "ssh-uat.appliedintelligent.com"     = "uat"
       "ssh-dev.appliedintelligent.com"     = "dev"
       "code.appliedintelligent.com"        = "dev"
       "vscode.appliedintelligent.com"      = "dev"
     }
-    error_message = "Exactly the five prod tunnel hostnames, ssh-uat (global's uat tunnel, spec 005 R12) and dev's ssh-dev and code (spec 010 R6) are routed to tunnels outside module.dns (spec 004 FR-014)."
+    error_message = "Exactly the seven prod tunnel hostnames (auth and auth-admin since spec 014), ssh-uat (global's uat tunnel, spec 005 R12) and dev's ssh-dev and code (spec 010 R6) are routed to tunnels outside module.dns (spec 004 FR-014)."
   }
 }
 
