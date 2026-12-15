@@ -19,6 +19,7 @@ out. Empty cells are still to be done.
 | 4 | `bootstrap`, `registry-cleanup` API key, #95 | 0 / 1 / 1 / 0 | [49643370404](https://github.com/Okoyenta/terra/actions/runs/49643370404) | **Failed**: `400 You can not create ApiKey for this user`; the capability change applied, the key ran in parallel |
 | 5 | `bootstrap`, key ordering fix, #96 | 0 / 1 / 0 / 0 | [49644554356](https://github.com/Okoyenta/terra/actions/runs/49644554356) | 1 added; fingerprint matches the local key. `modules/ci-identity` now creates API keys after the capability change (a fix outside spec 015) |
 | 6 | `bootstrap`, publisher policy split, #97 | 0 / 0 / 1 / 0 | [49649593760](https://github.com/Okoyenta/terra/actions/runs/49649593760) | 1 changed. Did not fix the publisher's login (research R3, task T046) |
+| 7 | `bootstrap`, publishing token rotation, `REGISTRY_PUBLISH_TOKENS = ["1","2"]` | 0 / 1 / 1 / 0 | [49657621272](https://github.com/Okoyenta/terra/actions/runs/49657621272), 2026-12-15 | 1 added (token 2), 1 changed (`registry-publish` secret, version 2). Token 2: `docker login` **Login Succeeded**; token 1 had always been refused. Token 2 copied into fabrica's `release` `REGISTRY_TOKEN`. Token 1 stays until a fabrica push with token 2 succeeds, then `["2"]` and apply (0 / 0 / 1) |
 
 ## Proofs
 
@@ -46,7 +47,7 @@ out. Empty cells are still to be done.
 | # | Question | Result | Consequence |
 |---|---|---|---|
 | V1 | Registry charge in the cost report the day after the first push | | |
-| V2 | Login user name form that works | `<namespace>/<user>`: `pons-registry-fetch` gets `Login Succeeded` (2026-12-15). `<namespace>/Default/<user>`, `.../oracleidentitycloudservice/<user>` and the e-mail forms were not needed | The vault secrets' `username` is right. The publisher's refusal is not the name form (T046) |
+| V2 | Login user name form that works | `<namespace>/<user>`: `pons-registry-fetch` and `registry-publish` (token 2) both get `Login Succeeded` (2026-12-15). `<namespace>/Default/<user>`, `.../oracleidentitycloudservice/<user>` and the e-mail forms are not needed | The vault secrets' `username` is right. The publisher's first refusal was its token 1 (T046) |
 | V3 | Publisher refused deletes by operation name, and can still push and move labels | | |
 | V4 | Clean-up identity can delete and is refused a push | | |
 | V5 | Is `token` shown as sensitive in the bootstrap plan | On creation the plan shows `(known after apply)`; sensitivity shows only on a change or removal (the first rotation) | None: plan logs are redacted either way (`scripts/tests/registry.test.sh`) |

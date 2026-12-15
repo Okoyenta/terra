@@ -71,9 +71,10 @@ documentation; each has a check on the first real run (V1–V8) and a fallback.
     First applied as one statement with `any {INSPECT, READ, UPDATE}` inside it. Oracle refused the
     publisher's login (2026-12-15) while the fetcher logged in; the statement was split (#97) on the
     guess that a login has no operation and the `!=` conditions made it false. **The split did not fix
-    the login**: with the fetcher's exact read statement, the publisher is still refused, so the cause
-    is not this policy. It is followed up as task T046 (credential or a registry-side block after
-    repeated failed tests). The split is kept: its rights are the same.
+    the login**: with the fetcher's exact read statement, the publisher was still refused, also after 30
+    minutes without attempts. The cause was the first token: a new token (label 2, rotation run
+    49657621272) logged in at once with the same user, name and policy (task T046). Why Oracle refused
+    token 1 is unknown. The split is kept: its rights are the same.
     No REPOSITORY_CREATE, so a push to an unlisted app fails (FR-002, US1-2); no DELETE or MANAGE, so it
     can neither delete a repository nor make one public.
 - **V3 (verify, the riskiest item)**: that the `request.operation` exclusions refuse a delete through
