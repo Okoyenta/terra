@@ -137,8 +137,9 @@ permission; deletes are refused by operation name (research V3). Applied 2026-12
 with #96 creating API keys only after the capability change, #97 splitting the publisher's policy) and prod
 (#94, `fabrica/pons-test`); the `registry-cleanup` environment is set and its dry run passed. fabrica's
 `release` environment holds the publishing login (`REGISTRY_USERNAME`/`REGISTRY_TOKEN`, variables
-`REGISTRY`/`REGISTRY_PREFIX`). **Open:** Oracle refuses the publishing login while the fetching login works
-(task T046; #97 was not the fix). Owner steps: the proofs (`docs/proofs/0015-app-image-registry.md`,
+`REGISTRY`/`REGISTRY_PREFIX`). Oracle refused the first publishing token (#97's policy split did not help);
+token 2 (`REGISTRY_PUBLISH_TOKENS = ["1","2"]`, run 49657621272) logs in and is in fabrica. **Open:** after
+fabrica's first push with it, set `["2"]` and apply bootstrap to remove token 1. Owner steps: the proofs (`docs/proofs/0015-app-image-registry.md`,
 `scripts/registry-proof.sh`, which needs a local pons OCI profile and `crane`). Linked work: pons brief 7
 (`docs/pons/image-registry.md`), fabrica build step 3 (`docs/fabrica/image-registry.md`).
 The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
