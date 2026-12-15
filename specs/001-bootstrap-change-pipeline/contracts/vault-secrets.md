@@ -24,6 +24,8 @@ credential reads their metadata only; the uat credential reads metadata only (sp
 | `pons-betterstack-settings-export` | `prod-vault` | `{"url"}` of the Better Stack heartbeat for the weekly settings export | prod stack (spec 013) | pons |
 | `pons-betterstack-restore-drill` | `prod-vault` | `{"url"}` of the Better Stack heartbeat for the monthly restore drill | prod stack (spec 013) | pons |
 | `pons-alert-mail-smtp` | `prod-vault` | `{"host","port","username","password","from"}` for production alert mail | bootstrap (spec 012) | pons |
+| `pons-registry-fetch` | `prod-vault` | `{"registry","username","token","repository_prefix"}`: registry login that may only fetch fabrica's images | bootstrap (spec 015) | pons |
+| `registry-publish` | `prod-vault` | same shape: registry login that may publish fabrica's images; not `pons-*`, so neither pons nor a server can read it | bootstrap (spec 015) | the owner, who copies it into fabrica's release environment |
 | `server-uat-tunnel-token` | `uat-vault` | Cloudflare tunnel run token (base64) of the permanent uat tunnel | global stack (spec 005) | the uat server (first boot) |
 | `pons-access-ci` | `uat-vault` | `{"client_id","client_secret"}` of Access service token `uat-ci` (opens `ssh-uat` only) | global stack (spec 005) | `pons-uat-dev` (spec 011), the uat server |
 

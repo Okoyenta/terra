@@ -1,0 +1,52 @@
+# Proof 0015: app image registry
+
+Spec 015 (`specs/015-app-image-registry`); steps in its `quickstart.md`. Times are UTC. Tokens are left
+out. Empty cells are still to be done.
+
+## Decisions
+
+| Date | Decision | By |
+|---|---|---|
+| 2026-12-15 | Clean-up by the daily `registry-cleanup.yml` workflow and the delete-only `registry-cleanup` identity, in place of Oracle's console-only retention policy (research R5; spec FR-013) | owner, approved |
+
+## Applies
+
+| # | Root | Expected (add / change / destroy) | Run | Result |
+|---|---|---|---|---|
+| 1 | `bootstrap` (identities, tokens, secrets, everyday repo rights) | | | |
+| 2 | `prod` (repository `fabrica/pons-test`) | 1 / 0 / 0 | | |
+| 3 | `registry-cleanup.yml`, `dry_run=true` | no deletion | | |
+
+## Proofs
+
+| # | What | Expected | Result |
+|---|---|---|---|
+| 1 | Publish `proof-1` with `registry-publish` | stored; listed with label and fingerprint | |
+| 2 | Push to `fabrica/not-listed` | refused; no repository created; "create on first push" off | |
+| 3 | Overwrite release label `proof-1` | refused, or recorded as possible (research R9) | |
+| 4 | Move deploy label `prod` from `proof-1` to `proof-2` | label moves; content unchanged | |
+| 5 | Publisher deletes (registry protocol and Oracle API) | both refused (V3) | |
+| 6 | Publisher outside `fabrica/` and on the management interface | refused | |
+| 7 | Fetch `proof-1` by fingerprint on `prod-app` with `pons-registry-fetch` | manifest and a layer downloaded; digest matches | |
+| 8 | Fetcher pushes, tags, deletes | all refused | |
+| 9 | Anonymous list and fetch | refused | |
+| 10 | `scripts/scope-proof.sh` for `pons`, `pons-uat-dev`, servers | only `pons` reads `pons-registry-fetch`; none reads `registry-publish` | |
+| 11 | Credential types of the three identities | auth token; auth token; API key | |
+| 12 | Clean-up keeps in-use versions | kept `proof-1`, `proof-2` and the newest 5; `proof-3` deleted | |
+| 13 | Storage warning with `warn_gib=0` | one WARNING through `prod-alerts`; none on the next normal run | |
+| 14 | Rotate each token; old token after rotation | no failed push or fetch during; old token refused | |
+| 15 | Plan of a branch adding one app | 1 repository added, nothing else | |
+| 16 | Plan of a branch removing `pons-test` | blocked without `allow-destroy` | |
+
+## Verify items (research.md)
+
+| # | Question | Result | Consequence |
+|---|---|---|---|
+| V1 | Registry charge in the cost report the day after the first push | | |
+| V2 | Login user name form that works | | |
+| V3 | Publisher refused deletes by operation name, and can still push and move labels | | |
+| V4 | Clean-up identity can delete and is refused a push | | |
+| V5 | Is `token` shown as sensitive in the bootstrap plan | | |
+| V6 | Does Oracle Monitoring expose registry storage | | |
+| V7 | Does the image listing show the manifest media type | | |
+| V8 | Registry host reached through the service gateway | | |

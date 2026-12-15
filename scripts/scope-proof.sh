@@ -153,6 +153,7 @@ pons_prod_secrets=(
   pons-betterstack-backup-postgres-staging
   pons-betterstack-settings-export
   pons-betterstack-restore-drill
+  pons-registry-fetch
 )
 # Spec 007 FR-013, spec 008 US3, spec 009 FR-010, spec 012 FR-009 and spec 013 FR-010: only pons's production identity reads these. Servers
 # are covered by spec 006's server-* narrowing (docs/proofs/0006-prod-mysql.md); terra's own CI

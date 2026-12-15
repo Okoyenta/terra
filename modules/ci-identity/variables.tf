@@ -134,6 +134,47 @@ variable "smtp_secret" {
   }
 }
 
+variable "auth_tokens" {
+  type        = list(string)
+  description = "Labels of the auth tokens of this user, at most two; the last one is delivered to auth_token_secret. Empty keeps auth tokens off. Never reuse a label (spec 015 data-model.md Token labels)."
+  default     = []
+
+  validation {
+    condition     = length(var.auth_tokens) <= 2
+    error_message = "OCI allows at most 2 auth tokens per user; remove the old label before adding a third."
+  }
+
+  validation {
+    condition     = length(distinct(var.auth_tokens)) == length(var.auth_tokens) && alltrue([for l in var.auth_tokens : can(regex("^[a-z0-9-]+$", l))])
+    error_message = "Labels must be different from each other and hold lower-case letters, digits and dashes only."
+  }
+}
+
+variable "auth_token_secret" {
+  type = object({
+    compartment_id    = string
+    vault_id          = string
+    key_id            = string
+    secret_name       = string
+    registry          = string
+    username          = string
+    repository_prefix = string
+  })
+  description = "Where to write the delivered auth token as a JSON vault secret with the registry login (spec 015 data-model.md Secrets). Requires auth_tokens."
+  default     = null
+
+  validation {
+    condition     = var.auth_token_secret == null || length(var.auth_tokens) > 0
+    error_message = "auth_token_secret needs at least one label in auth_tokens."
+  }
+
+  # Server identities read server-* secrets (spec 006); a token must never be named so they can read it.
+  validation {
+    condition     = var.auth_token_secret == null || (can(regex("^[a-z][a-z0-9-]+$", var.auth_token_secret.secret_name)) && !startswith(var.auth_token_secret.secret_name, "server-"))
+    error_message = "secret_name must be lower-case letters, digits and dashes, and must not start with server- (servers read those)."
+  }
+}
+
 variable "policy_statements" {
   type        = list(string)
   description = "Policy statements for this identity's group, attached at tenancy level. Use the literal token GROUP for the group name."

@@ -9,7 +9,7 @@ locals {
   # Public keys per identity: keys/<identity>-<yyyymm>.pub.pem, or <identity>-<yyyymm>-<n>.pub.pem for
   # a second key in the same month (data-model.md Identity.api_public_keys).
   api_keys = {
-    for name in keys(local.identities) : name => {
+    for name in concat(keys(local.identities), keys(local.registry_identities)) : name => {
       for f in local.key_files : basename(f) => file("${path.module}/${f}")
       if can(regex("^${name}-[0-9]{6}(-[0-9]+)?\\.pub\\.pem$", basename(f)))
     }
@@ -90,6 +90,9 @@ locals {
           # global creates the alert mail sender in ai:prod (spec 012 research R2, R5). Not in
           # everyday_families: dev has no mail.
           "Allow group GROUP to manage email-family in compartment ai:prod",
+          # prod creates the app image repositories (spec 015 research R10). Not in everyday_families:
+          # dev and uat have no registry.
+          "Allow group GROUP to manage repos in compartment ai:prod",
           "Allow group GROUP to manage usage-budgets in tenancy",
           "Allow group GROUP to inspect compartments in tenancy",
           "Allow group GROUP to read objectstorage-namespaces in tenancy",
@@ -112,6 +115,7 @@ locals {
         [for r in local.everyday_uat_plan : "Allow group GROUP to ${r} in compartment ai:uat"],
         [
           "Allow group GROUP to read email-family in compartment ai:prod",
+          "Allow group GROUP to read repos in compartment ai:prod",
           "Allow group GROUP to read usage-budgets in tenancy",
           "Allow group GROUP to inspect compartments in tenancy",
           "Allow group GROUP to read objectstorage-namespaces in tenancy",
@@ -270,6 +274,55 @@ locals {
     }
   }
 
+  # Registry for fabrica's app images (spec 015). target.repo.name matches the repository path, so
+  # /fabrica*/ covers every fabrica/<app>. Rights per research R4: Oracle gives push and image delete
+  # the same permission (REPOSITORY_UPDATE), so deletes are refused by operation name.
+
+  registry_identities = {
+    # --- Publishing: fabrica's release job pushes versions and moves deploy labels; it cannot delete,
+    # create a repository or make one public. If the operation exclusions do not hold (research V3),
+    # the proof records it and the owner decides (plan.md Complexity Tracking) ---
+    "registry-publish" = {
+      description = "Publishes fabrica's app images to fabrica/* in ai:prod; token in the prod vault as registry-publish, copied by the owner into fabrica."
+      api         = false
+      statements = [
+        "Allow group GROUP to manage repos in compartment ai:prod where all {target.repo.name = /fabrica*/, any {request.permission = 'REPOSITORY_INSPECT', request.permission = 'REPOSITORY_READ', request.permission = 'REPOSITORY_UPDATE'}, request.operation != 'DeleteContainerImage', request.operation != 'RemoveContainerVersion', request.operation != 'RestoreContainerImage'}",
+      ]
+    }
+
+    # --- Fetching: production servers, through pons, download versions; nothing else ---
+    "registry-fetch" = {
+      description = "Fetches fabrica's app images from fabrica/* in ai:prod; token in the prod vault for pons."
+      api         = false
+      statements = [
+        "Allow group GROUP to read repos in compartment ai:prod where target.repo.name = /fabrica*/",
+      ]
+    }
+
+    # --- Clean-up: the daily registry-cleanup workflow deletes images the rule does not keep, and
+    # warns when storage nears the free allowance (research R5, R8). Listing needs inspect without a
+    # repository name; the only change it may make is DeleteContainerImage (verify V4) ---
+    "registry-cleanup" = {
+      description = "Deletes old fabrica images and checks storage; key held in GitHub environment registry-cleanup."
+      api         = true
+      statements = [
+        "Allow group GROUP to inspect repos in compartment ai:prod",
+        "Allow group GROUP to read repos in compartment ai:prod where target.repo.name = /fabrica*/",
+        "Allow group GROUP to manage repos in compartment ai:prod where all {target.repo.name = /fabrica*/, request.permission = 'REPOSITORY_UPDATE', request.operation = 'DeleteContainerImage'}",
+        "Allow group GROUP to read buckets in compartment ai:prod where any {target.bucket.name = 'ai-media-prod', target.bucket.name = 'ai-media-staging'}",
+        "Allow group GROUP to read objectstorage-namespaces in tenancy",
+        "Allow group GROUP to inspect ons-topics in compartment ai:prod",
+        "Allow group GROUP to use ons-topics in compartment ai:prod where request.permission = 'ONS_TOPIC_PUBLISH'",
+      ]
+    }
+  }
+
+  # Where each registry token is delivered (spec 015 data-model.md Secrets).
+  registry_secrets = {
+    "registry-publish" = { secret_name = "registry-publish", labels = var.registry_publish_tokens }
+    "registry-fetch"   = { secret_name = "pons-registry-fetch", labels = var.registry_fetch_tokens }
+  }
+
   # Where each media-storage identity's S3 key is delivered (contracts/vault-secrets.md).
   storage_secrets = {
     "app-storage-prod"    = { secret_name = "pons-media-prod-s3", bucket = "ai-media-prod" }
@@ -279,7 +332,7 @@ locals {
 
 module "identity" {
   source   = "../modules/ci-identity"
-  for_each = local.identities
+  for_each = merge(local.identities, local.registry_identities)
 
   name              = each.key
   description       = each.value.description
@@ -308,6 +361,18 @@ module "identity" {
     host           = "smtp.email.${var.region}.oci.oraclecloud.com"
     port           = 587
     from           = var.alert_mail_sender
+  } : null
+
+  # Registry login tokens (spec 015).
+  auth_tokens = contains(keys(local.registry_secrets), each.key) ? local.registry_secrets[each.key].labels : []
+  auth_token_secret = contains(keys(local.registry_secrets), each.key) ? {
+    compartment_id    = module.compartment_env["prod"].id
+    vault_id          = module.vault["prod"].vault_id
+    key_id            = module.vault["prod"].key_id
+    secret_name       = local.registry_secrets[each.key].secret_name
+    registry          = local.registry_host
+    username          = "${data.oci_objectstorage_namespace.this.namespace}/${each.key}"
+    repository_prefix = "${data.oci_objectstorage_namespace.this.namespace}/fabrica/"
   } : null
 
   tags = local.tags

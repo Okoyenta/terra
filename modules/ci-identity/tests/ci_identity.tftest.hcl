@@ -287,3 +287,167 @@ run "rejects_smtp_secret_without_credential" {
 
   expect_failures = [var.smtp_secret]
 }
+
+# Spec 015: registry identities hold auth tokens only (data-model.md Identities, Token labels, Secrets).
+run "auth_token_identity_has_only_auth_tokens" {
+  command = plan
+
+  variables {
+    name              = "registry-fetch"
+    api_public_keys   = {}
+    policy_statements = ["Allow group GROUP to read repos in compartment ai:prod"]
+    auth_tokens       = ["1"]
+  }
+
+  assert {
+    condition     = join(",", output.credential_types) == "auth-token"
+    error_message = "With labels, auth tokens are the only credential type that is on (spec 015 FR-010)."
+  }
+
+  assert {
+    condition = (
+      join(",", keys(oci_identity_auth_token.this)) == "1" &&
+      oci_identity_auth_token.this["1"].description == "registry-fetch 1" &&
+      length(oci_identity_api_key.this) == 0 && length(oci_identity_smtp_credential.this) == 0
+    )
+    error_message = "One auth token per label and no other credential."
+  }
+
+  assert {
+    condition     = length(oci_vault_secret.auth_token) == 0
+    error_message = "No secret without auth_token_secret."
+  }
+
+  assert {
+    condition     = [for k in output.keys : "${k.kind} ${k.name}"] == ["oci-auth-token registry-fetch 1"]
+    error_message = "The token must be in the key inventory with a rotate-by date."
+  }
+}
+
+run "auth_tokens_off_without_labels" {
+  command = plan
+
+  assert {
+    condition     = oci_identity_user_capabilities_management.this.can_use_auth_tokens == false && length(oci_identity_auth_token.this) == 0
+    error_message = "Auth tokens stay off for every identity without labels (spec 015 FR-010)."
+  }
+}
+
+run "auth_token_secret_carries_the_last_label" {
+  command = plan
+
+  variables {
+    name              = "registry-fetch"
+    api_public_keys   = {}
+    policy_statements = []
+    auth_tokens       = ["1", "2"]
+    auth_token_secret = {
+      compartment_id    = "ocid1.compartment.oc1..mockprod"
+      vault_id          = "ocid1.vault.oc1..mock"
+      key_id            = "ocid1.key.oc1..mock"
+      secret_name       = "pons-registry-fetch"
+      registry          = "ocir.eu-frankfurt-1.oci.oraclecloud.com"
+      username          = "mockns/registry-fetch"
+      repository_prefix = "mockns/fabrica/"
+    }
+  }
+
+  override_resource {
+    override_during = plan
+    target          = oci_identity_auth_token.this["1"]
+    values          = { token = "made-up-one" }
+  }
+
+  override_resource {
+    override_during = plan
+    target          = oci_identity_auth_token.this["2"]
+    values          = { token = "made-up-two" }
+  }
+
+  assert {
+    condition     = length(oci_identity_auth_token.this) == 2
+    error_message = "During a routine rotation both tokens work."
+  }
+
+  assert {
+    condition = nonsensitive(jsondecode(base64decode(oci_vault_secret.auth_token[0].secret_content[0].content)) == {
+      registry          = "ocir.eu-frankfurt-1.oci.oraclecloud.com"
+      username          = "mockns/registry-fetch"
+      token             = "made-up-two"
+      repository_prefix = "mockns/fabrica/"
+    })
+    error_message = "The secret carries the last label's token with exactly the four fields of data-model.md Secrets."
+  }
+
+  assert {
+    condition     = issensitive(oci_vault_secret.auth_token[0].secret_content[0].content)
+    error_message = "The secret's content must be sensitive (research R6, V5)."
+  }
+}
+
+run "rejects_three_auth_token_labels" {
+  command = plan
+
+  variables {
+    auth_tokens = ["1", "2", "3"]
+  }
+
+  expect_failures = [var.auth_tokens]
+}
+
+run "rejects_duplicate_auth_token_labels" {
+  command = plan
+
+  variables {
+    auth_tokens = ["1", "1"]
+  }
+
+  expect_failures = [var.auth_tokens]
+}
+
+run "rejects_bad_auth_token_label" {
+  command = plan
+
+  variables {
+    auth_tokens = ["Two"]
+  }
+
+  expect_failures = [var.auth_tokens]
+}
+
+run "rejects_auth_token_secret_without_token" {
+  command = plan
+
+  variables {
+    auth_token_secret = {
+      compartment_id    = "ocid1.compartment.oc1..mockprod"
+      vault_id          = "ocid1.vault.oc1..mock"
+      key_id            = "ocid1.key.oc1..mock"
+      secret_name       = "pons-registry-fetch"
+      registry          = "ocir.eu-frankfurt-1.oci.oraclecloud.com"
+      username          = "mockns/registry-fetch"
+      repository_prefix = "mockns/fabrica/"
+    }
+  }
+
+  expect_failures = [var.auth_token_secret]
+}
+
+run "rejects_auth_token_secret_readable_by_servers" {
+  command = plan
+
+  variables {
+    auth_tokens = ["1"]
+    auth_token_secret = {
+      compartment_id    = "ocid1.compartment.oc1..mockprod"
+      vault_id          = "ocid1.vault.oc1..mock"
+      key_id            = "ocid1.key.oc1..mock"
+      secret_name       = "server-registry"
+      registry          = "ocir.eu-frankfurt-1.oci.oraclecloud.com"
+      username          = "mockns/registry-fetch"
+      repository_prefix = "mockns/fabrica/"
+    }
+  }
+
+  expect_failures = [var.auth_token_secret]
+}

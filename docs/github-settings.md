@@ -42,6 +42,7 @@ counts typed when it was started.
 | `identity-apply` | owner | `main` only | OCI set for `terraform-identity`; `CLOUDFLARE_API_TOKEN` = token-creator; bootstrap variables |
 | `uat` | none (triggering the uat workflow is the approval) | all branches | OCI set for `terraform-uat` |
 | `dev-operator` | none | `main` only | OCI set for `dev-operator` |
+| `registry-cleanup` | none (the daily schedule is the approval; spec 015 research R5) | `main` only | OCI set for `registry-cleanup`; variable `PROD_COMPARTMENT_ID` = OCID of `ai/prod` (bootstrap output `compartment_ids.prod`; not secret) |
 
 **OCI set** = `OCI_USER_OCID`, `OCI_FINGERPRINT`, `OCI_PRIVATE_KEY`, `OCI_TENANCY_OCID`,
 `OCI_REGION`, `OCI_NAMESPACE`.
@@ -72,6 +73,8 @@ accept `main` only, so a branch that edits a workflow can still never reach a wr
 | Variable | Value | Used by |
 |---|---|---|
 | `ALERT_MAIL_CREDENTIALS` | JSON list of one or two labels, for example `["1"]`; not secret. Unset means `["1"]`. Set it for the first rotation and never delete it afterwards ([runbook](runbook.md#alert-mail-rotate)) | `plan.yml` and `apply.yml`, root `bootstrap` |
+| `REGISTRY_PUBLISH_TOKENS` | JSON list of one or two labels of the `registry-publish` auth tokens; not secret. Unset means `["1"]`. Never delete it once set ([runbook](runbook.md#registry-token-rotate)) | `plan.yml` and `apply.yml`, root `bootstrap` |
+| `REGISTRY_FETCH_TOKENS` | the same for `registry-fetch` | `plan.yml` and `apply.yml`, root `bootstrap` |
 
 ## Repository secrets
 

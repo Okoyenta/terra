@@ -152,6 +152,28 @@ variable "alert_mail_credentials" {
   }
 }
 
+variable "registry_publish_tokens" {
+  type        = list(string)
+  description = "Labels of the registry-publish auth tokens, one or two; the last is written to the registry-publish secret. CI passes the repository variable REGISTRY_PUBLISH_TOKENS (docs/runbook.md#registry-token-rotate). Never reuse a label."
+  default     = ["1"]
+
+  validation {
+    condition     = length(var.registry_publish_tokens) >= 1 && length(var.registry_publish_tokens) <= 2
+    error_message = "registry_publish_tokens must hold one label, or two during a rotation."
+  }
+}
+
+variable "registry_fetch_tokens" {
+  type        = list(string)
+  description = "Labels of the registry-fetch auth tokens, one or two; the last is delivered to pons. CI passes the repository variable REGISTRY_FETCH_TOKENS (docs/runbook.md#registry-token-rotate). Never reuse a label."
+  default     = ["1"]
+
+  validation {
+    condition     = length(var.registry_fetch_tokens) >= 1 && length(var.registry_fetch_tokens) <= 2
+    error_message = "registry_fetch_tokens must hold one label, or two during a rotation."
+  }
+}
+
 variable "pons_secret_names" {
   type        = list(string)
   description = "Secrets in the prod vault that pons may read. Every pons-* secret a brief adds is listed here in the same PR."
@@ -175,6 +197,8 @@ variable "pons_secret_names" {
     "pons-betterstack-backup-postgres-staging",
     "pons-betterstack-settings-export",
     "pons-betterstack-restore-drill",
+    # Registry login for production servers, read by pons (spec 015 FR-015).
+    "pons-registry-fetch",
   ]
 
   validation {
