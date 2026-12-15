@@ -102,6 +102,11 @@ decisions behind the plan, and the two items checked at the apply.
     dropped silently (the spec 013 lesson).
   - The validation sits in the module because the monitored hostnames are only known there. A
     prod-level validation could not see the zone name, which is a local.
+- **Changed at implementation**: `terraform test` cannot name a module's variable in
+  `expect_failures`, so prod's `site_monitors_enabled` also carries the key validation, against
+  `local.site_checks` (cross-object validation, Terraform ≥ 1.9). The module keeps its own as a
+  second guard. The module also gained an output `checks` (url, type, keyword, name per hostname) so
+  prod's tests can assert the sign-in monitor's settings.
 - **Alternatives considered**:
   - An object with optional attributes. Rejected: it silently drops misspelt keys (spec 013).
   - Keeping the bool and adding an exceptions list. Rejected: two switches for one idea.

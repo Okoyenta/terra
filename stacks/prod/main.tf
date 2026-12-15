@@ -21,6 +21,22 @@ locals {
     vault_id       = data.oci_kms_vaults.prod.vaults[0].id
     key_id         = data.oci_kms_keys.secrets.keys[0].id
   }
+
+  # Public hostname => its outside check: one per public route, with the route's own check settings
+  # where it has them (spec 014 research R4). Derived from the servers list, like the tunnels.
+  site_checks = merge([
+    for role, s in var.servers : {
+      for label, r in s.routes :
+      # A null setting takes the module's default (spec 004's check of /).
+      (label == "@" ? local.zone_name : "${label}.${local.zone_name}") => {
+        role          = role
+        path          = try(r.monitor.path, null)
+        keyword       = try(r.monitor.keyword, null)
+        runbook_entry = try(r.monitor.runbook_entry, null)
+      }
+      if r.access == "public"
+    }
+  ]...)
 }
 
 # Compartments are found by name, never by a hard-coded OCID (spec 003 research R8).
@@ -178,11 +194,12 @@ module "server" {
   tags            = local.tags
 }
 
-# Outside checks of the public sites, paused until pons serves them (FR-022).
+# Outside checks of the public addresses, each paused until its own switch is on (spec 004 FR-022;
+# spec 014 FR-006, FR-008).
 module "site_monitors" {
   source = "../../modules/uptime-monitor"
 
-  hostnames = merge([for role, t in module.tunnel : { for h in t.public_hostnames : h => role }]...)
-  enabled   = var.sites_monitored
+  hostnames = local.site_checks
+  enabled   = var.site_monitors_enabled
   tags      = local.tags
 }

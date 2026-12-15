@@ -13,10 +13,17 @@ variable "servers" {
     subnet    = string
     db_client = optional(bool, false)
     # Hostname label (@ = the zone apex) => local service and who may reach it. Every server also
-    # gets ssh-<role> (people and CI) without listing it here.
+    # gets ssh-<role> (people and CI) without listing it here. A public route gets an outside
+    # monitor; `monitor` sets the page it checks, the text it expects and its runbook entry
+    # (spec 014 research R4; modules/uptime-monitor). Without it: a success status from /.
     routes = optional(map(object({
       service = string
       access  = string
+      monitor = optional(object({
+        path          = optional(string)
+        keyword       = optional(string)
+        runbook_entry = optional(string)
+      }))
     })), {})
   }))
   description = "Servers keyed by role (data-model.md Servers list.key, .ocpus, .memory_gb, .boot_gb, .subnet, .db_client, .routes)."
@@ -31,6 +38,17 @@ variable "servers" {
       routes = {
         "@"       = { service = "http://localhost:80", access = "public" }
         "staging" = { service = "http://localhost:80", access = "public" }
+        # Shared login service, public: every product signs in here (spec 014 FR-001). Caddy
+        # dispatches to Keycloak (pons).
+        # Its monitor checks Keycloak's readiness page, which fails when sign-in cannot work
+        # (spec 014 FR-006, research R3; pons contract docs/pons/auth-addresses.md).
+        "auth" = {
+          service = "http://localhost:80"
+          access  = "public"
+          monitor = { path = "/health/ready", keyword = "\"UP\"", runbook_entry = "sign-in-down" }
+        }
+        # The login service's admin pages: owner only, behind Access; CI refused (spec 014 FR-002).
+        "auth-admin" = { service = "http://localhost:80", access = "people" }
       }
     }
     workers = {
@@ -82,6 +100,12 @@ variable "servers" {
       length(distinct(flatten([for k, s in var.servers : concat(keys(s.routes), ["ssh-${k}"])])))
     )
     error_message = "Every hostname label must be unique across servers (ssh-<role> is added to each server automatically)."
+  }
+
+  # Only a public route has an outside monitor; Access answers for the others (spec 014 FR-007).
+  validation {
+    condition     = alltrue(flatten([for s in values(var.servers) : [for r in values(s.routes) : r.monitor == null || r.access == "public"]]))
+    error_message = "monitor may be set only on a public route; check: ${join(", ", flatten([for k, s in var.servers : [for l, r in s.routes : "${k}.${l}" if !(r.monitor == null || r.access == "public")]]))}."
   }
 
   # --- Free allowance totals (constitution II, FR-003). A validation fails the plan; a check would only warn.

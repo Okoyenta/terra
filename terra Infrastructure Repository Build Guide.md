@@ -51,7 +51,7 @@ GitHub Actions runs each stack: global holds the account-wide pieces, prod holds
 **What is left, all owner steps or pons work:**
 
 - pons: create the MySQL databases and users, install `mysqld_exporter`, the admin rotation playbook, the apps' S3 settings per Compose project, backup jobs with unique names that signal their outside checks only on success (`docs/pons/backup-heartbeats.md`), Alertmanager's watchdog route to the heartbeat, Alertmanager's mail through `pons-alert-mail-smtp` (`docs/pons/alert-mail.md`) and the `dev` role (T3 Code on 3773, code-server on 8080; contract in `docs/pons/dev-role.md`). Never put a git credential that can push on dev (`docs/pons/credentials.md`).
-- terra after pons: switch the heartbeat on (spec 009 PR 3); switch on each backup check as its job signals (spec 013); unpause the site monitors (`sites_monitored`) once the sites serve.
+- terra after pons: switch the heartbeat on (spec 009 PR 3); switch on each backup check as its job signals (spec 013); switch on each site monitor by its key in `site_monitors_enabled` once its address serves (spec 014; `auth` after pons brief 6 serves Keycloak).
 - Proofs still open: R2 backup proof and expiry checks, media day-32 cleanup, the dev browser and isolation checks, pons's first inventory run with each of its identities.
 - Pages (spec 008 PR 2b) once the site and blog domains are decided.
 
@@ -163,7 +163,7 @@ Cloudflare v5 is a [ground-up rewrite](https://developers.cloudflare.com/changel
 | Stack | Creates | Changes how often | Applied by |
 | --- | --- | --- | --- |
 | **global** | OCI budget (20 USD) with four alert rules; the zone `appliedintelligent.com` with all its records adopted, always-HTTPS, minimum TLS 1.2; R2 stores `ai-backups-prod` and `ai-backups-staging`; the permanent uat tunnel, `ssh-uat` behind Access, the `uat-ci` token and the `uat-alerts` topic (`uat.tf`). Records owned by prod and dev are listed in `records_owned_elsewhere` | Rarely | `apply.yml`, root `global` |
-| **prod** | VCN `prod` with app and data subnets, NAT and service gateways, emptied default security list, NSGs `internal`, `db-client`, `mysql`, closed bastion `prodbastion`; servers `app` and `workers`; one tunnel per server and its hostnames (apex, `staging`, `grafana`, `ssh-app`, `ssh-workers`); Access policies `prod-people` and `prod-ci`; alarms, tunnel and token-expiry alerts; paused site monitors; MySQL (`MySQL.Free`); media buckets; the paused monitoring and backup heartbeats | When servers are added or resized | `apply.yml`, root `prod` |
+| **prod** | VCN `prod` with app and data subnets, NAT and service gateways, emptied default security list, NSGs `internal`, `db-client`, `mysql`, closed bastion `prodbastion`; servers `app` and `workers`; one tunnel per server and its hostnames (apex, `staging`, `auth`, `auth-admin`, `grafana`, `ssh-app`, `ssh-workers`); Access policies `prod-people` and `prod-ci`; alarms, tunnel and token-expiry alerts; paused site monitors; MySQL (`MySQL.Free`); media buckets; the paused monitoring and backup heartbeats | When servers are added or resized | `apply.yml`, root `prod` |
 | **uat** | VCN `uat` (10.20.0.0/16) with its own NAT gateway, one server `uat` (1 core, 6 GB, 50 GB) built with prod's modules. No Cloudflare provider, no remote state | Created and destroyed per test | `uat.yml` |
 | **dev** | VCN `dev` (10.30.0.0/16) with its own NAT gateway, server `dev-dev` (1 core, 6 GB, 50 GB), its tunnel with `ssh-dev`, `code.appliedintelligent.com` (T3 Code) and `vscode.appliedintelligent.com` (code-server) behind Access, `dev-alerts` topic | Rarely. The server is stopped by default and its running state is never configuration | `apply.yml`, root `dev`; `dev.yml` starts and stops it |
 
@@ -336,7 +336,7 @@ Prometheus, Grafana, Loki, Alertmanager and Alloy run on `workers`, installed by
 | Budget | 1 USD, 50%, 100%, forecast | Live |
 | Cloudflare | Tunnel health and Access token expiry notifications | Live; tunnel-down email proved |
 | R2 usage | Weekly check against 8 GB in `drift.yml` | Live |
-| Better Stack site monitors | Apex and staging | Created **paused** (`sites_monitored = false`) until the sites serve |
+| Better Stack site monitors | Apex and staging (success status); `auth` (`"UP"` on `/health/ready`, runbook `sign-in-down`, spec 014) | Created **paused**; each switched on by its key in `site_monitors_enabled` once its address serves |
 | Better Stack heartbeat | Alertmanager signals every 60 s, alert after 5 minutes of silence | Created **paused**; switched on by spec 009 PR 3 |
 | Better Stack backup heartbeats | Four nightly dumps (alert after 30 h), settings export (8 days), restore drill (33 days); CRITICAL for prod data, WARNING otherwise; runbook `backup-silent` | Created **paused**; each switched on by its key in `backup_heartbeats_enabled` (spec 013) |
 | Alert mail | Email Delivery sender for Alertmanager; `prod-alert-mail-volume` (WARNING at 80 a day, 3,000 a month free) and five CRITICAL `prod-alert-mail-*` alarms for bounced, blocked, dropped or spam-marked mail, all to `prod-alerts` | Live (spec 012); the counters match the mail sent |

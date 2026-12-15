@@ -429,22 +429,57 @@ run "routes_and_access" {
 
   assert {
     condition = (
-      toset(keys(module.tunnel["app"].access_app_ids)) == toset(["ssh-app"]) &&
+      toset(keys(module.tunnel["app"].access_app_ids)) == toset(["ssh-app", "auth-admin"]) &&
       toset(keys(module.tunnel["workers"].access_app_ids)) == toset(["ssh-workers", "grafana"])
     )
-    error_message = "Access applications exist exactly for ssh-app, ssh-workers and grafana; the sites have none (FR-012, FR-013)."
+    error_message = "Access applications exist exactly for ssh-app, auth-admin (spec 014), ssh-workers and grafana; the sites and auth have none (FR-012, FR-013)."
   }
 
   assert {
     condition = toset(flatten([for t in module.tunnel : values(t.hostnames)])) == toset([
       "appliedintelligent.com", "staging.appliedintelligent.com", "ssh-app.appliedintelligent.com",
       "ssh-workers.appliedintelligent.com", "grafana.appliedintelligent.com",
+      "auth.appliedintelligent.com", "auth-admin.appliedintelligent.com",
     ])
-    error_message = "Prod owns exactly the five hostnames global accepts (FR-014; stacks/global records_owned_elsewhere)."
+    error_message = "Prod owns exactly the seven hostnames global accepts (FR-014, spec 014 FR-005; stacks/global records_owned_elsewhere)."
   }
 }
 
-# --- US6: outside monitors start paused ---------------------------------------------------------
+# --- Spec 014: the shared login service's addresses ---------------------------------------------
+# Only module outputs can be asserted here; modules/tunnel/tests proves the ingress order and that a
+# people route's Access application admits only the owner.
+
+run "auth_is_public_on_app" {
+  command = plan
+
+  assert {
+    condition = (
+      module.tunnel["app"].routes["auth"].hostname == "auth.appliedintelligent.com" &&
+      module.tunnel["app"].routes["auth"].service == "http://localhost:80" &&
+      module.tunnel["app"].routes["auth"].access == "public" &&
+      contains(module.tunnel["app"].public_hostnames, "auth.appliedintelligent.com") &&
+      !contains(keys(module.tunnel["app"].access_app_ids), "auth")
+    )
+    error_message = "auth routes to the app server's web port, public, with no Access application (spec 014 FR-001, FR-004)."
+  }
+}
+
+run "auth_admin_owner_only" {
+  command = plan
+
+  assert {
+    condition = (
+      module.tunnel["app"].routes["auth-admin"].hostname == "auth-admin.appliedintelligent.com" &&
+      module.tunnel["app"].routes["auth-admin"].service == "http://localhost:80" &&
+      module.tunnel["app"].routes["auth-admin"].access == "people" &&
+      contains(keys(module.tunnel["app"].access_app_ids), "auth-admin") &&
+      !contains(module.tunnel["app"].public_hostnames, "auth-admin.appliedintelligent.com")
+    )
+    error_message = "auth-admin routes to the same web port behind an Access application for people only: the owner, not CI (spec 014 FR-002)."
+  }
+}
+
+# --- US6: outside monitors start paused; spec 014: one switch per address ---------------------
 
 run "monitors_paused" {
   command = plan
@@ -453,22 +488,77 @@ run "monitors_paused" {
     condition = module.site_monitors.paused == {
       "appliedintelligent.com"         = true
       "staging.appliedintelligent.com" = true
+      "auth.appliedintelligent.com"    = true
     }
-    error_message = "Each public site has one outside monitor, paused until the sites are served (FR-018, FR-022)."
+    error_message = "Each public address has one outside monitor, paused until it is served (FR-018, FR-022; spec 014 FR-008, FR-010)."
   }
 }
 
-run "monitors_enabled" {
+run "one_site_switched_on" {
   command = plan
 
   variables {
-    sites_monitored = true
+    site_monitors_enabled = { "auth.appliedintelligent.com" = true }
   }
 
   assert {
-    condition     = !anytrue(values(module.site_monitors.paused)) && length(module.site_monitors.paused) == 2
-    error_message = "sites_monitored = true turns the monitors on (FR-022)."
+    condition = module.site_monitors.paused == {
+      "appliedintelligent.com"         = true
+      "staging.appliedintelligent.com" = true
+      "auth.appliedintelligent.com"    = false
+    }
+    error_message = "Switching one address on unpauses only its monitor (spec 014 FR-008, SC-006)."
   }
+}
+
+run "unknown_site_switch_fails" {
+  command = plan
+
+  variables {
+    site_monitors_enabled = { "auth.appliedintelligent.co" = true }
+  }
+
+  expect_failures = [var.site_monitors_enabled]
+}
+
+run "sign_in_monitor" {
+  command = plan
+
+  assert {
+    condition = (
+      module.site_monitors.checks["auth.appliedintelligent.com"].url == "https://auth.appliedintelligent.com/health/ready" &&
+      module.site_monitors.checks["auth.appliedintelligent.com"].monitor_type == "keyword" &&
+      module.site_monitors.checks["auth.appliedintelligent.com"].required_keyword == "\"UP\"" &&
+      startswith(module.site_monitors.checks["auth.appliedintelligent.com"].name, "CRITICAL sign-in-down auth.appliedintelligent.com ")
+    )
+    error_message = "The sign-in monitor checks Keycloak's readiness page for \"UP\" and names runbook sign-in-down (spec 014 FR-006, FR-010; research R3)."
+  }
+
+  assert {
+    condition = alltrue([
+      for h in ["appliedintelligent.com", "staging.appliedintelligent.com"] :
+      module.site_monitors.checks[h].url == "https://${h}/" &&
+      module.site_monitors.checks[h].monitor_type == "status" &&
+      startswith(module.site_monitors.checks[h].name, "CRITICAL site-down ${h} ")
+    ])
+    error_message = "The apex and staging monitors keep their spec 004 check (spec 014 FR-009)."
+  }
+}
+
+run "monitor_only_on_public_routes" {
+  command = plan
+
+  variables {
+    servers = {
+      app = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "app" }
+      workers = {
+        ocpus  = 1, memory_gb = 6, boot_gb = 50, subnet = "data"
+        routes = { grafana = { service = "http://localhost:3000", access = "people", monitor = { path = "/api/health" } } }
+      }
+    }
+  }
+
+  expect_failures = [var.servers]
 }
 
 # --- Spec 009: the monitoring heartbeat ---------------------------------------------------------
