@@ -509,6 +509,138 @@ run "heartbeat_handover" {
   }
 }
 
+# --- Spec 013: backup heartbeats (data-model.md Backup check) -----------------------------------
+
+run "backup_nightly_timing" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for k in ["mysql_prod", "mysql_staging", "postgres_prod", "postgres_staging"] :
+      module.backup_heartbeat[k].period_seconds == 86400 && module.backup_heartbeat[k].alert_after_seconds == 108000
+    ])
+    error_message = "Each nightly backup check expects a signal every 24 h and alerts after 30 h of silence (spec 013 FR-002)."
+  }
+}
+
+run "backup_weekly_monthly_timing" {
+  command = plan
+
+  assert {
+    condition     = module.backup_heartbeat["settings_export"].period_seconds == 604800 && module.backup_heartbeat["settings_export"].alert_after_seconds == 691200
+    error_message = "The settings export check expects a signal every 7 days and alerts after 8 days (spec 013 FR-002)."
+  }
+
+  assert {
+    condition     = module.backup_heartbeat["restore_drill"].period_seconds == 2678400 && module.backup_heartbeat["restore_drill"].alert_after_seconds == 2851200
+    error_message = "The restore drill check expects a signal every 31 days and alerts after 33 days (spec 013 FR-002)."
+  }
+}
+
+run "backup_paused_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(module.backup_heartbeat) == 6
+    error_message = "Exactly six backup checks (spec 013 FR-001)."
+  }
+
+  assert {
+    condition     = alltrue([for k, m in module.backup_heartbeat : m.paused == true])
+    error_message = "Every backup check is created paused (spec 013 FR-004)."
+  }
+}
+
+run "backup_switch_on_one" {
+  command = plan
+
+  variables {
+    backup_heartbeats_enabled = { postgres_prod = true }
+  }
+
+  assert {
+    condition     = module.backup_heartbeat["postgres_prod"].paused == false
+    error_message = "Its own key switches a backup check on (spec 013 FR-005)."
+  }
+
+  assert {
+    condition     = alltrue([for k, m in module.backup_heartbeat : m.paused == true if k != "postgres_prod"])
+    error_message = "Switching one check on leaves the other five paused (spec 013 FR-005)."
+  }
+
+  assert {
+    condition = (
+      module.backup_heartbeat["postgres_prod"].period_seconds == 86400 &&
+      module.backup_heartbeat["postgres_prod"].alert_after_seconds == 108000 &&
+      startswith(module.backup_heartbeat["postgres_prod"].name, "CRITICAL backup-silent prod postgres backup ")
+    )
+    error_message = "Switching on changes nothing but the paused state (spec 013 FR-005)."
+  }
+}
+
+run "backup_switch_typo_refused" {
+  command = plan
+
+  variables {
+    backup_heartbeats_enabled = { mysql_prd = true }
+  }
+
+  expect_failures = [var.backup_heartbeats_enabled]
+}
+
+run "backup_handover" {
+  command = plan
+
+  assert {
+    condition = local.backup_heartbeats["mysql_prod"].secret_name == "pons-betterstack-backup-mysql-prod" && (
+      local.backup_heartbeats["mysql_staging"].secret_name == "pons-betterstack-backup-mysql-staging") && (
+      local.backup_heartbeats["postgres_prod"].secret_name == "pons-betterstack-backup-postgres-prod") && (
+      local.backup_heartbeats["postgres_staging"].secret_name == "pons-betterstack-backup-postgres-staging") && (
+      local.backup_heartbeats["settings_export"].secret_name == "pons-betterstack-settings-export") && (
+    local.backup_heartbeats["restore_drill"].secret_name == "pons-betterstack-restore-drill")
+    error_message = "Each address goes to its own secret, named as bootstrap lets pons read it (spec 013 FR-008, FR-010)."
+  }
+
+  assert {
+    condition = (
+      toset(keys(output.backup_heartbeat_secret_ids)) == toset(keys(local.backup_heartbeats)) &&
+      alltrue([for k, id in output.backup_heartbeat_secret_ids : id == "ocid1.vaultsecret.oc1.eu-frankfurt-1.mock"])
+    )
+    error_message = "pons gets each check's secret id, by job (spec 013 FR-009)."
+  }
+
+  assert {
+    condition     = !strcontains(jsonencode(output.backup_heartbeat_secret_ids), "mock-token")
+    error_message = "The handover output never carries an address (spec 013 FR-009)."
+  }
+}
+
+run "heartbeats_within_free_allowance" {
+  command = plan
+
+  variables {
+    betterstack_free_heartbeats = 6
+  }
+
+  expect_failures = [output.backup_heartbeat_secret_ids]
+}
+
+run "backup_names" {
+  command = plan
+
+  assert {
+    condition = (
+      module.backup_heartbeat["mysql_prod"].name == "CRITICAL backup-silent prod mysql backup managed_by=terra env=prod stack=prod role=backup" &&
+      module.backup_heartbeat["mysql_staging"].name == "WARNING backup-silent staging mysql backup managed_by=terra env=prod stack=prod role=backup" &&
+      module.backup_heartbeat["postgres_prod"].name == "CRITICAL backup-silent prod postgres backup managed_by=terra env=prod stack=prod role=backup" &&
+      module.backup_heartbeat["postgres_staging"].name == "WARNING backup-silent staging postgres backup managed_by=terra env=prod stack=prod role=backup" &&
+      module.backup_heartbeat["settings_export"].name == "WARNING backup-silent settings export managed_by=terra env=prod stack=prod role=backup" &&
+      module.backup_heartbeat["restore_drill"].name == "WARNING backup-silent restore drill managed_by=terra env=prod stack=prod role=backup"
+    )
+    error_message = "Each check names its severity, runbook entry backup-silent and the tag marker (spec 013 FR-006)."
+  }
+}
+
 # --- FR-024: tags -------------------------------------------------------------------------------
 
 run "tags" {

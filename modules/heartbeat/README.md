@@ -1,8 +1,10 @@
 # heartbeat
 
 An outside heartbeat on Better Stack's free plan, and the vault secret that carries its address to
-pons (spec 009). The monitoring system (Alertmanager) sends a signal every `period_seconds`; after
-`alert_after_seconds` of silence Better Stack emails the team. The heartbeat starts paused (`enabled
+pons. Prod uses it for the monitoring system (spec 009, Alertmanager every 60 s) and for the six
+backup jobs (spec 013, nightly to monthly, `stacks/prod/backup-heartbeats.tf`). The sender signals
+every `period_seconds`; after `alert_after_seconds` of silence (under a year) Better Stack emails the
+team. The heartbeat starts paused (`enabled
 = false`) until signals arrive. The name carries the severity, the runbook entry and the tag marker,
 since Better Stack heartbeats have no tags.
 
@@ -54,7 +56,10 @@ in place, so the address stays the same. Rotate with `apply.yml` `replace` on
 
 | Name | Description |
 | ---- | ----------- |
+| alert\_after\_seconds | Seconds of silence after the last signal before the owner is alerted (period plus grace). |
 | heartbeat\_id | Better Stack heartbeat id. |
+| name | The heartbeat's name: severity, runbook entry, what it watches and the tag marker. |
 | paused | Whether the heartbeat is paused. |
+| period\_seconds | How often a signal is expected, in seconds. |
 | secret\_id | OCID of the vault secret holding the heartbeat's address; pons reads the value with its own credential. |
 <!-- END_TF_DOCS -->

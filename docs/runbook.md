@@ -353,6 +353,53 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   That plan prints the **old** address, which the apply retires (spec 009 research R2). Then pons
   re-reads `pons-betterstack-heartbeat` and reloads Alertmanager.
 
+## backup-silent
+
+- **Alert**: Better Stack heartbeat `<SEVERITY> backup-silent <job> managed_by=terra env=prod
+  stack=prod role=backup`, emailed to the Better Stack team (spec 013). All six start **paused**;
+  each is switched on by its own key in `backup_heartbeats_enabled` (`stacks/prod/variables.tf`).
+- **Means**: the named job sent no success signal for its period plus grace. A job signals only after
+  a successful run, so a run that failed looks the same as a run that never started.
+
+  | Check (key) | Severity | Expected | Alert after | pons job | Writes to |
+  |---|---|---|---|---|---|
+  | `prod mysql backup` (`mysql_prod`) | CRITICAL | nightly | 30 h | prod main database dump | `ai-backups-prod` |
+  | `staging mysql backup` (`mysql_staging`) | WARNING | nightly | 30 h | staging main database dump | `ai-backups-staging` |
+  | `prod postgres backup` (`postgres_prod`) | CRITICAL | nightly | 30 h | prod AI database dump | `ai-backups-prod` |
+  | `staging postgres backup` (`postgres_staging`) | WARNING | nightly | 30 h | staging AI database dump | `ai-backups-staging` |
+  | `settings export` (`settings_export`) | WARNING | weekly | 8 days | settings export | pons's choice |
+  | `restore drill` (`restore_drill`) | WARNING | monthly | 33 days | restore drill | (restores, writes nothing) |
+
+  A CRITICAL one means production data has no fresh copy: fix it the same day. Oracle keeps no
+  backup of the free MySQL; these dumps are the only ones.
+- **Do**:
+  1. Is `workers` up? Check `server-down` for `workers`. If it is down, follow `server-down`; then
+     run the job by hand once it is back (`monitoring-silent` will also have fired).
+  2. Did the job run and fail? Read its log on `workers` (pons). Fix it there; a failed run sends no
+     signal by design.
+  3. Did a backup reach R2 anyway (`backup-restore` step 1)? Then the job worked and only its signal
+     failed: check 4 and 5.
+  4. Can `workers` reach Better Stack? `curl -sS -o /dev/null -w '%{http_code}' https://uptime.betterstack.com/`
+     from `workers`.
+  5. Is the job using the current address? Compare (by hash, never printing it) the address in the
+     job's configuration with its vault secret (`backup_heartbeat_secret_ids` gives the ids; names
+     `pons-betterstack-backup-*`, `pons-betterstack-settings-export`, `pons-betterstack-restore-drill`).
+     After a rotation pons must re-read it.
+
+  Once fixed, run the job by hand: its signal resolves the alert.
+- **Switch on** (once per job): only after that check shows a recorded signal in Better Stack, or pons
+  confirms the job's call got HTTP 200. Merge a PR that adds the key with `true` to
+  `backup_heartbeats_enabled`'s default (plan: 1 to change). A misspelt key fails the plan. If the
+  check alerts after one period plus grace, the job is not signalling: switch it off and fix it first.
+- **Maintenance** (a job paused on purpose for longer than its grace): pause that check in Better
+  Stack for the window, or switch it off by PR. A hand pause shows as drift in the next plan and the
+  weekly `drift.yml`; the next prod apply resumes it.
+- **Rotate** (an address leaked, or a check was deleted by hand): start `apply.yml` with root `prod`,
+  `replace = module.backup_heartbeat["<key>"].betteruptime_heartbeat.this` and the counts from its
+  plan (the heartbeat replaced, its vault secret updated in place). That plan prints the **old**
+  address, which the apply retires (spec 009 research R2). Then pons re-reads the secret. The other
+  five checks are untouched. A leaked address lets anyone fake a successful backup: rotate first.
+
 ## alert-mail-volume
 
 - **Alarm**: `prod-alert-mail-volume`, severity **WARNING**, topic `prod-alerts` (spec 012 FR-014).

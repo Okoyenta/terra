@@ -90,6 +90,36 @@ run "alert_not_after_period" {
   expect_failures = [var.alert_after_seconds]
 }
 
+# Spec 013 research R1: Better Stack takes period and grace under a year each; a month is accepted.
+run "alert_after_a_year_refused" {
+  command = plan
+
+  variables {
+    alert_after_seconds = 31536000
+  }
+
+  expect_failures = [var.alert_after_seconds]
+}
+
+run "monthly_period_accepted" {
+  command = plan
+
+  variables {
+    period_seconds      = 2678400
+    alert_after_seconds = 2851200
+  }
+
+  assert {
+    condition     = betteruptime_heartbeat.this.period == 2678400
+    error_message = "A 31-day period is accepted (spec 013 research R1)."
+  }
+
+  assert {
+    condition     = betteruptime_heartbeat.this.period + betteruptime_heartbeat.this.grace == 2851200
+    error_message = "The restore drill alerts after 33 days of silence (spec 013 FR-002)."
+  }
+}
+
 # --- US2 and US3 --------------------------------------------------------------------------------
 
 run "paused_when_not_enabled" {
