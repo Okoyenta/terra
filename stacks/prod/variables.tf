@@ -94,10 +94,16 @@ variable "availability_domain_offset" {
   }
 }
 
-variable "sites_monitored" {
-  type        = bool
-  description = "Turns the outside uptime monitors of the public sites on. False (paused) until pons serves the sites; the pons brief that serves them sets it (spec 004 FR-022)."
-  default     = false
+variable "site_monitors_enabled" {
+  type        = map(bool)
+  description = "Full hostname => true to switch that public address's outside monitor on. Missing = off (paused). Each address is switched on by itself once it serves, in a one-line PR (spec 014 FR-008); a key that is not a monitored address fails the plan. Replaced sites_monitored (spec 004 FR-022)."
+  default     = {}
+
+  # A misspelt key would otherwise be ignored and leave its monitor silently paused.
+  validation {
+    condition     = alltrue([for h in keys(var.site_monitors_enabled) : contains(keys(local.site_checks), h)])
+    error_message = "site_monitors_enabled names addresses that have no outside monitor: ${join(", ", [for h in keys(var.site_monitors_enabled) : h if !contains(keys(local.site_checks), h)])}. Monitored: ${join(", ", sort(keys(local.site_checks)))}."
+  }
 }
 
 variable "monitoring_heartbeat_enabled" {

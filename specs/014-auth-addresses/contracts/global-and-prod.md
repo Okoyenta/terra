@@ -28,7 +28,10 @@
 | `runbook_entry` | module-wide | removed; per hostname |
 | `severity`, `tags` | — | unchanged |
 
-- Outputs `monitor_ids` and `paused` are unchanged.
+- Outputs `monitor_ids` and `paused` are unchanged. New output `checks`: hostname → url,
+  monitor_type, required_keyword and name (for stack tests).
+- prod's `site_monitors_enabled` validates its keys against the monitored hostnames as well
+  (research R5).
 - The README is regenerated.
 
 ### Expected prod plan

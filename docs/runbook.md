@@ -313,14 +313,40 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
 
 - **Alert**: Better Stack monitor `CRITICAL site-down <hostname> ...`, emailed to the Better Stack
   team. The monitors of `appliedintelligent.com` and `staging.appliedintelligent.com` start
-  **paused**: nothing serves the sites until pons does. The pons brief that serves them sets
-  `sites_monitored = true` in `stacks/prod` (a one-line PR).
+  **paused**: nothing serves the sites until pons does.
+- **Switch-on**: each address has its own switch (spec 014). Once an address serves, a one-line PR in
+  `stacks/prod` adds it to `site_monitors_enabled`, e.g. `{ "appliedintelligent.com" = true }`. Its
+  plan changes that monitor only, in place. A key that is not a monitored address fails the plan.
 - **Means**: the site did not answer `https://<hostname>/` with a success status.
 - **Do**:
   1. Open the site. A Cloudflare error page (502, 1033) means the origin or the tunnel: check
      `tunnel-down` and `server-down` for the `app` server. A page from the server itself (500, 503)
      means the web server or the app: check Caddy and the app containers (pons, fabrica).
   2. Check Cloudflare's status page for an incident on their side.
+
+## sign-in-down
+
+- **Alert**: Better Stack monitor `CRITICAL sign-in-down auth.appliedintelligent.com ...`, emailed to
+  the Better Stack team (spec 014). Every product signs in at `auth`, so this is an outage of all of
+  them.
+- **Means**: `https://auth.appliedintelligent.com/health/ready` did not contain `"UP"`: Keycloak is
+  not ready (often its database), Keycloak is down, Caddy does not publish the page, or the server or
+  tunnel is down.
+- **Do**:
+  1. Open `https://auth.appliedintelligent.com/health/ready`.
+     - A Cloudflare 502 or 1033: check `tunnel-down` and `server-down` for the `app` server.
+     - A 503 with `"DOWN"`: Keycloak runs but is not ready. Check which check is down; for the
+       database, check its alarms (`mysql-unreachable` or the PostgreSQL ones in pons) and
+       Keycloak's logs (pons).
+     - A 502 from Caddy: Keycloak's container is down (pons).
+     - A 404: Caddy no longer publishes the page; the pons contract `docs/pons/auth-addresses.md`
+       C3 is broken (pons).
+  2. Try a real sign-in to one product to confirm the impact.
+- **Switch-on**: the monitor starts **paused**. Only once the page shows `"UP"` through the public
+  address, a one-line PR sets `site_monitors_enabled = { "auth.appliedintelligent.com" = true }`
+  (keep any other keys already there).
+- **If Keycloak changes the page** (path or text) in an upgrade, change the `auth` route's `monitor`
+  in `stacks/prod/servers.tf` in the same release; until then this alert fires.
 
 ## monitoring-silent
 

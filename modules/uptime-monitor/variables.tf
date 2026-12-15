@@ -1,16 +1,42 @@
 variable "hostnames" {
-  type        = map(string)
-  description = "Public hostname => role of the server that serves it (data-model.md Site monitor). Each gets one monitor of https://<hostname>/."
+  type = map(object({
+    role          = string
+    path          = optional(string, "/")
+    keyword       = optional(string)
+    runbook_entry = optional(string, "site-down")
+  }))
+  description = "Public hostname => role of the server that serves it, and optionally the page to check (path), the text it must contain (keyword) and the runbook entry its alert names (data-model.md Site monitor; spec 014 research R4). Without a keyword the monitor expects a success status from https://<hostname><path>."
 
   validation {
     condition     = alltrue([for h in keys(var.hostnames) : can(regex("^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}$", h))])
     error_message = "hostnames keys must be lower-case hostnames, not URLs."
   }
+
+  validation {
+    condition     = alltrue([for h in values(var.hostnames) : startswith(h.path, "/")])
+    error_message = "Each path must start with /; check: ${join(", ", [for k, h in var.hostnames : k if !startswith(h.path, "/")])}."
+  }
+
+  validation {
+    condition     = alltrue([for h in values(var.hostnames) : h.keyword == null || try(length(h.keyword) > 0, false)])
+    error_message = "A keyword, when set, must not be empty."
+  }
+
+  validation {
+    condition     = alltrue([for h in values(var.hostnames) : can(regex("^[a-z][a-z0-9-]+$", h.runbook_entry))])
+    error_message = "Each runbook_entry must be a runbook anchor such as site-down."
+  }
 }
 
 variable "enabled" {
-  type        = bool
-  description = "Whether the monitors run. False (paused) until the sites are served; the pons brief that serves them sets it (spec 004 FR-022)."
+  type        = map(bool)
+  description = "Hostname => true to switch its monitor on. A missing key is off (paused). Each address is switched on by itself once it is served (spec 014 FR-008); a key that is not in hostnames fails the plan."
+  default     = {}
+
+  validation {
+    condition     = alltrue([for h in keys(var.enabled) : contains(keys(var.hostnames), h)])
+    error_message = "enabled names addresses that have no monitor: ${join(", ", [for h in keys(var.enabled) : h if !contains(keys(var.hostnames), h)])}."
+  }
 }
 
 variable "severity" {
@@ -21,17 +47,6 @@ variable "severity" {
   validation {
     condition     = contains(["CRITICAL", "WARNING"], var.severity)
     error_message = "severity must be CRITICAL or WARNING."
-  }
-}
-
-variable "runbook_entry" {
-  type        = string
-  description = "docs/runbook.md entry named in each monitor."
-  default     = "site-down"
-
-  validation {
-    condition     = can(regex("^[a-z][a-z0-9-]+$", var.runbook_entry))
-    error_message = "runbook_entry must be a runbook anchor such as site-down."
   }
 }
 
