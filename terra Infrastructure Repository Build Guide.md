@@ -21,7 +21,7 @@ The goals for the first version, and where they stand:
 | Arm servers and their boot volumes; `cloudflared` installed once at first boot | Apps, Keycloak, Kill Bill, PostgreSQL software, `cloudflared` upgrades |
 | The MySQL HeatWave DB system (main database) and its admin password | Databases and users inside MySQL; the small PostgreSQL for AI data |
 | Cloudflare zone, DNS records and zone settings, Tunnels, Access apps and tokens, R2 buckets | Backup jobs that write to R2 |
-| OCI budget, OCI alarms and notification topics, Cloudflare tunnel alerts, Better Stack monitors and heartbeat | Prometheus, Grafana, Loki, Alertmanager and their rules |
+| OCI budget, OCI alarms and notification topics, Cloudflare tunnel alerts, Better Stack monitors and heartbeats | Prometheus, Grafana, Loki, Alertmanager and their rules |
 | The Terraform state stores, every CI and tool identity and their keys (bootstrap) | App secrets and environment variables |
 
 &#91;embedded content: terra at a glance · repo, workflows, stacks, clouds, handover\]
@@ -45,12 +45,13 @@ GitHub Actions runs each stack: global holds the account-wide pieces, prod holds
 | dev server | `specs/010-dev-server` | Applied 2026-12-11; start/stop cycle proved. Browser checks of T3 Code and VS Code, and the "dev cannot reach prod" check, wait for pons's `dev` role. Proof `0010-dev-server.md` |
 | Separate pons credentials | `specs/011-split-pons-credentials` | Identities applied and proved 2026-12-14 (#74). New uat and dev servers take the login key `pons-ci-uat-dev` (#75). The running dev server's key was swapped and the private keys moved to pons's GitHub environments on 2026-12-14. Proof `0011-split-pons-credentials.md` |
 | Alert mail | `specs/012-alert-mail` | Applied 2026-12-14 (#80 to #83). Sender `monitoring@alerts.appliedintelligent.com`, its SPF, DKIM and DMARC records, six alarms and the credential `pons-alert-mail-smtp`. Three test alerts sent from `app` and accepted by the owner's provider. Inbox and header checks, the alarm triggers and one rotation still to do. Proof `0012-alert-mail.md` |
+| Backup heartbeats | `specs/013-backup-heartbeats` | **In code, not applied.** Six Better Stack heartbeats for pons's backup jobs (four nightly database dumps, the weekly settings export, the monthly restore drill), all **paused**, each switched on by its own key in `backup_heartbeats_enabled` once its job signals. Addresses only in the prod vault (`pons-betterstack-*`); 7 of 10 free heartbeats. PR 1 bootstrap (#85), PR 2 prod. Proof `0013-backup-heartbeats.md` |
 | Workers disk to 50 GB | PR #63 | Applied 2026-12-11 by replacing `workers` (new private IP 10.10.2.148) |
 
 **What is left, all owner steps or pons work:**
 
-- pons: create the MySQL databases and users, install `mysqld_exporter`, the admin rotation playbook, the apps' S3 settings per Compose project, backup jobs with unique names, Alertmanager's watchdog route to the heartbeat, Alertmanager's mail through `pons-alert-mail-smtp` (`docs/pons/alert-mail.md`) and the `dev` role (T3 Code on 3773, code-server on 8080; contract in `docs/pons/dev-role.md`). Never put a git credential that can push on dev (`docs/pons/credentials.md`).
-- terra after pons: switch the heartbeat on (spec 009 PR 3); unpause the site monitors (`sites_monitored`) once the sites serve.
+- pons: create the MySQL databases and users, install `mysqld_exporter`, the admin rotation playbook, the apps' S3 settings per Compose project, backup jobs with unique names that signal their outside checks only on success (`docs/pons/backup-heartbeats.md`), Alertmanager's watchdog route to the heartbeat, Alertmanager's mail through `pons-alert-mail-smtp` (`docs/pons/alert-mail.md`) and the `dev` role (T3 Code on 3773, code-server on 8080; contract in `docs/pons/dev-role.md`). Never put a git credential that can push on dev (`docs/pons/credentials.md`).
+- terra after pons: switch the heartbeat on (spec 009 PR 3); switch on each backup check as its job signals (spec 013); unpause the site monitors (`sites_monitored`) once the sites serve.
 - Proofs still open: R2 backup proof and expiry checks, media day-32 cleanup, the dev browser and isolation checks, pons's first inventory run with each of its identities.
 - Pages (spec 008 PR 2b) once the site and blog domains are decided.
 
@@ -60,7 +61,7 @@ GitHub Actions runs each stack: global holds the account-wide pieces, prod holds
 
 1. **OCI tenancy, home region `eu-frankfurt-1`, upgraded to Pay As You Go.** Always Free compute and the free MySQL only exist in the home region, and it cannot be changed.
 2. **Cloudflare account** holding the zone `appliedintelligent.com`. The domain is registered at **Spaceship**, not Cloudflare Registrar, so only DNS is on Cloudflare and terra does not check its registration settings (exception E3, spec 002). Zero Trust (Access) and R2 had to be enabled in the dashboard once before the first applies that used them.
-3. **Better Stack account**, free plan, for outside uptime monitors and the Alertmanager heartbeat.
+3. **Better Stack account**, free plan, for outside uptime monitors, the Alertmanager heartbeat and the backup heartbeats (10 heartbeats free; 7 used).
 4. **GitHub organisation** holding the `terra`, `pons` and `fabrica` repositories. On the free plan private repositories have no required reviewers, so the approval is the owner starting `apply.yml` by hand (constitution, active exception "approval by dispatch").
 
 **Credentials**
@@ -79,7 +80,7 @@ Bootstrap creates every OCI identity and its API key; only the owner's own conso
 
 Each environment holds `OCI_PRIVATE_KEY`, `OCI_FINGERPRINT`, `OCI_USER_OCID`, `OCI_TENANCY_OCID`, `OCI_REGION` and `OCI_NAMESPACE`, plus the Cloudflare tokens it needs (`CLOUDFLARE_API_TOKEN` to write, `CLOUDFLARE_READ_TOKEN` to plan; both issued by bootstrap) and `BETTERUPTIME_API_TOKEN`. Public keys live in `bootstrap/keys/` (named by month, so rotation adds a file); server SSH public keys live in `stacks/<env>/keys/`: the owner's everywhere, `pons-ci` in prod, `pons-ci-uat-dev` in uat and dev. They apply only when a server is created.
 
-Secrets made by terra or bootstrap are never outputs. They live in the environment's vault: the tunnel tokens (`server-<role>-tunnel-token`, read by the server itself), the CI Access token (`pons-access-ci`), the MySQL admin password (`pons-mysql-admin`), the media S3 keys (`pons-media-prod-s3`, `pons-media-staging-s3`), the R2 backup keys (`pons-r2-backup-prod`, `pons-r2-backup-staging`), the heartbeat address (`pons-betterstack-heartbeat`) and the alert mail credential (`pons-alert-mail-smtp`).
+Secrets made by terra or bootstrap are never outputs. They live in the environment's vault: the tunnel tokens (`server-<role>-tunnel-token`, read by the server itself), the CI Access token (`pons-access-ci`), the MySQL admin password (`pons-mysql-admin`), the media S3 keys (`pons-media-prod-s3`, `pons-media-staging-s3`), the R2 backup keys (`pons-r2-backup-prod`, `pons-r2-backup-staging`), the heartbeat addresses (`pons-betterstack-heartbeat` and the six backup ones, `pons-betterstack-backup-*`, `pons-betterstack-settings-export`, `pons-betterstack-restore-drill`) and the alert mail credential (`pons-alert-mail-smtp`).
 
 **Local tools**
 
@@ -97,7 +98,7 @@ terra/
 │   └── keys/                  # API public keys of the eight CI and tool identities
 ├── stacks/
 │   ├── global/                # budget, zone and records, R2 backups, the permanent uat tunnel/Access/topic
-│   ├── prod/                  # network, servers, tunnels, Access, MySQL, media, heartbeat
+│   ├── prod/                  # network, servers, tunnels, Access, MySQL, media, heartbeats
 │   ├── uat/                   # throwaway server built with prod's modules
 │   └── dev/                   # T3 Code and VS Code (code-server) server, stopped by default
 ├── modules/
@@ -150,7 +151,7 @@ terraform {
 | --- | --- | --- |
 | `oracle/oci` | `~> 9.15` | Compartments, identities, vaults, network, servers, MySQL, buckets, alarms, budget |
 | `cloudflare/cloudflare` (v5) | `~> 5.30` | Zone settings, DNS records, Tunnels, Access, R2, API tokens |
-| `BetterStackHQ/better-uptime` | `~> 0.22` | Site monitors and the heartbeat |
+| `BetterStackHQ/better-uptime` | `~> 0.22` | Site monitors and the heartbeats |
 | `hashicorp/random` | `~> 3.9` | The MySQL admin password, unique suffixes |
 | `hashicorp/time` | `~> 0.14` | Yearly key rotation, the uat `created_at` tag |
 | `hashicorp/http` | `~> 3.5` | Reading Cloudflare's API where v5 has no resource (domain checks) |
@@ -162,7 +163,7 @@ Cloudflare v5 is a [ground-up rewrite](https://developers.cloudflare.com/changel
 | Stack | Creates | Changes how often | Applied by |
 | --- | --- | --- | --- |
 | **global** | OCI budget (20 USD) with four alert rules; the zone `appliedintelligent.com` with all its records adopted, always-HTTPS, minimum TLS 1.2; R2 stores `ai-backups-prod` and `ai-backups-staging`; the permanent uat tunnel, `ssh-uat` behind Access, the `uat-ci` token and the `uat-alerts` topic (`uat.tf`). Records owned by prod and dev are listed in `records_owned_elsewhere` | Rarely | `apply.yml`, root `global` |
-| **prod** | VCN `prod` with app and data subnets, NAT and service gateways, emptied default security list, NSGs `internal`, `db-client`, `mysql`, closed bastion `prodbastion`; servers `app` and `workers`; one tunnel per server and its hostnames (apex, `staging`, `grafana`, `ssh-app`, `ssh-workers`); Access policies `prod-people` and `prod-ci`; alarms, tunnel and token-expiry alerts; paused site monitors; MySQL (`MySQL.Free`); media buckets; the paused heartbeat | When servers are added or resized | `apply.yml`, root `prod` |
+| **prod** | VCN `prod` with app and data subnets, NAT and service gateways, emptied default security list, NSGs `internal`, `db-client`, `mysql`, closed bastion `prodbastion`; servers `app` and `workers`; one tunnel per server and its hostnames (apex, `staging`, `grafana`, `ssh-app`, `ssh-workers`); Access policies `prod-people` and `prod-ci`; alarms, tunnel and token-expiry alerts; paused site monitors; MySQL (`MySQL.Free`); media buckets; the paused monitoring and backup heartbeats | When servers are added or resized | `apply.yml`, root `prod` |
 | **uat** | VCN `uat` (10.20.0.0/16) with its own NAT gateway, one server `uat` (1 core, 6 GB, 50 GB) built with prod's modules. No Cloudflare provider, no remote state | Created and destroyed per test | `uat.yml` |
 | **dev** | VCN `dev` (10.30.0.0/16) with its own NAT gateway, server `dev-dev` (1 core, 6 GB, 50 GB), its tunnel with `ssh-dev`, `code.appliedintelligent.com` (T3 Code) and `vscode.appliedintelligent.com` (code-server) behind Access, `dev-alerts` topic | Rarely. The server is stopped by default and its running state is never configuration | `apply.yml`, root `dev`; `dev.yml` starts and stops it |
 
@@ -206,7 +207,7 @@ Every server also gets `ssh-<role>` (people and CI) without listing it.
 | **uptime-monitor** | prod | Better Stack monitors for public hostnames (paused until the sites serve) |
 | **mysql** | prod | `MySQL.Free` DB system, 50 GB, at `.20` of the data subnet, `mysql` NSG only, deletion protection, final backup; generated admin password in the vault as `pons-mysql-admin`; 70% storage alarm |
 | **storage** | prod | Private media buckets and lifecycle rules; one storage alarm for the compartment. No keys (those are bootstrap's) |
-| **heartbeat** | prod | One Better Stack heartbeat (paused unless `enabled`) and the vault secret with its address |
+| **heartbeat** | prod | One Better Stack heartbeat (paused unless `enabled`) and the vault secret with its address; prod calls it once for monitoring and six times for backups |
 | **alert-mail** | global | OCI Email Delivery: the sending subdomain, its DKIM key and one approved sender; returns the SPF, DKIM and DMARC records for **dns** |
 | **mail-alarms** | prod | Six alarms on the mail service: volume at 80 a day (WARNING) and five for mail that does not arrive (CRITICAL) |
 
@@ -315,6 +316,7 @@ pons uses the `oracle.oci.oci` dynamic inventory filtered on `managed_by == "ter
 | `mysql_endpoint`, `mysql_admin_secret_id`, `mysql_id` | prod | pons: apps, Keycloak, Kill Bill, `mysqld_exporter`; admin password from `pons-mysql-admin` |
 | `media_buckets`, `media_s3_endpoint`, `object_storage_namespace` | prod | pons app config; keys from `pons-media-prod-s3`, `pons-media-staging-s3` |
 | `monitoring_heartbeat_secret_id` | prod | pons points Alertmanager's watchdog at `pons-betterstack-heartbeat` |
+| `backup_heartbeat_secret_ids` | prod | pons gives each backup job its own address, by key (`docs/pons/backup-heartbeats.md`) |
 | `r2_buckets`, `r2_endpoint` | global | pons backup jobs; keys from `pons-r2-backup-prod`, `pons-r2-backup-staging` |
 | `ssh_hostnames`, `code_hostname`, `vscode_hostname`, `inventory_tags` | dev | pons `dev` role |
 | `ssh_hostname`, `private_ips`, `tags`, `access_secret_id`, `commit` | uat | written to the `uat.yml` run summary as the handover |
@@ -336,6 +338,7 @@ Prometheus, Grafana, Loki, Alertmanager and Alloy run on `workers`, installed by
 | R2 usage | Weekly check against 8 GB in `drift.yml` | Live |
 | Better Stack site monitors | Apex and staging | Created **paused** (`sites_monitored = false`) until the sites serve |
 | Better Stack heartbeat | Alertmanager signals every 60 s, alert after 5 minutes of silence | Created **paused**; switched on by spec 009 PR 3 |
+| Better Stack backup heartbeats | Four nightly dumps (alert after 30 h), settings export (8 days), restore drill (33 days); CRITICAL for prod data, WARNING otherwise; runbook `backup-silent` | Created **paused**; each switched on by its key in `backup_heartbeats_enabled` (spec 013) |
 | Alert mail | Email Delivery sender for Alertmanager; `prod-alert-mail-volume` (WARNING at 80 a day, 3,000 a month free) and five CRITICAL `prod-alert-mail-*` alarms for bounced, blocked, dropped or spam-marked mail, all to `prod-alerts` | Live (spec 012); the counters match the mail sent |
 
 Every alarm names its severity and its `docs/runbook.md` entry in the message body.
@@ -397,6 +400,7 @@ Every milestone is built. Ticks mean the code is merged and applied.
 - [x] **7. Database pieces.** MySQL (spec 006) and media buckets (spec 007); `media-proof.sh` passes.
 - [~] **8. Cloudflare extras.** R2 backup stores applied (spec 008 PR 2a); `backup-proof.sh` still to run. Pages waits for the domain decision (PR 2b).
 - [~] **8b. Monitoring heartbeat.** Applied paused (spec 009); switched on when pons sends signals.
+- [~] **8d. Backup heartbeats.** In code (spec 013): six paused checks; each switched on when its pons job signals.
 - [~] **8c. Alert mail.** Applied (spec 012); a test from `app` passed. Owner checks still to do; pons sends Alertmanager's mail through it.
 - [x] **9. Dev stack.** Applied, stopped by default, start/stop proved (spec 010); browser checks wait for pons's `dev` role.
 

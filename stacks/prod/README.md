@@ -71,6 +71,7 @@ its disk: follow runbook `server-replace` (back up first).
 | ---- | ------ | ------- |
 | access | ../../modules/access | n/a |
 | alerts | ../../modules/alert-topic | n/a |
+| backup\_heartbeat | ../../modules/heartbeat | n/a |
 | mail\_alarms | ../../modules/mail-alarms | n/a |
 | media | ../../modules/storage | n/a |
 | monitoring\_heartbeat | ../../modules/heartbeat | n/a |
@@ -101,6 +102,8 @@ its disk: follow runbook `server-replace` (back up first).
 | region | Home region identifier, for example eu-frankfurt-1. | `string` | n/a | yes |
 | tenancy\_ocid | OCID of the tenancy (the root compartment); the prod compartment ai/prod is found under it by name. | `string` | n/a | yes |
 | availability\_domain\_offset | Moves new servers to the next availability domain. Set only by apply.yml's capacity retry (research R7); leave 0 everywhere else. | `number` | `0` | no |
+| backup\_heartbeats\_enabled | One switch per backup check, by key (mysql\_prod, mysql\_staging, postgres\_prod, postgres\_staging, settings\_export, restore\_drill; spec 013). A key left out is off (paused) until that job sends signals; switching one on changes only that check's paused state, in place: its address stays the same, so pons needs no change. | `map(bool)` | `{}` | no |
+| betterstack\_free\_heartbeats | Heartbeats included in Better Stack's free plan. The plan fails if prod's heartbeats (monitoring plus backups) exceed it (spec 013 FR-015). | `number` | `10` | no |
 | free\_memory\_gb | Free Arm memory in GB across prod servers (constitution II). Raise only after an invoice confirms a larger free allowance. | `number` | `12` | no |
 | free\_ocpus | Free Arm cores across prod servers (constitution II). Raise only after an invoice confirms a larger free allowance. | `number` | `2` | no |
 | free\_storage\_gb | Free boot and block volume GB across always-on servers (constitution II). | `number` | `200` | no |
@@ -118,6 +121,7 @@ its disk: follow runbook `server-replace` (back up first).
 | access\_ci\_client\_id | Client id of the CI Access service token (not secret). |
 | access\_ci\_secret\_id | Vault secret OCID of pons-access-ci, the CI Access service token's credentials. |
 | alert\_topic\_id | OCID of the prod-alerts notification topic. |
+| backup\_heartbeat\_secret\_ids | Vault secret ids of the backup heartbeat addresses (pons-betterstack-*, JSON {"url"}), by job; pons reads the values with its own credential (spec 013). |
 | bastion\_client\_cidrs | Addresses currently allowed to open a prod bastion session. |
 | bastion\_id | OCID of the prod break-glass bastion. |
 | hostnames | Hostnames by role, then route label. |

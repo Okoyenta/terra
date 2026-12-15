@@ -28,6 +28,12 @@ variable "alert_after_seconds" {
     condition     = floor(var.alert_after_seconds) == var.alert_after_seconds && var.alert_after_seconds > var.period_seconds
     error_message = "alert_after_seconds must be a whole number of seconds, more than period_seconds (the grace is the difference)."
   }
+
+  # Better Stack takes period and grace "at least 30 / 0 and less than a year" each (spec 013 research R1).
+  validation {
+    condition     = var.alert_after_seconds < 31536000
+    error_message = "alert_after_seconds must be under a year (31536000 s): Better Stack takes period and grace under a year."
+  }
 }
 
 variable "enabled" {

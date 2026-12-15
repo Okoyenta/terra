@@ -106,6 +106,33 @@ variable "monitoring_heartbeat_enabled" {
   default     = false
 }
 
+variable "backup_heartbeats_enabled" {
+  type        = map(bool)
+  description = "One switch per backup check, by key (mysql_prod, mysql_staging, postgres_prod, postgres_staging, settings_export, restore_drill; spec 013). A key left out is off (paused) until that job sends signals; switching one on changes only that check's paused state, in place: its address stays the same, so pons needs no change."
+  default     = {}
+
+  # A map, not an object with optional attributes: Terraform silently drops an unknown attribute, so a
+  # misspelt key would switch nothing on and raise no error (spec 013 research R4).
+  validation {
+    condition = alltrue([
+      for k in keys(var.backup_heartbeats_enabled) :
+      contains(["mysql_prod", "mysql_staging", "postgres_prod", "postgres_staging", "settings_export", "restore_drill"], k)
+    ])
+    error_message = "backup_heartbeats_enabled keys must be backup checks: mysql_prod, mysql_staging, postgres_prod, postgres_staging, settings_export, restore_drill."
+  }
+}
+
+variable "betterstack_free_heartbeats" {
+  type        = number
+  description = "Heartbeats included in Better Stack's free plan. The plan fails if prod's heartbeats (monitoring plus backups) exceed it (spec 013 FR-015)."
+  default     = 10
+
+  validation {
+    condition     = var.betterstack_free_heartbeats >= 1 && var.betterstack_free_heartbeats <= 100 && floor(var.betterstack_free_heartbeats) == var.betterstack_free_heartbeats
+    error_message = "betterstack_free_heartbeats must be a whole number from 1 to 100."
+  }
+}
+
 variable "ssh_public_keys" {
   type        = list(string)
   description = "Leave null (normal use): the public keys in stacks/prod/keys/*.pub are used. Tests set it."

@@ -128,3 +128,19 @@ output "monitoring_heartbeat_secret_id" {
   description = "Vault secret id of the outside heartbeat address (pons-betterstack-heartbeat, JSON {\"url\"}); pons reads the value with its own credential (spec 009)."
   value       = module.monitoring_heartbeat.secret_id
 }
+
+# --- Backup heartbeats (spec 013): secret ids only, by job. Each address is a credential (it can
+# fake a successful backup) and reaches pons through its own prod vault secret (FR-009). Changing
+# this needs a linked pons change.
+
+output "backup_heartbeat_secret_ids" {
+  description = "Vault secret ids of the backup heartbeat addresses (pons-betterstack-*, JSON {\"url\"}), by job; pons reads the values with its own credential (spec 013)."
+  value       = { for k, m in module.backup_heartbeat : k => m.secret_id }
+
+  # Better Stack's free plan holds 10 heartbeats: the monitoring heartbeat plus the backup checks
+  # must fit, or the plan fails here rather than on the invoice (spec 013 FR-015, research R8).
+  precondition {
+    condition     = 1 + length(local.backup_heartbeats) <= var.betterstack_free_heartbeats
+    error_message = "Prod would hold more Better Stack heartbeats than the free plan's betterstack_free_heartbeats (spec 013 FR-015)."
+  }
+}
