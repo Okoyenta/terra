@@ -37,7 +37,7 @@ owner to approve (plan.md Complexity Tracking). T004 records that approval; T012
 
 - [X] T001 Create branch `015-app-image-registry-1-bootstrap` from `main`, carrying `specs/015-app-image-registry/`
 - [X] T002 Create `docs/proofs/0015-app-image-registry.md` with empty result tables for the applies and the 16 proofs of `specs/015-app-image-registry/quickstart.md`, and one row for each of V1–V8 in `specs/015-app-image-registry/research.md`
-- [ ] T003 (owner) Generate the `registry-cleanup` API key pair as in runbook `login-key-rotate`; commit only the public half as `bootstrap/keys/registry-cleanup-<yyyymm>.pub.pem`
+- [X] T003 (owner) Generate the `registry-cleanup` API key pair as in runbook `login-key-rotate`; commit only the public half as `bootstrap/keys/registry-cleanup-<yyyymm>.pub.pem` Done 2026-12-15: `bootstrap/keys/registry-cleanup-202612.pub.pem` (#95), key created by #96 (run 49644554356).
 - [X] T004 (owner) Record in `docs/proofs/0015-app-image-registry.md` the owner's approval (or refusal) of the clean-up workflow and `registry-cleanup` identity (research R5); on refusal, stop and return spec FR-011/FR-013 to `/speckit-clarify`
 
 ---
@@ -73,7 +73,7 @@ owner to approve (plan.md Complexity Tracking). T004 records that approval; T012
 - [X] T013 [US3] Add `pons-registry-fetch` to `pons_secret_names` in `bootstrap/variables.tf` and to `pons_prod_secrets` in `scripts/scope-proof.sh`; describe the three identities in `bootstrap/outputs.tf` (`registry-publish` = "prod vault secret registry-publish, copied by the owner into fabrica", `registry-fetch` = "prod vault secret pons-registry-fetch", `registry-cleanup` = "GitHub environment registry-cleanup"); T011 passes
 - [X] T014 [P] [US3] Update `specs/001-bootstrap-change-pipeline/contracts/vault-secrets.md` (two new secrets, their fields and readers) and `specs/001-bootstrap-change-pipeline/data-model.md` (auth tokens allowed for `registry-publish` and `registry-fetch` only)
 - [X] T015 [US3] Run `scripts/run-tests.sh` and `pre-commit run --all-files`; open PR 1 "Add the image registry credentials and let the pipeline manage repositories (no spend)", stating 0 USD and the expected counts
-- [ ] T016 (owner) Merge PR 1 and apply `bootstrap` (done 2026-12-15, #93, run 49633276497: 19/3/0; the environment step is still open); put the `registry-cleanup` private key in a new GitHub environment `registry-cleanup` (`main` only, no reviewer); record the run and V5 (is `token` shown as sensitive in the plan) in `docs/proofs/0015-app-image-registry.md`
+- [X] T016 (owner) Merge PR 1 and apply `bootstrap` (done 2026-12-15, #93, run 49633276497: 19/3/0); put the `registry-cleanup` private key in a new GitHub environment `registry-cleanup` (`main` only, no reviewer); record the run and V5 (is `token` shown as sensitive in the plan) in `docs/proofs/0015-app-image-registry.md` Done 2026-12-15: `registry-cleanup` environment set (`main` only, OCI set, `PROD_COMPARTMENT_ID`).
 
 **Checkpoint**: credentials exist and are scoped; there is nothing yet to publish to.
 
@@ -172,14 +172,14 @@ owner to approve (plan.md Complexity Tracking). T004 records that approval; T012
 
 - [X] T036 [P] Add runbook entry `registry-unreachable` to `docs/runbook.md` (running containers unaffected; fetches fail; Oracle status; nothing to change in terra)
 - [X] T037 [P] Update `README.md`, `CLAUDE.md` (Current state: spec 015 in code, owner steps, linked pons brief 7 and fabrica build step 3) and the registry section of `terra Infrastructure Repository Build Guide.md`
-- [ ] T038 Run `scripts/run-tests.sh`, every `scripts/tests/*.test.sh`, and `pre-commit run --all-files`; open PR 2 "Add a private image registry for fabrica's apps, starting with pons-test (no spend)", stating 0 USD, the expected counts (1 to add) and the clean-up schedule
-- [ ] T039 (owner) Merge PR 2 and apply `prod`; run `registry-cleanup.yml` once with `dry_run=true`; record both runs in `docs/proofs/0015-app-image-registry.md`
+- [X] T038 Run `scripts/run-tests.sh`, every `scripts/tests/*.test.sh`, and `pre-commit run --all-files`; open PR 2 "Add a private image registry for fabrica's apps, starting with pons-test (no spend)", stating 0 USD, the expected counts (1 to add) and the clean-up schedule Done 2026-12-15: CI pre-commit and `scripts/run-tests.sh` passed (29 suites, 19 script tests); PR 2 was #94.
+- [X] T039 (owner) Merge PR 2 and apply `prod`; run `registry-cleanup.yml` once with `dry_run=true`; record both runs in `docs/proofs/0015-app-image-registry.md` Done 2026-12-15: prod apply run 49641322028 (1/0/0); dry run 49645031975; both in the proof record.
 
 ---
 
 ## Phase 12: Proofs (PR 3)
 
-- [ ] T040 (owner) Copy the `registry-publish` secret into fabrica's release environment as `contracts/fabrica-publishing.md` says
+- [X] T040 (owner) Copy the `registry-publish` secret into fabrica's release environment as `contracts/fabrica-publishing.md` says Done 2026-12-15: fabrica `release` environment; holds token 2 since run 49657621272 (#99).
 - [ ] T041 (owner) Run `scripts/registry-proof.sh` and `scripts/scope-proof.sh` for `pons`, `pons-uat-dev` and the server identities; record proofs 1–11 and V2, V3, V8 in `docs/proofs/0015-app-image-registry.md`; if V3 fails, stop and put FR-007 to the owner (plan.md Complexity Tracking)
 - [ ] T042 (owner) Run proof 12 (clean-up keeps in-use) and proof 13 (warning with `warn_gib=0`); record V4, V6, V7
 - [ ] T043 (owner) Rotate each token once by `registry-token-rotate` (proof 14), then `SECRET_STAGE=PREVIOUS scripts/registry-proof.sh`
@@ -213,3 +213,7 @@ owner to approve (plan.md Complexity Tracking). T004 records that approval; T012
 - [X] T048 Name fabrica's `release` environment (`main` only), its secrets `REGISTRY_TOKEN` and `REGISTRY_USERNAME` and its variables `REGISTRY` and `REGISTRY_PREFIX` in `docs/fabrica/image-registry.md`, `specs/015-app-image-registry/contracts/fabrica-publishing.md` and `docs/github-settings.md`, and the rotation step that replaces `REGISTRY_TOKEN` in runbook `registry-token-rotate`, per FR-016 / FR-021 (partial)
 - [X] T049 Record in `docs/proofs/0015-app-image-registry.md` the applies of #95 (run 49643370404, failed: API key before capability), #96 (run 49644554356, 1/0/0) and #97 (run 49649593760, 0/1/0), the `dry_run=true` clean-up run 49645031975 (0.00 GiB, no deletion), V2 (`<namespace>/<user>` works for the fetch login) and V8's token endpoint path (confirmed by the registry's `WWW-Authenticate` realm), and note the `modules/ci-identity` API-key ordering fix (#96) as work outside the spec, per FR-024 (partial)
 - [X] T050 Update the spec 015 paragraph in `CLAUDE.md`: the `registry-cleanup` key and GitHub environment are done (#95, #96), fabrica's `release` environment holds the publishing login, and the open item is the refused publishing login (T046), per plan: owner steps (partial)
+
+## Phase 14: Convergence
+
+- [X] T051 Tick T003, T016, T038, T039 and T040 in `specs/015-app-image-registry/tasks.md`, each with where it was done (T003/T016: #95, #96 and the `registry-cleanup` environment; T038: CI pre-commit and `scripts/run-tests.sh` on PR #94; T039: runs 49641322028 and 49645031975; T040: fabrica `release` holds token 2, #99) per tasks: T003, T016, T038, T039, T040 (partial) Done 2026-12-15.
