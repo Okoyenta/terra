@@ -10,7 +10,10 @@ build step 3).
   fabrica's first push ([runbook](../runbook.md#registry-app-add)). A push to an unlisted app is refused.
 - The publishing login: prod vault secret `registry-publish`
   (`{"registry","username","token","repository_prefix"}`). Neither pons nor any server can read it. The
-  owner copies it into fabrica's release environment (GitHub environment secrets, `main` only).
+  owner copies it into fabrica's release environment: GitHub environment `release` (`main` only), secrets
+  `REGISTRY_USERNAME` and `REGISTRY_TOKEN`, variables `REGISTRY` (the host) and `REGISTRY_PREFIX`
+  (`<namespace>/fabrica/`). The release job logs in with
+  `echo "$REGISTRY_TOKEN" | docker login "$REGISTRY" -u "$REGISTRY_USERNAME" --password-stdin`.
 
 The login can push versions and move labels in `fabrica/*`. It cannot delete or restore images, create
 or delete repositories, make one public, or reach anything else in the cloud. Whether Oracle really
@@ -36,7 +39,8 @@ refuses its deletes is research V3, proved in `docs/proofs/0015-app-image-regist
 4. Hand pons the **fingerprint** (`sha256:…`) of what to run, not the label.
 5. Put nothing secret in an image: anyone holding the fetching login can read it.
 6. After a rotation ([runbook](../runbook.md#registry-token-rotate)): the owner replaces the token in
-   fabrica's environment, and one release or test push proves it before the old token is removed.
+   fabrica's environment (`REGISTRY_TOKEN` in `release`), and one release or test push proves it before
+   the old token is removed.
 
 ## Not terra's
 

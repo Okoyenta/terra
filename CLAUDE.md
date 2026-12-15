@@ -133,9 +133,13 @@ for the everyday credentials. Oracle's retention is console-only, so `registry-c
 `scripts/registry-cleanup.sh` daily (keeps deploy labels `prod`/`prod-previous`/`staging`/`staging-previous`,
 the newest 5 and anything under 30 days; owner-approved 2026-12-15) and `scripts/registry-storage.sh` warns
 through `prod-alerts` at 16 GiB of registry plus media. Open risk: Oracle gives push and delete the same
-permission; deletes are refused by operation name (research V3). Owner steps: the `registry-cleanup` key
-and GitHub environment, the bootstrap and prod applies, copying `registry-publish` into fabrica, the proofs
-(`docs/proofs/0015-app-image-registry.md`, `scripts/registry-proof.sh`). Linked work: pons brief 7
+permission; deletes are refused by operation name (research V3). Applied 2026-12-15: bootstrap (#93, #95
+with #96 creating API keys only after the capability change, #97 splitting the publisher's policy) and prod
+(#94, `fabrica/pons-test`); the `registry-cleanup` environment is set and its dry run passed. fabrica's
+`release` environment holds the publishing login (`REGISTRY_USERNAME`/`REGISTRY_TOKEN`, variables
+`REGISTRY`/`REGISTRY_PREFIX`). **Open:** Oracle refuses the publishing login while the fetching login works
+(task T046; #97 was not the fix). Owner steps: the proofs (`docs/proofs/0015-app-image-registry.md`,
+`scripts/registry-proof.sh`, which needs a local pons OCI profile and `crane`). Linked work: pons brief 7
 (`docs/pons/image-registry.md`), fabrica build step 3 (`docs/fabrica/image-registry.md`).
 The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document

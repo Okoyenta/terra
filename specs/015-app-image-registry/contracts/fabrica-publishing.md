@@ -5,7 +5,9 @@ Becomes `docs/fabrica/image-registry.md` in PR 2.
 ## What fabrica gets
 
 - The owner copies the prod vault secret `registry-publish` (`registry`, `username`, `token`,
-  `repository_prefix`) into fabrica's release environment. No pons or server identity can read it.
+  `repository_prefix`) into fabrica's release environment: `release` (`main` only), secrets
+  `REGISTRY_USERNAME` and `REGISTRY_TOKEN`, variables `REGISTRY` and `REGISTRY_PREFIX` (named
+  2026-12-15). No pons or server identity can read it.
 - One repository per app, `<namespace>/fabrica/<app>`, listed in terra's `stacks/prod/registry.tf`. A new
   app is a one-line terra PR, applied before fabrica's first push; a push to an unlisted app is refused.
 
