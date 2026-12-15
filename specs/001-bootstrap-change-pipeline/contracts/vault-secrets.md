@@ -17,6 +17,12 @@ credential reads their metadata only; the uat credential reads metadata only (sp
 | `server-workers-tunnel-token` | `prod-vault` | Cloudflare tunnel run token (base64) | prod stack (spec 004) | prod servers (first boot) |
 | `pons-access-ci` | `prod-vault` | `{"client_id","client_secret"}` of Access service token `prod-ci` | prod stack (spec 004) | pons, CI deploys |
 | `pons-betterstack-heartbeat` | `prod-vault` | `{"url"}` of the Better Stack heartbeat for Alertmanager | prod stack (spec 009) | pons |
+| `pons-betterstack-backup-mysql-prod` | `prod-vault` | `{"url"}` of the Better Stack heartbeat for the production main database (MySQL) nightly backup | prod stack (spec 013) | pons |
+| `pons-betterstack-backup-mysql-staging` | `prod-vault` | `{"url"}` of the Better Stack heartbeat for the staging main database (MySQL) nightly backup | prod stack (spec 013) | pons |
+| `pons-betterstack-backup-postgres-prod` | `prod-vault` | `{"url"}` of the Better Stack heartbeat for the production AI database (PostgreSQL) nightly backup | prod stack (spec 013) | pons |
+| `pons-betterstack-backup-postgres-staging` | `prod-vault` | `{"url"}` of the Better Stack heartbeat for the staging AI database (PostgreSQL) nightly backup | prod stack (spec 013) | pons |
+| `pons-betterstack-settings-export` | `prod-vault` | `{"url"}` of the Better Stack heartbeat for the weekly settings export | prod stack (spec 013) | pons |
+| `pons-betterstack-restore-drill` | `prod-vault` | `{"url"}` of the Better Stack heartbeat for the monthly restore drill | prod stack (spec 013) | pons |
 | `pons-alert-mail-smtp` | `prod-vault` | `{"host","port","username","password","from"}` for production alert mail | bootstrap (spec 012) | pons |
 | `server-uat-tunnel-token` | `uat-vault` | Cloudflare tunnel run token (base64) of the permanent uat tunnel | global stack (spec 005) | the uat server (first boot) |
 | `pons-access-ci` | `uat-vault` | `{"client_id","client_secret"}` of Access service token `uat-ci` (opens `ssh-uat` only) | global stack (spec 005) | `pons-uat-dev` (spec 011), the uat server |

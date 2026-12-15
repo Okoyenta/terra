@@ -168,6 +168,13 @@ variable "pons_secret_names" {
     "pons-betterstack-heartbeat",
     # Mail credential for production alerts, read by pons to configure Alertmanager (spec 012 FR-008).
     "pons-alert-mail-smtp",
+    # Backup heartbeat addresses, read by pons to configure the backup jobs (spec 013 FR-010).
+    "pons-betterstack-backup-mysql-prod",
+    "pons-betterstack-backup-mysql-staging",
+    "pons-betterstack-backup-postgres-prod",
+    "pons-betterstack-backup-postgres-staging",
+    "pons-betterstack-settings-export",
+    "pons-betterstack-restore-drill",
   ]
 
   validation {

@@ -359,6 +359,41 @@ run "pons_reads_the_heartbeat_address" {
   }
 }
 
+# Spec 013 FR-010: pons reads the six backup heartbeat addresses to configure the backup jobs; servers
+# never do.
+run "pons_reads_the_backup_heartbeat_addresses" {
+  command = plan
+
+  variables {
+    backup_heartbeat_secrets = [
+      "pons-betterstack-backup-mysql-prod",
+      "pons-betterstack-backup-mysql-staging",
+      "pons-betterstack-backup-postgres-prod",
+      "pons-betterstack-backup-postgres-staging",
+      "pons-betterstack-settings-export",
+      "pons-betterstack-restore-drill",
+    ]
+  }
+
+  assert {
+    condition = alltrue([
+      for n in var.backup_heartbeat_secrets : anytrue([
+        for st in module.identity["pons"].policy_statements : strcontains(st, "target.secret.name = '${n}'")
+      ])
+    ])
+    error_message = "pons must read every backup heartbeat address secret (spec 013 FR-010)."
+  }
+
+  assert {
+    condition = !anytrue(flatten([
+      for env, s in module.server_identity : [
+        for st in s.policy_statements : [for n in var.backup_heartbeat_secrets : strcontains(st, n)]
+      ]
+    ]))
+    error_message = "Servers must not read the backup heartbeat addresses (spec 013 FR-010)."
+  }
+}
+
 run "uat_credential_holds_only_what_a_run_uses" {
   command = plan
 
