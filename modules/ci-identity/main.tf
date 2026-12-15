@@ -45,6 +45,10 @@ resource "oci_identity_api_key" "this" {
 
   user_id   = oci_identity_user.this.id
   key_value = trimspace(each.value)
+
+  # Oracle refuses a key while API keys are off for the user: a user's first key must wait for the
+  # capability change (#95's apply failed without this).
+  depends_on = [oci_identity_user_capabilities_management.this]
 }
 
 # Yearly rotation shows up as a replacement in a reviewed plan (FR-029).
