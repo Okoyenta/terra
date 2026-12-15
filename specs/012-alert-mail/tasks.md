@@ -171,7 +171,7 @@ and an outside message still arrives.
 
 - [X] T037 [US6] Pass `TF_VAR_alert_mail_credentials` from the repository variable `ALERT_MAIL_CREDENTIALS`, falling back to `["1"]`, in `.github/workflows/plan.yml` and `.github/workflows/apply.yml`; describe the variable in `docs/github-settings.md`; add `alert-mail-rotate` from `specs/012-alert-mail/contracts/rotation.md` and `alert-mail-missing` (alerts that stop arriving) to `docs/runbook.md`; add the credential to the "Rotating keys" table in `README.md`
 - [ ] T038 [US6] Regenerate `bootstrap/README.md` and `modules/ci-identity/README.md`; run `scripts/run-tests.sh` and `pre-commit run --all-files`; open PR 4 "Add the alert mail credential for pons (0 USD)"; confirm the posted plan reads 7 add, 1 change, 0 destroy
-- [ ] T039 [US1] (owner) Merge PR 4 and apply `bootstrap`; record V3 and V4 in `docs/proofs/0012-alert-mail.md`
+- [X] T039 [US1] (owner) Merge PR 4 and apply `bootstrap`; record V3 and V4 in `docs/proofs/0012-alert-mail.md`
 - [ ] T040 [US1] (owner) Run `scripts/alert-mail-proof.sh` and quickstart proofs 1, 2 and 12; record results and the three header checks in `docs/proofs/0012-alert-mail.md` (SC-001, SC-003)
 - [ ] T041 [US5] (owner) Run quickstart proofs 7 to 9; proof 8 is required, by either of its two ways; record V6 in `docs/proofs/0012-alert-mail.md`
 - [ ] T042 [US4] (owner) Run quickstart proofs 4 and 5; record them in `docs/proofs/0012-alert-mail.md` (SC-004)
@@ -184,7 +184,7 @@ and an outside message still arrives.
 
 ## Phase 9: Polish — PR 5
 
-- [ ] T045 On a new branch `012-alert-mail-5-proofs` from `main`, update `CLAUDE.md` (spec 012 status, open owner steps, linked pons work) and `terra Infrastructure Repository Build Guide.md` (sender, records, alarms, secret)
+- [X] T045 On a new branch `012-alert-mail-5-proofs` from `main`, update `CLAUDE.md` (spec 012 status, open owner steps, linked pons work) and `terra Infrastructure Repository Build Guide.md` (sender, records, alarms, secret)
 - [ ] T046 Check `docs/proofs/0012-alert-mail.md` for passwords, the owner's address and empty rows; mark finished tasks in `specs/012-alert-mail/tasks.md`; open PR 5 "Record the proofs of alert mail (no live change)"
 - [ ] T047 (owner) Confirm that the next weekly drift check is clean and, on the first invoice with mail on it, that the cost is 0 USD (V7); record both in `docs/proofs/0012-alert-mail.md`
 - [ ] T048 (owner) Open the linked pons work from `docs/pons/alert-mail.md`: read the secret, group alerts, send a regular test alert, report failed sending another way
