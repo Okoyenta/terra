@@ -5,33 +5,41 @@ quickstart (research.md R13). Change them only on purpose, and note the change i
 
 ## Branch protection on `main`
 
-Not available: GitHub's free plan has no branch protection on private repositories (constitution VI,
-Active Exception). Until then, by discipline: change `main` only by pull request, and merge only
-when `checks` has passed. When the repository can use it, set:
+Set on 2026-12-15, when the repository became public (before that GitHub's free plan offered none
+on a private repository):
 
-- Require a pull request before merging.
-- Require status check `checks / checks` to pass.
+- Require a pull request before merging (no approving review: the owner is the only reviewer and
+  cannot approve their own pull request).
+- Require status check `checks` (shown as `checks / checks`) to pass.
 - Block force pushes and deletion; include administrators.
 
 ## Actions
 
 - Settings > Actions > General: "Require approval for all outside collaborators" for fork
-  workflows; workflow permissions **read-only** by default.
+  workflows; workflow permissions **read-only** by default. Fork pull requests never receive
+  secrets, and `plan.yml` and the `uat-required` job run only for branches of this repository.
+- Settings > Code security: secret scanning and push protection on (free on a public repository).
+
+The repository is **public** since 2026-12-15, so GitHub-hosted runners cost nothing. Its history
+and the plan, apply and drift logs since 2026-12-10 were checked for credentials before the change;
+none was found. Every run log is public: never print a secret, and keep plan logs going through
+`scripts/plan-comment.sh --redact-only`.
 
 ## Environments
 
 Each environment holds exactly one OCI credential (data-model.md Approval environment).
 
-Required reviewers are not available on this repository's plan (constitution VI, Active
-Exception): no environment has one. Applies are approved by starting `apply.yml` by hand with the
-reviewed plan's counts. Restore the reviewers marked "(owner)" when the plan allows.
+The owner is the required reviewer on the apply environments and on `identity-plan`, so every
+apply, and every bootstrap plan, waits for the owner's approval in GitHub after it is started
+(set 2026-12-15; constitution VI). `apply.yml` still refuses to apply unless its fresh plan has the
+counts typed when it was started.
 
 | Environment | Required reviewer | Deployment branches | Secrets |
 |---|---|---|---|
 | `everyday-plan` | none | all branches | OCI set for `terraform-ci-plan`; `CLOUDFLARE_API_TOKEN` = `global-plan` token; `CLOUDFLARE_READ_TOKEN` = `global-plan` token; everyday variables |
-| `everyday-apply` | none (owner) | `main` only | OCI set for `terraform-ci`; `CLOUDFLARE_API_TOKEN` = `everyday` token; `CLOUDFLARE_READ_TOKEN` = `global-plan` token; everyday variables |
-| `identity-plan` | none (owner) | all branches | OCI set for `terraform-identity-plan`; `CLOUDFLARE_API_TOKEN` = `bootstrap-plan` token; bootstrap variables |
-| `identity-apply` | none (owner) | `main` only | OCI set for `terraform-identity`; `CLOUDFLARE_API_TOKEN` = token-creator; bootstrap variables |
+| `everyday-apply` | owner | `main` only | OCI set for `terraform-ci`; `CLOUDFLARE_API_TOKEN` = `everyday` token; `CLOUDFLARE_READ_TOKEN` = `global-plan` token; everyday variables |
+| `identity-plan` | owner | all branches | OCI set for `terraform-identity-plan`; `CLOUDFLARE_API_TOKEN` = `bootstrap-plan` token; bootstrap variables |
+| `identity-apply` | owner | `main` only | OCI set for `terraform-identity`; `CLOUDFLARE_API_TOKEN` = token-creator; bootstrap variables |
 | `uat` | none (triggering the uat workflow is the approval) | all branches | OCI set for `terraform-uat` |
 | `dev-operator` | none | `main` only | OCI set for `dev-operator` |
 
