@@ -20,7 +20,7 @@ identity's own group (`Allow group GROUP to …`).
 
 | Name | Version |
 | ---- | ------- |
-| oci | 9.15.0 |
+| oci | 9.16.0 |
 | time | 0.14.2 |
 
 ## Resources
