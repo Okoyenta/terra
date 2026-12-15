@@ -54,7 +54,7 @@ else (FR-005; research R2; contracts/global-and-prod.md PR 1).
   - rollback: a revert.
 
   Confirm on `plan.yml`'s comment that global plans with 0 to add, 0 to change and 0 to destroy. Done 2026-12-15: #90. Its first global plan failed on a spec 012 defect (the alert-mail DKIM record compared in Oracle's form), fixed by #91; #90 is stacked on #91 and plans "No changes".
-- [ ] T006 (owner) Merge PR 1 and apply global with the reviewed counts (0/0/0).
+- [X] T006 (owner) Merge PR 1 and apply global with the reviewed counts (0/0/0). Done 2026-12-15: #90 merged as `f573eaf`; no apply, its plan on `main` showed "No changes".
 
 **Checkpoint**: PR 1 merged and applied. PR 2's code can proceed before this; only PR 2's apply waits.
 
@@ -222,7 +222,7 @@ makes it fail. Done 2026-12-15 on #89 (run 49591115696): 4 to add (`auth`, `auth
   - rollback: a revert;
   - linked work: pons brief 6;
   - delete `TF_VAR_sites_monitored` if it is set (research R6). Done 2026-12-15: #89, stacked on #90.
-- [ ] T032 (owner) Merge PR 2 and apply prod with the reviewed counts. Confirm V2 (keyword type accepted on the free plan); if the apply refuses it, fall back to `expected_status_code` [200] per research V2.
+- [X] T032 (owner) Merge PR 2 and apply prod with the reviewed counts. Confirm V2 (keyword type accepted on the free plan); if the apply refuses it, fall back to `expected_status_code` [200] per research V2. Done 2026-12-15: #89 merged as `a7521f3`; run 49595410006, 4/1/0; V2 settled (keyword accepted).
 - [ ] T033 (owner) Run proofs P1–P8 in quickstart.md and record them in `docs/proofs/0014-auth-addresses.md`.
 
 ---

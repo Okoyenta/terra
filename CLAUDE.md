@@ -113,13 +113,13 @@ is only in the prod vault (`pons-betterstack-backup-*`, `pons-betterstack-settin
 `pons-betterstack-restore-drill`); the output `backup_heartbeat_secret_ids` gives the ids, and the
 plan fails above `betterstack_free_heartbeats` (10; 7 used). Owner steps: the rest of the proofs
 (`docs/proofs/0013-backup-heartbeats.md`), then one switch-on PR per job. Linked pons work: jobs signal only on success (`docs/pons/backup-heartbeats.md`).
-Spec 014 (`specs/014-auth-addresses`) is in code in two PRs: global accepts `auth` and `auth-admin`
+Spec 014 (`specs/014-auth-addresses`) is applied (2026-12-15; #90 global, #89 prod, after #91 fixed the alert-mail DKIM record's form that failed every global plan): global accepts `auth` and `auth-admin`
 as prod's (PR 1); prod routes both through the `app` tunnel to Caddy on port 80 (PR 2). `auth` is
 public (Keycloak's sign-in for every product); `auth-admin` is behind Access for the owner only (CI
 refused). A route's optional `monitor` (`path`, `keyword`, `runbook_entry`) sets its outside check:
 `auth` is checked for `"UP"` on `/health/ready`, runbook `sign-in-down`. The single
 `sites_monitored` switch became `site_monitors_enabled`, a `map(bool)` by hostname (a misspelt key
-fails the plan); all three site monitors are paused. Owner steps: the global then prod applies, the
+fails the plan); all three site monitors are paused. `auth` answers Cloudflare 502 like the apex until pons deploys Caddy. Owner steps: the rest of the
 proofs (`docs/proofs/0014-auth-addresses.md`), then PR 3 switching `auth` on once pons serves the
 readiness page. Linked pons work (brief 6): `docs/pons/auth-addresses.md` (publish only
 `/health/ready`, refuse `/admin` on `auth`).
