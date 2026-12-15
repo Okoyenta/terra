@@ -79,6 +79,7 @@ its disk: follow runbook `server-replace` (back up first).
 | monitoring\_heartbeat | ../../modules/heartbeat | n/a |
 | mysql | ../../modules/mysql | n/a |
 | network | ../../modules/network | n/a |
+| registry | ../../modules/registry | n/a |
 | server | ../../modules/server | n/a |
 | site\_monitors | ../../modules/uptime-monitor | n/a |
 | tunnel | ../../modules/tunnel | n/a |
@@ -93,6 +94,7 @@ its disk: follow runbook `server-replace` (back up first).
 | [oci_kms_keys.secrets](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/kms_keys) | data source |
 | [oci_kms_vaults.prod](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/kms_vaults) | data source |
 | [oci_objectstorage_namespace.this](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/objectstorage_namespace) | data source |
+| [oci_vault_secrets.registry_fetch](https://registry.terraform.io/providers/oracle/oci/latest/docs/data-sources/vault_secrets) | data source |
 | [terraform_remote_state.global](https://registry.terraform.io/providers/hashicorp/terraform/latest/docs/data-sources/remote_state) | data source |
 
 ## Inputs
@@ -136,6 +138,9 @@ its disk: follow runbook `server-replace` (back up first).
 | nat\_gateway\_id | OCID of the prod NAT gateway. |
 | nsg\_ids | Prod network security group OCIDs by key (internal, db-client, mysql). |
 | object\_storage\_namespace | The tenancy's Object Storage namespace. |
+| registry\_fetch\_secret\_id | OCID of the prod vault secret pons-registry-fetch (registry login, fetch only); never the token. |
+| registry\_host | Registry host for login and fetch (docs/pons/image-registry.md). |
+| registry\_repositories | Full repository path per app: <namespace>/fabrica/<app>. |
 | server\_ids | Server OCIDs by role. |
 | server\_private\_ips | Private IP of each server, by role. |
 | service\_gateway\_id | OCID of the prod service gateway. |

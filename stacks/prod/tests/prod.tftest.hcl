@@ -58,6 +58,12 @@ mock_provider "oci" {
   }
 }
 
+override_data {
+  override_during = plan
+  target          = data.oci_vault_secrets.registry_fetch
+  values          = { secrets = [{ id = "ocid1.vaultsecret.oc1.eu-frankfurt-1.registry-fetch", secret_name = "pons-registry-fetch" }] }
+}
+
 mock_provider "cloudflare" {
   override_during = plan
 
@@ -876,5 +882,25 @@ run "alert_mail_alarms_go_to_prod_alerts" {
       alltrue([for d in values(module.mail_alarms.destinations) : tolist(d) == tolist(["ocid1.onstopic.oc1.eu-frankfurt-1.prod-alerts"])])
     )
     error_message = "Six alert mail alarms, all to the prod-alerts topic (spec 012 FR-012 to FR-014)."
+  }
+}
+
+# --- Spec 015: one private repository and its handover (US4, FR-017) ---
+
+run "registry_one_private_repository" {
+  command = plan
+
+  assert {
+    condition = (
+      length(module.registry.repositories) == 1 &&
+      output.registry_repositories == { pons-test = "mockns/fabrica/pons-test" } &&
+      output.registry_host == "ocir.eu-frankfurt-1.oci.oraclecloud.com"
+    )
+    error_message = "prod holds exactly one repository, fabrica/pons-test, in Frankfurt (spec 015 FR-003)."
+  }
+
+  assert {
+    condition     = output.registry_fetch_secret_id == "ocid1.vaultsecret.oc1.eu-frankfurt-1.registry-fetch"
+    error_message = "pons gets the id of the fetching secret, found by name (spec 015 FR-017)."
   }
 }

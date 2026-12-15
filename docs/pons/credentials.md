@@ -11,6 +11,10 @@ Rotation: [runbook](../runbook.md#login-key-rotate) and the root README.
 | `uat` | any | `pons-uat-dev` | `pons-ci-uat-dev` | `pons-access-ci` in the uat vault |
 | `dev` | `main` only | `pons-uat-dev` | `pons-ci-uat-dev` | `pons-access-ci` in the dev vault |
 
+The production set also reads `pons-registry-fetch` (spec 015), the login that lets production servers
+fetch fabrica's app images: [image-registry.md](image-registry.md). The uat and dev set has no registry
+login.
+
 ## What terra guarantees
 
 - `pons-uat-dev` cannot read a production secret, list a production server or log in to one.

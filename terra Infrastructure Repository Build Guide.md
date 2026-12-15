@@ -163,7 +163,7 @@ Cloudflare v5 is a [ground-up rewrite](https://developers.cloudflare.com/changel
 | Stack | Creates | Changes how often | Applied by |
 | --- | --- | --- | --- |
 | **global** | OCI budget (20 USD) with four alert rules; the zone `appliedintelligent.com` with all its records adopted, always-HTTPS, minimum TLS 1.2; R2 stores `ai-backups-prod` and `ai-backups-staging`; the permanent uat tunnel, `ssh-uat` behind Access, the `uat-ci` token and the `uat-alerts` topic (`uat.tf`). Records owned by prod and dev are listed in `records_owned_elsewhere` | Rarely | `apply.yml`, root `global` |
-| **prod** | VCN `prod` with app and data subnets, NAT and service gateways, emptied default security list, NSGs `internal`, `db-client`, `mysql`, closed bastion `prodbastion`; servers `app` and `workers`; one tunnel per server and its hostnames (apex, `staging`, `auth`, `auth-admin`, `grafana`, `ssh-app`, `ssh-workers`); Access policies `prod-people` and `prod-ci`; alarms, tunnel and token-expiry alerts; paused site monitors; MySQL (`MySQL.Free`); media buckets; the paused monitoring and backup heartbeats | When servers are added or resized | `apply.yml`, root `prod` |
+| **prod** | VCN `prod` with app and data subnets, NAT and service gateways, emptied default security list, NSGs `internal`, `db-client`, `mysql`, closed bastion `prodbastion`; servers `app` and `workers`; one tunnel per server and its hostnames (apex, `staging`, `auth`, `auth-admin`, `grafana`, `ssh-app`, `ssh-workers`); Access policies `prod-people` and `prod-ci`; alarms, tunnel and token-expiry alerts; paused site monitors; MySQL (`MySQL.Free`); media buckets; the paused monitoring and backup heartbeats; the private image registry `fabrica/<app>` (`registry.tf`) | When servers are added or resized | `apply.yml`, root `prod` |
 | **uat** | VCN `uat` (10.20.0.0/16) with its own NAT gateway, one server `uat` (1 core, 6 GB, 50 GB) built with prod's modules. No Cloudflare provider, no remote state | Created and destroyed per test | `uat.yml` |
 | **dev** | VCN `dev` (10.30.0.0/16) with its own NAT gateway, server `dev-dev` (1 core, 6 GB, 50 GB), its tunnel with `ssh-dev`, `code.appliedintelligent.com` (T3 Code) and `vscode.appliedintelligent.com` (code-server) behind Access, `dev-alerts` topic | Rarely. The server is stopped by default and its running state is never configuration | `apply.yml`, root `dev`; `dev.yml` starts and stops it |
 
@@ -210,6 +210,7 @@ Every server also gets `ssh-<role>` (people and CI) without listing it.
 | **heartbeat** | prod | One Better Stack heartbeat (paused unless `enabled`) and the vault secret with its address; prod calls it once for monitoring and six times for backups |
 | **alert-mail** | global | OCI Email Delivery: the sending subdomain, its DKIM key and one approved sender; returns the SPF, DKIM and DMARC records for **dns** |
 | **mail-alarms** | prod | Six alarms on the mail service: volume at 80 a day (WARNING) and five for mail that does not arrive (CRITICAL) |
+| **registry** | prod | Private Oracle Container Registry repositories `fabrica/<app>`, one per entry of the app list; never public. No tokens (those are bootstrap's) |
 
 The guide's planned **pages** module is not built yet (spec 008 PR 2b). The planned single **monitoring** module was split: alarms live in **server**, **mysql** and **storage**; Cloudflare notifications in **tunnel**; topics in **alert-topic**; outside checks in **uptime-monitor** and **heartbeat**.
 
@@ -227,6 +228,13 @@ The guide's planned **pages** module is not built yet (spec 008 PR 2b). The plan
 - `ai-media-prod` is versioned, previous versions deleted after 30 days; `ai-media-staging` is unversioned; both abandon unfinished uploads after 7 days. Alarm `prod-media-storage` at 15 GiB.
 - The S3 keys are bootstrap's, one per environment, each confined to its bucket; the prod key cannot delete previous versions.
 - R2: `ai-backups-prod` expires after 30 days and is locked for 30 days (so backup names must be unique); `ai-backups-staging` expires after 7 days. Cloudflare has no R2 usage alert on this plan, so `drift.yml` checks usage against 8 GB (`scripts/r2-usage.sh`).
+
+**Registry notes** (spec 015)
+
+- One private repository per app, `fabrica/<app>` in `ai/prod`, from the `apps` list in `stacks/prod/registry.tf`. A push to an unlisted app is refused; Oracle's "create on first push" stays off.
+- Two auth tokens from bootstrap: `registry-publish` (push and move labels, no delete; the owner copies it into fabrica) and `registry-fetch` (read only; `pons-registry-fetch`, read by pons). Rotation by the repository variables `REGISTRY_PUBLISH_TOKENS` / `REGISTRY_FETCH_TOKENS`, like alert mail.
+- Oracle's retention policy is console-only and cannot keep the newest versions, so `registry-cleanup.yml` runs `scripts/registry-cleanup.sh` daily with the delete-only `registry-cleanup` identity: versions with a deploy label (`prod`, `prod-previous`, `staging`, `staging-previous`), the newest 5 of each app and anything younger than 30 days are kept. The same run warns through `prod-alerts` when registry plus media storage reaches 16 GiB (`scripts/registry-storage.sh`).
+- Servers run versions by fingerprint; fabrica moves the deploy labels (`docs/fabrica/image-registry.md`, `docs/pons/image-registry.md`).
 
 **Server notes**
 
@@ -317,6 +325,7 @@ pons uses the `oracle.oci.oci` dynamic inventory filtered on `managed_by == "ter
 | `media_buckets`, `media_s3_endpoint`, `object_storage_namespace` | prod | pons app config; keys from `pons-media-prod-s3`, `pons-media-staging-s3` |
 | `monitoring_heartbeat_secret_id` | prod | pons points Alertmanager's watchdog at `pons-betterstack-heartbeat` |
 | `backup_heartbeat_secret_ids` | prod | pons gives each backup job its own address, by key (`docs/pons/backup-heartbeats.md`) |
+| `registry_host`, `registry_repositories`, `registry_fetch_secret_id` | prod | pons logs production servers in with `pons-registry-fetch` and runs images by fingerprint (`docs/pons/image-registry.md`) |
 | `r2_buckets`, `r2_endpoint` | global | pons backup jobs; keys from `pons-r2-backup-prod`, `pons-r2-backup-staging` |
 | `ssh_hostnames`, `code_hostname`, `vscode_hostname`, `inventory_tags` | dev | pons `dev` role |
 | `ssh_hostname`, `private_ips`, `tags`, `access_secret_id`, `commit` | uat | written to the `uat.yml` run summary as the handover |
@@ -403,6 +412,7 @@ Every milestone is built. Ticks mean the code is merged and applied.
 - [~] **8d. Backup heartbeats.** Applied paused (spec 013); each switched on when its pons job signals.
 - [~] **8c. Alert mail.** Applied (spec 012); a test from `app` passed. Owner checks still to do; pons sends Alertmanager's mail through it.
 - [x] **9. Dev stack.** Applied, stopped by default, start/stop proved (spec 010); browser checks wait for pons's `dev` role.
+- [ ] **10. Image registry.** In code (spec 015): bootstrap tokens and identities, `fabrica/pons-test`, the daily clean-up. Applies and proofs are owner steps.
 
 ## Risks and open questions
 

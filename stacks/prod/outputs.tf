@@ -144,3 +144,19 @@ output "backup_heartbeat_secret_ids" {
     error_message = "Prod would hold more Better Stack heartbeats than the free plan's betterstack_free_heartbeats (spec 013 FR-015)."
   }
 }
+
+# Image registry (spec 015): where fabrica publishes and pons fetches. Tokens are never outputs.
+output "registry_host" {
+  description = "Registry host for login and fetch (docs/pons/image-registry.md)."
+  value       = module.registry.host
+}
+
+output "registry_repositories" {
+  description = "Full repository path per app: <namespace>/fabrica/<app>."
+  value       = module.registry.repositories
+}
+
+output "registry_fetch_secret_id" {
+  description = "OCID of the prod vault secret pons-registry-fetch (registry login, fetch only); never the token."
+  value       = data.oci_vault_secrets.registry_fetch.secrets[0].id
+}
