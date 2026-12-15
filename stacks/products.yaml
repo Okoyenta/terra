@@ -1,0 +1,23 @@
+# The products list: one entry per product, the only place a product is added (spec 016; runbook
+# product-add). Read by stacks/global and stacks/prod through modules/products, so one entry shows
+# both plans in one PR. An entry is `{}`, or `{ api_health: { path: /x, keyword: "..." } }` to change
+# the API monitor's check (defaults /health and "status":"ok").
+#
+# Each product <p> gets (appliedintelligent.com):
+#   global: Pages projects <p> and <p>-staging, at <p> and <p>-staging (web app)
+#   prod:   <p>-api and <p>-api-staging on the app tunnel (API), and one paused monitor of <p>-api
+#
+# Monitor budget (Better Stack free plan: 10 monitors; prod's plan fails past it, research R8):
+#   in use  3  apex, staging, auth
+#   reserve 3  company site and two blogs (spec 008 PR 2b; betterstack_monitors_elsewhere)
+#   product 1  each
+#   lumen makes 7 of 10: room for 3 more products (6 without the company-site reserve).
+#
+# Constitution X exception (spec 016 research R9; plan.md Complexity Tracking): a product's staging
+# API and both web app addresses get no outside monitor. Staging is not customer-facing; the web apps
+# are served by Cloudflare Pages, not by our servers. Ends when the monitoring plan is paid, a web app
+# moves onto our servers, or a staging address becomes customer-facing.
+#
+# Removing or renaming an entry deletes its web app projects: the PR needs the allow-destroy label.
+
+lumen: {}

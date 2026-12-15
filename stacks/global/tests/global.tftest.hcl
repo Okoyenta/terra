@@ -47,6 +47,11 @@ mock_provider "cloudflare" {
   mock_resource "cloudflare_zero_trust_access_service_token" {
     defaults = { client_secret = "mock-client-secret-value", client_id = "mock-client-id.access" }
   }
+
+  # The real *.pages.dev name, maybe suffixed (spec 008 research R6).
+  mock_resource "cloudflare_pages_project" {
+    defaults = { subdomain = "mock-x1.pages.dev" }
+  }
 }
 
 mock_provider "random" {
@@ -183,6 +188,101 @@ run "prod_owns_the_tunnel_hostnames" {
     }
     error_message = "Exactly the seven prod tunnel hostnames (auth and auth-admin since spec 014), ssh-uat (global's uat tunnel, spec 005 R12) and dev's ssh-dev and code (spec 010 R6) are routed to tunnels outside module.dns (spec 004 FR-014)."
   }
+}
+
+# Spec 016 FR-005, research R4: each product's two API names are accepted as prod's tunnel names, on
+# top of the zone's fixed list, which is unchanged.
+run "product_api_names_are_prod_s" {
+  command = plan
+
+  assert {
+    condition = local.zone_owned_elsewhere["appliedintelligent.com"] == merge(local.domain_appliedintelligent_com.records_owned_elsewhere, {
+      "lumen-api.appliedintelligent.com"         = "prod"
+      "lumen-api-staging.appliedintelligent.com" = "prod"
+    })
+    error_message = "global accepts exactly lumen-api and lumen-api-staging as prod's, besides the fixed list (spec 016 FR-005)."
+  }
+}
+
+# --- Spec 016 US2: each product's web app projects at their own addresses (FR-003, research R5) ---
+
+run "web_apps_lumen" {
+  command = plan
+
+  assert {
+    condition     = toset(keys(module.web_apps.projects)) == toset(["lumen", "lumen-staging"])
+    error_message = "lumen gets two Pages projects, lumen and lumen-staging (data-model.md Web app project.name)."
+  }
+
+  assert {
+    condition = alltrue([
+      for k, p in module.web_apps.projects : p.hostname == "${k}.appliedintelligent.com"
+    ])
+    error_message = "Each project's custom domain is its own name under the zone (data-model.md Web app project.custom domain)."
+  }
+
+  assert {
+    condition = alltrue([
+      for k in ["lumen", "lumen-staging"] :
+      local.zone_records["appliedintelligent.com"]["cname-${k}"].name == "${k}.appliedintelligent.com" &&
+      local.zone_records["appliedintelligent.com"]["cname-${k}"].type == "CNAME" &&
+      local.zone_records["appliedintelligent.com"]["cname-${k}"].content == "mock-x1.pages.dev" &&
+      local.zone_records["appliedintelligent.com"]["cname-${k}"].proxied == true
+    ])
+    error_message = "Each web app address is a proxied CNAME to its project's real *.pages.dev name (data-model.md Web app project.DNS record)."
+  }
+}
+
+run "web_apps_two_products" {
+  command = plan
+
+  variables {
+    products_file = "tests/fixtures/products-two.yaml"
+  }
+
+  assert {
+    condition     = toset(keys(module.web_apps.projects)) == toset(["lumen", "lumen-staging", "demo", "demo-staging"])
+    error_message = "A second entry adds exactly its two projects (SC-005)."
+  }
+
+  assert {
+    condition     = length(setsubtract(keys(local.zone_records["appliedintelligent.com"]), keys(local.domain_appliedintelligent_com.records))) == 3 + 4
+    error_message = "Two products add four web app CNAMEs beside alert mail's three records."
+  }
+
+  assert {
+    condition = setsubtract(keys(local.zone_owned_elsewhere["appliedintelligent.com"]), keys(local.domain_appliedintelligent_com.records_owned_elsewhere)) == toset([
+      "lumen-api.appliedintelligent.com", "lumen-api-staging.appliedintelligent.com",
+      "demo-api.appliedintelligent.com", "demo-api-staging.appliedintelligent.com",
+    ])
+    error_message = "A second entry adds exactly its two API names as prod's."
+  }
+}
+
+run "output_web_apps" {
+  command = plan
+
+  assert {
+    condition = (
+      output.web_apps["lumen"].production.project == "lumen" &&
+      output.web_apps["lumen"].production.hostname == "lumen.appliedintelligent.com" &&
+      output.web_apps["lumen"].staging.project == "lumen-staging" &&
+      output.web_apps["lumen"].staging.hostname == "lumen-staging.appliedintelligent.com" &&
+      output.web_apps["lumen"].staging.pages_dev == "mock-x1.pages.dev"
+    )
+    error_message = "web_apps gives fabrica each product's projects, addresses and *.pages.dev names (research R10)."
+  }
+}
+
+# Spec 016 US5 scenario 2, FR-011: a product whose names are already taken fails the plan.
+run "rejects_product_name_clash" {
+  command = plan
+
+  variables {
+    products_file = "tests/fixtures/products-clash.yaml"
+  }
+
+  expect_failures = [output.web_apps]
 }
 
 # --- Spec 005: the permanent uat pieces (research R1, R11, R12; FR-011, FR-013) -------------------
@@ -331,7 +431,7 @@ run "alert_mail_only_adds_records_under_its_subdomain" {
 
   assert {
     condition = (
-      setsubtract(keys(local.zone_records["appliedintelligent.com"]), keys(local.domain_appliedintelligent_com.records)) ==
+      setsubtract(keys(local.zone_records["appliedintelligent.com"]), setunion(keys(local.domain_appliedintelligent_com.records), keys(local.web_app_records))) ==
       toset(["alert-mail-spf", "alert-mail-dkim", "alert-mail-dmarc"])
     )
     error_message = "Alert mail adds exactly its SPF, DKIM and DMARC records (spec 012 FR-003)."

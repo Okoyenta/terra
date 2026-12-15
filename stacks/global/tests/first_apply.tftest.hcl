@@ -62,7 +62,7 @@ run "plans_before_the_signing_key_exists" {
   command = plan
 
   assert {
-    condition     = length(keys(local.zone_records["appliedintelligent.com"])) == length(local.domain_appliedintelligent_com.records) + 3
-    error_message = "The record keys must be known before the generated values are (spec 012 research R3)."
+    condition     = length(keys(local.zone_records["appliedintelligent.com"])) == length(local.domain_appliedintelligent_com.records) + 3 + 2
+    error_message = "The record keys (3 alert mail, 2 web app CNAMEs for lumen) must be known before the generated values are (spec 012 research R3; spec 016: the Pages names are known only after apply)."
   }
 }

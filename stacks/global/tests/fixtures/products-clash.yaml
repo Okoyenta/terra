@@ -1,0 +1,3 @@
+# customer is an adopted record and code is dev's: both must fail the plan (spec 016 US5 scenario 2).
+customer: {}
+code: {}

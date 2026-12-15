@@ -10,11 +10,7 @@ locals {
   alert_mail_domain = "alerts.appliedintelligent.com"
   alert_mail_sender = "monitoring@alerts.appliedintelligent.com"
 
-  # Records another module generates, merged into their zone in domains.tf. They are not adopted, so
-  # they have no id and stay out of local.domains, which imports.tf reads.
-  generated_records = {
-    (local.alert_mail_zone) = module.alert_mail.dns_records
-  }
+  # The sender's records join the zone through local.generated_records in domains.tf.
 }
 
 data "oci_identity_compartments" "prod" {
