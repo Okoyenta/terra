@@ -103,7 +103,7 @@ repository variable `ALERT_MAIL_CREDENTIALS` (unset = `["1"]`; never delete it o
 OCI leaves DB and OAuth2 client credentials enabled on every user, and the provider cannot switch them off.
 None exist. Owner steps: inbox and header check, proofs in `docs/proofs/0012-alert-mail.md` (pons scope,
 alarm triggers, one rotation). Linked pons work: `docs/pons/alert-mail.md`.
-Spec 013 (`specs/013-backup-heartbeats`) is in code: `stacks/prod/backup-heartbeats.tf` calls
+Spec 013 (`specs/013-backup-heartbeats`) is applied (2026-12-15, #85, #86): `stacks/prod/backup-heartbeats.tf` calls
 `modules/heartbeat` six times, one Better Stack heartbeat per pons backup job (MySQL and PostgreSQL,
 prod and staging, nightly, alert after 30 h; settings export weekly, 8 days; restore drill every 31
 days, 33 days). CRITICAL for prod data, WARNING otherwise; runbook `backup-silent`. All are created
@@ -111,9 +111,8 @@ days, 33 days). CRITICAL for prod data, WARNING otherwise; runbook `backup-silen
 keys are validated: an object with optional attributes silently drops a misspelt key). Each address
 is only in the prod vault (`pons-betterstack-backup-*`, `pons-betterstack-settings-export`,
 `pons-betterstack-restore-drill`); the output `backup_heartbeat_secret_ids` gives the ids, and the
-plan fails above `betterstack_free_heartbeats` (10; 7 used). Owner steps: the bootstrap apply (PR 1),
-the prod apply (PR 2), the proofs (`docs/proofs/0013-backup-heartbeats.md`), then one switch-on PR per
-job. Linked pons work: jobs signal only on success (`docs/pons/backup-heartbeats.md`).
+plan fails above `betterstack_free_heartbeats` (10; 7 used). Owner steps: the rest of the proofs
+(`docs/proofs/0013-backup-heartbeats.md`), then one switch-on PR per job. Linked pons work: jobs signal only on success (`docs/pons/backup-heartbeats.md`).
 The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the

@@ -45,7 +45,7 @@ GitHub Actions runs each stack: global holds the account-wide pieces, prod holds
 | dev server | `specs/010-dev-server` | Applied 2026-12-11; start/stop cycle proved. Browser checks of T3 Code and VS Code, and the "dev cannot reach prod" check, wait for pons's `dev` role. Proof `0010-dev-server.md` |
 | Separate pons credentials | `specs/011-split-pons-credentials` | Identities applied and proved 2026-12-14 (#74). New uat and dev servers take the login key `pons-ci-uat-dev` (#75). The running dev server's key was swapped and the private keys moved to pons's GitHub environments on 2026-12-14. Proof `0011-split-pons-credentials.md` |
 | Alert mail | `specs/012-alert-mail` | Applied 2026-12-14 (#80 to #83). Sender `monitoring@alerts.appliedintelligent.com`, its SPF, DKIM and DMARC records, six alarms and the credential `pons-alert-mail-smtp`. Three test alerts sent from `app` and accepted by the owner's provider. Inbox and header checks, the alarm triggers and one rotation still to do. Proof `0012-alert-mail.md` |
-| Backup heartbeats | `specs/013-backup-heartbeats` | **In code, not applied.** Six Better Stack heartbeats for pons's backup jobs (four nightly database dumps, the weekly settings export, the monthly restore drill), all **paused**, each switched on by its own key in `backup_heartbeats_enabled` once its job signals. Addresses only in the prod vault (`pons-betterstack-*`); 7 of 10 free heartbeats. PR 1 bootstrap (#85), PR 2 prod. Proof `0013-backup-heartbeats.md` |
+| Backup heartbeats | `specs/013-backup-heartbeats` | Applied 2026-12-15 (#85, #86). Six Better Stack heartbeats for pons's backup jobs (four nightly database dumps, the weekly settings export, the monthly restore drill), all **paused**, each switched on by its own key in `backup_heartbeats_enabled` once its job signals. Addresses only in the prod vault (`pons-betterstack-*`); 7 of 10 free heartbeats. Better Stack accepted the 31-day drill period. Proof `0013-backup-heartbeats.md` |
 | Workers disk to 50 GB | PR #63 | Applied 2026-12-11 by replacing `workers` (new private IP 10.10.2.148) |
 
 **What is left, all owner steps or pons work:**
@@ -400,7 +400,7 @@ Every milestone is built. Ticks mean the code is merged and applied.
 - [x] **7. Database pieces.** MySQL (spec 006) and media buckets (spec 007); `media-proof.sh` passes.
 - [~] **8. Cloudflare extras.** R2 backup stores applied (spec 008 PR 2a); `backup-proof.sh` still to run. Pages waits for the domain decision (PR 2b).
 - [~] **8b. Monitoring heartbeat.** Applied paused (spec 009); switched on when pons sends signals.
-- [~] **8d. Backup heartbeats.** In code (spec 013): six paused checks; each switched on when its pons job signals.
+- [~] **8d. Backup heartbeats.** Applied paused (spec 013); each switched on when its pons job signals.
 - [~] **8c. Alert mail.** Applied (spec 012); a test from `app` passed. Owner checks still to do; pons sends Alertmanager's mail through it.
 - [x] **9. Dev stack.** Applied, stopped by default, start/stop proved (spec 010); browser checks wait for pons's `dev` role.
 
