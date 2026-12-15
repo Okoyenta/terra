@@ -91,6 +91,18 @@ production only; `pons-uat-dev` with `pons-ci-uat-dev` is uat and dev only (thei
 the new key, and pons's GitHub environments hold the private halves, the production set only where
 `main` alone is accepted. Standing rule for pons: no push-capable git credential on dev; the contract
 is `docs/pons/credentials.md`. Open: pons's first inventory run and first uat playbook run.
+Spec 012 (`specs/012-alert-mail`) is applied: global holds the sending subdomain
+`alerts.appliedintelligent.com` on OCI Email Delivery (in `ai/prod`), its DKIM key `terra-202612`, the one
+sender `monitoring@alerts.appliedintelligent.com` and its SPF/DKIM/DMARC (`p=reject`) records, merged into
+the zone in `domains.tf` (no MX; the domain's own mail is untouched). prod holds six `prod-alert-mail-*`
+alarms (`modules/mail-alarms`). bootstrap's identity `alert-mail` may only send from that address; its SMTP
+credential is in the prod vault as `pons-alert-mail-smtp`, read by pons only. Its labels come from the
+repository variable `ALERT_MAIL_CREDENTIALS` (unset = `["1"]`; never delete it once set; runbook
+`alert-mail-rotate`). The provider does not mark the SMTP password sensitive: plan logs go through
+`scripts/plan-comment.sh --redact-only`, and `scripts/tests/alert-mail.test.sh` guards logs and outputs.
+OCI leaves DB and OAuth2 client credentials enabled on every user, and the provider cannot switch them off.
+None exist. Owner steps: inbox and header check, proofs in `docs/proofs/0012-alert-mail.md` (pons scope,
+alarm triggers, one rotation). Linked pons work: `docs/pons/alert-mail.md`.
 The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the
