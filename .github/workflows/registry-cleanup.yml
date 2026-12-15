@@ -1,0 +1,121 @@
+# Daily clean-up of fabrica's app images and the object storage warning (spec 015 US5, US7; research
+# R5, R8). Oracle's own retention policy is console-only and cannot keep the newest versions, so
+# scripts/registry-cleanup.sh is the rule: versions with a deploy label, the newest 5, and anything
+# younger than 30 days are kept (data-model.md Clean-up rule). The run holds only the registry-cleanup
+# credential: delete images under fabrica/, read the two media bucket sizes, publish to topics in
+# ai/prod. No Terraform runs here. A failed run fails visibly; GitHub notifies the schedule's last
+# editor (runbook registry-cleanup-failed); the storage warning also goes to prod-alerts.
+name: registry-cleanup
+
+run-name: registry clean-up${{ inputs.dry_run && ' (dry run)' || '' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: print the decisions, delete nothing
+        type: boolean
+        default: true
+      min_age_days:
+        description: keep labelled versions younger than this many days (proofs only; the schedule uses 30)
+        type: string
+        default: "30"
+      warn_gib:
+        description: storage warning threshold in GiB (proofs only; the schedule uses 16)
+        type: string
+        default: "16"
+  schedule:
+    - cron: "30 3 * * *" # 03:30 UTC daily (spec 015 research R5)
+
+permissions:
+  contents: read
+
+concurrency:
+  group: registry-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Accepts `main` only; holds the registry-cleanup key and the (non-secret) ai/prod compartment OCID.
+    environment: registry-cleanup
+    env:
+      PROD_COMPARTMENT_ID: ${{ vars.PROD_COMPARTMENT_ID }}
+      OCI_CLI_PROFILE: CI
+      # The CLI warns on every call that the key file carries no OCI_API_KEY label; noise only.
+      SUPPRESS_LABEL_WARNING: "True"
+      GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      # The rule (data-model.md Clean-up rule). scripts/tests/registry-cleanup.test.sh fails if
+      # KEEP_NEWEST drops below 5 or the scheduled MIN_AGE_DAYS below 30 (spec 015 FR-014).
+      KEEP_NEWEST: "5"
+      MIN_AGE_DAYS: ${{ inputs.min_age_days || '30' }}
+      UNLABELLED_DAYS: "7"
+      MAX_DELETIONS: "20"
+      WARN_GIB: ${{ inputs.warn_gib || '16' }}
+      # A scheduled run has no inputs: it deletes. A manual run is a dry run unless unticked.
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && 'true' || 'false' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install OCI CLI
+        run: pip install --quiet "oci-cli==3.*"
+
+      - name: OCI credentials
+        run: scripts/ci-oci-config.sh
+        env:
+          OCI_USER_OCID: ${{ secrets.OCI_USER_OCID }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_TENANCY_OCID: ${{ secrets.OCI_TENANCY_OCID }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+          OCI_PRIVATE_KEY: ${{ secrets.OCI_PRIVATE_KEY }}
+
+      - name: Check the compartment is set
+        run: |
+          if [[ "$PROD_COMPARTMENT_ID" != ocid1.compartment.* ]]; then
+            echo "::error::Set the variable PROD_COMPARTMENT_ID on the registry-cleanup environment to the OCID of ai/prod (bootstrap output compartment_ids.prod; runbook registry-cleanup-failed)."
+            exit 1
+          fi
+
+      - name: Clean up images
+        id: cleanup
+        run: |
+          set -o pipefail
+          args=()
+          [[ "$DRY_RUN" == true ]] && args+=(--dry-run)
+          scripts/registry-cleanup.sh "${args[@]}" "$PROD_COMPARTMENT_ID" | tee "$RUNNER_TEMP/cleanup.txt"
+
+      # Runs even if the clean-up stopped, so a full store is still reported.
+      - name: Check storage
+        id: storage
+        if: always() && steps.cleanup.outcome != 'skipped'
+        run: |
+          set -o pipefail
+          scripts/registry-storage.sh "$PROD_COMPARTMENT_ID" "$WARN_GIB" | tee "$RUNNER_TEMP/storage.txt"
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### registry clean-up${DRY_RUN/true/ (dry run)}"
+            echo
+            echo "Rule: keep deploy labels, the newest ${KEEP_NEWEST}, labelled versions younger than ${MIN_AGE_DAYS} days, unlabelled younger than ${UNLABELLED_DAYS} days."
+            echo
+            echo '| repository | labels | fingerprint | image | decision | reason |'
+            echo '|---|---|---|---|---|---|'
+            if [[ -s "$RUNNER_TEMP/cleanup.txt" ]]; then grep ' | ' "$RUNNER_TEMP/cleanup.txt" | sed 's/^/| /; s/$/ |/' || true; fi
+            echo
+            if [[ -s "$RUNNER_TEMP/storage.txt" ]]; then sed 's/^/- /' "$RUNNER_TEMP/storage.txt"; fi
+            if [[ "${{ steps.cleanup.outcome }}" == failure || "${{ steps.storage.outcome }}" == failure ]]; then
+              echo
+              echo "**Failed or warned**: see the log above, docs/runbook.md#registry-cleanup-failed and #registry-storage."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/oci_api_key.pem" "$HOME/.oci/config"

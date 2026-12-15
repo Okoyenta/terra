@@ -123,6 +123,20 @@ fails the plan); all three site monitors are paused. `auth` answers Cloudflare 5
 proofs (`docs/proofs/0014-auth-addresses.md`), then PR 3 switching `auth` on once pons serves the
 readiness page. Linked pons work (brief 6): `docs/pons/auth-addresses.md` (publish only
 `/health/ready`, refuse `/admin` on `auth`).
+Spec 015 (`specs/015-app-image-registry`) is in code: private Oracle Container Registry repositories
+`fabrica/<app>` in `ai/prod` from the `apps` list in `stacks/prod/registry.tf` (`modules/registry`, never
+public; first app `pons-test`). Bootstrap adds `registry-publish` and `registry-fetch` (auth tokens only;
+`ci-identity` gained `auth_tokens`/`auth_token_secret`, rotated by the repository variables
+`REGISTRY_PUBLISH_TOKENS` / `REGISTRY_FETCH_TOKENS`), secrets `registry-publish` (owner → fabrica) and
+`pons-registry-fetch` (pons), the delete-only `registry-cleanup` identity, and `repos` rights in `ai:prod`
+for the everyday credentials. Oracle's retention is console-only, so `registry-cleanup.yml` runs
+`scripts/registry-cleanup.sh` daily (keeps deploy labels `prod`/`prod-previous`/`staging`/`staging-previous`,
+the newest 5 and anything under 30 days; owner-approved 2026-12-15) and `scripts/registry-storage.sh` warns
+through `prod-alerts` at 16 GiB of registry plus media. Open risk: Oracle gives push and delete the same
+permission; deletes are refused by operation name (research V3). Owner steps: the `registry-cleanup` key
+and GitHub environment, the bootstrap and prod applies, copying `registry-publish` into fabrica, the proofs
+(`docs/proofs/0015-app-image-registry.md`, `scripts/registry-proof.sh`). Linked work: pons brief 7
+(`docs/pons/image-registry.md`), fabrica build step 3 (`docs/fabrica/image-registry.md`).
 The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the

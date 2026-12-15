@@ -651,6 +651,115 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   change, and no person sees the key.
 - **Check**: `PONS_PROFILE=<pons> scripts/media-proof.sh` passes with the new key.
 
+## registry-storage
+
+- **Alert**: a message titled `WARNING: object storage above 16 GiB (runbook registry-storage)` from
+  the `prod-alerts` topic, sent by the daily `registry-cleanup` run, which then fails at "Check
+  storage". Severity **WARNING** (spec 015 FR-019, research R8).
+- **Means**: fabrica's registry images plus the two media stores (`ai-media-prod`, `ai-media-staging`)
+  hold 16 GiB or more. Oracle bills images as object storage, so they are taken to share the free
+  20 GiB; past it Oracle charges about 0.0255 USD per GB-month. The state stores (a few MB, compartment
+  `terraform`) are not counted. The media stores also have their own alarm ([media-storage](#media-storage)).
+- **Do**:
+  1. Read the run's summary: it gives the registry and media totals and every image with its decision.
+  2. If the registry grew: look for an app whose images got much larger, or for many releases younger
+     than 30 days. Old images are removed only after 30 days; to free space at once, delete versions
+     that are neither deploy-labelled nor among the newest 5 with the owner's credential:
+     `oci artifacts container image delete --image-id <ocid>` (never one with `prod`, `prod-previous`,
+     `staging` or `staging-previous`).
+  3. If media grew: follow [media-storage](#media-storage).
+  4. If the data is real and still growing, record an ADR to pay for storage (constitution II) before
+     20 GiB, in its own brief with its monthly cost.
+- **If the step failed with an error** (no warning message): a size was missing or a call was refused;
+  see [registry-cleanup-failed](#registry-cleanup-failed).
+
+## registry-cleanup-failed
+
+- **Alert**: the daily `registry-cleanup` workflow failed at "Clean up images" (GitHub notifies the
+  schedule's last editor). Severity **WARNING**: nothing is lost, old images just stay.
+- **Means**, by the log line:
+  - `would delete every labelled image` or `more than MAX_DELETIONS`: a guard stopped the run before any
+    delete. Usually a wrong listing, or a big release burst. Check the decisions in the summary; if they
+    are right, start the workflow by hand with `dry_run` unticked once (it still stops above 20), or
+    delete the extra images with the owner's credential.
+  - `listing images failed` / `reading image` / `deleting image`: Oracle refused or failed a call. Check
+    the `registry-cleanup` key and its policy (`terraform output identity_policies` in bootstrap), and
+    Oracle's status page. If a delete was refused, research V4 failed: record it in the proof.
+  - `Set the variable PROD_COMPARTMENT_ID`: set it on the `registry-cleanup` environment
+    (`docs/github-settings.md`).
+- **Never** lower `KEEP_NEWEST` below 5 or the scheduled `MIN_AGE_DAYS` below 30, or drop a deploy label
+  from `scripts/registry-cleanup.sh`: `scripts/tests/registry-cleanup.test.sh` fails, and an image in
+  use could go (spec 015 FR-011, FR-014).
+
+## registry-image-restore
+
+- **Means**: a version that a server runs or needs was deleted (by the clean-up, by hand, or by a leaked
+  publishing token if research V3 failed). A server rebuild or deploy fails with "manifest unknown".
+- **Do**, in order:
+  1. **Within 48 hours**, restore it with the owner's credential:
+     `oci artifacts container image restore --image-id <ocid>` (find the id with
+     `oci artifacts container image list --compartment-id <ai/prod> --all --lifecycle-state DELETED`).
+  2. Otherwise rebuild the same release in fabrica and publish it again. The fingerprint may differ, so
+     give pons the new one.
+  3. Or roll the server forward to a kept version (fabrica moves the deploy labels; pons deploys).
+- **Then** find why: a version in use without a deploy label means fabrica did not move the labels
+  (`docs/fabrica/image-registry.md`). Check every running fingerprint carries one:
+  `crane digest <repo>:prod` against what pons deployed.
+
+## registry-token-rotate
+
+- **When**: yearly (`terraform output key_inventory` in bootstrap shows the date), or at once after a
+  suspected leak. The two tokens rotate separately.
+- **The inputs** are the GitHub repository variables `REGISTRY_PUBLISH_TOKENS` and
+  `REGISTRY_FETCH_TOKENS` (Settings, Secrets and variables, Actions, Variables): each a JSON list of one
+  or two labels. Unset means `["1"]`. The **last** label is the one written to the secret. They hold no
+  secret.
+- **How to apply**: as for [alert-mail-rotate](#alert-mail-rotate): start `apply.yml` with root
+  `bootstrap` and the counts below.
+- **Routine** (publishing token; the fetching token in brackets):
+  1. Set the variable to the current label and a new one, for example `["1","2"]`. Apply. Expected:
+     1 to add, 1 to change (the secret), 0 to destroy.
+  2. Copy the new `registry-publish` secret into fabrica's release environment and run one release or
+     test push. [pons re-reads `pons-registry-fetch` and logs every production server in again.]
+  3. Prove the new token: `scripts/registry-proof.sh` (cases 1 and 7).
+  4. Set the variable to the new label alone, `["2"]`. Apply. Expected: 0 to add, 0 to change, 1 to
+     destroy.
+  5. `SECRET_STAGE=PREVIOUS scripts/registry-proof.sh`: the old tokens are refused.
+- **After a leak**:
+  1. Set the variable to a new label alone. Apply. Expected: 1 to add, 1 to change, 1 to destroy. Until
+     step 2, fabrica's releases fail [servers cannot fetch new versions; running containers keep
+     running].
+  2. As routine step 2.
+  3. Publishing leak: list recent versions and look for any fabrica did not publish
+     (`crane ls <repo>`, Oracle's audit log for the old token's user). Fetching leak: the images could
+     have been read; nothing in them may be secret (fabrica's rule).
+- Any other count: stop and read the plan. Never reuse a label. **Never delete a variable once set**:
+  unset means `["1"]`, which would replace the live token.
+- The `registry-cleanup` API key rotates like the other CI keys: [login-key-rotate](#login-key-rotate).
+
+## registry-unreachable
+
+- **Means**: a deploy or a server rebuild fails to fetch from `ocir.<region>.oci.oraclecloud.com`
+  (timeouts, 5xx). Running containers are not affected.
+- **Do**:
+  1. Check Oracle's status page for Container Registry in Frankfurt.
+  2. From the server: `getent ahosts ocir.eu-frankfurt-1.oci.oraclecloud.com` and a fetch with curl. A
+     401/403 means the login, not the registry: see [registry-token-rotate](#registry-token-rotate).
+  3. Check the prod route table still sends Oracle services to the service gateway (`terraform plan` on
+     prod shows no change).
+- Nothing in terra is changed to fix an outage; wait, or hold deploys.
+
+## registry-app-add
+
+- **Add an app**: one entry in `apps` in `stacks/prod/registry.tf` (name: 3-40 lower-case letters,
+  digits and dashes; a one-line description). The PR plan adds exactly 1 repository. Apply it before
+  fabrica's first push of that app: a push to an unlisted app is refused, and Oracle never creates
+  one. The two tokens work on it with no other change.
+- **Remove an app**: first move every server off it (pons) and confirm nothing runs its fingerprints.
+  Removing the entry deletes the repository and every image in it, so the plan is blocked unless the PR
+  carries the `allow-destroy` label and states why ([allow-destroy](#allow-destroy)).
+- **Rename**: not in place. Add the new name, publish there, move the servers, then remove the old one.
+
 ## r2-usage
 
 - **Alert**: the weekly `drift` run fails at "Fail on R2 usage" and opens or comments on the issue
