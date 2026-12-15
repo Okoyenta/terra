@@ -668,3 +668,136 @@ run "rejects_an_empty_mail_credential_list" {
 
   expect_failures = [var.alert_mail_credentials]
 }
+
+# Spec 015: the everyday credentials manage repositories in ai:prod only (research R4, R10).
+run "pipeline_can_manage_registry_repositories" {
+  command = plan
+
+  assert {
+    condition = (
+      contains(module.identity["terraform-ci"].policy_statements, "Allow group terraform-ci to manage repos in compartment ai:prod") &&
+      contains(module.identity["terraform-ci-plan"].policy_statements, "Allow group terraform-ci-plan to read repos in compartment ai:prod")
+    )
+    error_message = "terraform-ci must manage, and terraform-ci-plan read, repos in ai:prod (spec 015 research R10)."
+  }
+
+  assert {
+    condition = !anytrue(flatten([
+      for name, i in module.identity : [
+        for st in i.policy_statements : can(regex(" repos in (tenancy|compartment ai:(dev|uat)|compartment ai$|compartment ai )", st))
+      ]
+    ]))
+    error_message = "No identity may hold repos outside ai:prod (spec 015 FR-001, FR-018)."
+  }
+}
+
+# Spec 015 FR-010: auth tokens for the two registry identities only.
+run "only_registry_identities_use_auth_tokens" {
+  command = plan
+
+  assert {
+    condition = (
+      join(",", module.identity["registry-publish"].credential_types) == "auth-token" &&
+      join(",", module.identity["registry-fetch"].credential_types) == "auth-token" &&
+      join(",", module.identity["registry-cleanup"].credential_types) != "auth-token"
+    )
+    error_message = "registry-publish and registry-fetch use auth tokens only (spec 015 data-model.md Identities)."
+  }
+
+  assert {
+    condition = alltrue([
+      for name, i in merge(module.identity, module.server_identity) :
+      contains(["registry-publish", "registry-fetch"], name) || !contains(try(i.credential_types, []), "auth-token")
+    ])
+    error_message = "No other identity may use auth tokens (spec 015 FR-010)."
+  }
+}
+
+# Spec 015 US3: each registry identity holds the narrowest rights of research R4, R5, R8.
+run "registry_identities_hold_narrow_rights" {
+  command = plan
+
+  assert {
+    condition = jsonencode(module.identity["registry-fetch"].policy_statements) == jsonencode([
+      "Allow group registry-fetch to read repos in compartment ai:prod where target.repo.name = /fabrica*/",
+    ])
+    error_message = "registry-fetch may only read repositories under fabrica in ai:prod (spec 015 FR-008)."
+  }
+
+  assert {
+    condition = jsonencode(module.identity["registry-publish"].policy_statements) == jsonencode([
+      "Allow group registry-publish to manage repos in compartment ai:prod where all {target.repo.name = /fabrica*/, any {request.permission = 'REPOSITORY_INSPECT', request.permission = 'REPOSITORY_READ', request.permission = 'REPOSITORY_UPDATE'}, request.operation != 'DeleteContainerImage', request.operation != 'RemoveContainerVersion', request.operation != 'RestoreContainerImage'}",
+    ])
+    error_message = "registry-publish may push and move labels under fabrica, never delete, create or manage (spec 015 FR-007, research R4)."
+  }
+
+  assert {
+    condition = !anytrue([
+      for st in module.identity["registry-publish"].policy_statements :
+      strcontains(st, "REPOSITORY_CREATE") || strcontains(st, "REPOSITORY_DELETE") || strcontains(st, "REPOSITORY_MANAGE")
+    ])
+    error_message = "registry-publish must not create, delete or manage repositories (spec 015 FR-002, FR-004)."
+  }
+
+  assert {
+    condition = jsonencode(module.identity["registry-cleanup"].policy_statements) == jsonencode([
+      "Allow group registry-cleanup to inspect repos in compartment ai:prod",
+      "Allow group registry-cleanup to read repos in compartment ai:prod where target.repo.name = /fabrica*/",
+      "Allow group registry-cleanup to manage repos in compartment ai:prod where all {target.repo.name = /fabrica*/, request.permission = 'REPOSITORY_UPDATE', request.operation = 'DeleteContainerImage'}",
+      "Allow group registry-cleanup to read buckets in compartment ai:prod where any {target.bucket.name = 'ai-media-prod', target.bucket.name = 'ai-media-staging'}",
+      "Allow group registry-cleanup to read objectstorage-namespaces in tenancy",
+      "Allow group registry-cleanup to inspect ons-topics in compartment ai:prod",
+      "Allow group registry-cleanup to use ons-topics in compartment ai:prod where request.permission = 'ONS_TOPIC_PUBLISH'",
+    ])
+    error_message = "registry-cleanup may only delete images under fabrica, read the two media bucket sizes and publish its warning (spec 015 research R5, R8)."
+  }
+
+  assert {
+    condition = (
+      # API key only; empty until the owner commits keys/registry-cleanup-<yyyymm>.pub.pem (T003).
+      alltrue([for t in module.identity["registry-cleanup"].credential_types : t == "api"]) &&
+      length(module.identity["registry-publish"].api_key_fingerprints) == 0 &&
+      length(module.identity["registry-fetch"].api_key_fingerprints) == 0
+    )
+    error_message = "registry-cleanup uses an API key only; the token identities hold no API key (spec 015 FR-010)."
+  }
+}
+
+# Spec 015 US3, FR-015, FR-016: one reader for the fetching token, none for the publishing token.
+run "only_pons_production_reads_the_registry_fetch_token" {
+  command = plan
+
+  assert {
+    condition = anytrue([
+      for st in module.identity["pons"].policy_statements : strcontains(st, "target.secret.name = 'pons-registry-fetch'")
+    ])
+    error_message = "pons must read pons-registry-fetch to log production servers in (spec 015 FR-015)."
+  }
+
+  assert {
+    condition = !anytrue(flatten([
+      [for st in module.identity["pons-uat-dev"].policy_statements : strcontains(st, "registry")],
+      [for env, s in module.server_identity : [for st in s.policy_statements : strcontains(st, "registry")]],
+    ]))
+    error_message = "Neither pons-uat-dev nor any server may read a registry token (spec 015 FR-015, FR-018)."
+  }
+
+  assert {
+    condition = !anytrue(flatten([
+      for name, i in module.identity : [
+        for st in i.policy_statements : strcontains(st, "'registry-publish'")
+      ]
+    ]))
+    error_message = "No identity's policy names the registry-publish secret: only the owner reads it (spec 015 FR-016)."
+  }
+}
+
+run "rejects_an_empty_registry_token_list" {
+  command = plan
+
+  variables {
+    registry_fetch_tokens = []
+  }
+
+  expect_failures = [var.registry_fetch_tokens]
+}

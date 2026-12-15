@@ -39,6 +39,12 @@ output "keys" {
       created   = smtp.time_created
       rotate_by = try(timeadd(smtp.time_created, "8760h"), null)
     }],
+    [for label, t in oci_identity_auth_token.this : {
+      kind      = "oci-auth-token"
+      name      = t.description
+      created   = t.time_created
+      rotate_by = try(timeadd(t.time_created, "8760h"), null)
+    }],
   )
 }
 
@@ -61,4 +67,9 @@ output "secret_id" {
 output "smtp_secret_id" {
   description = "OCID of the vault secret holding the mail credential, or null."
   value       = length(oci_vault_secret.smtp) > 0 ? oci_vault_secret.smtp[0].id : null
+}
+
+output "auth_token_secret_id" {
+  description = "OCID of the vault secret holding the registry login, or null."
+  value       = length(oci_vault_secret.auth_token) > 0 ? oci_vault_secret.auth_token[0].id : null
 }

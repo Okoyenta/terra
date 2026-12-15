@@ -17,6 +17,8 @@ locals {
   }
 
   s3_endpoint = "https://${data.oci_objectstorage_namespace.this.namespace}.compat.objectstorage.${var.region}.oraclecloud.com"
+  # Oracle Container Registry in the home region (spec 015 research R1).
+  registry_host = "ocir.${var.region}.oci.oraclecloud.com"
 }
 
 data "oci_objectstorage_namespace" "this" {

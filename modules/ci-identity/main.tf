@@ -3,6 +3,9 @@ locals {
 
   # The last label is the one readers get (spec 012 data-model.md Credential labels.delivered).
   smtp_delivered = try(var.smtp_credentials[length(var.smtp_credentials) - 1], null)
+
+  # Likewise for auth tokens (spec 015 data-model.md Token labels.delivered).
+  auth_token_delivered = try(var.auth_tokens[length(var.auth_tokens) - 1], null)
 }
 
 resource "oci_identity_user" "this" {
@@ -32,7 +35,7 @@ resource "oci_identity_user_capabilities_management" "this" {
   user_id                      = oci_identity_user.this.id
   can_use_api_keys             = length(var.api_public_keys) > 0
   can_use_customer_secret_keys = var.customer_secret_key
-  can_use_auth_tokens          = false
+  can_use_auth_tokens          = length(var.auth_tokens) > 0
   can_use_console_password     = false
   can_use_smtp_credentials     = length(var.smtp_credentials) > 0
 }
@@ -115,6 +118,41 @@ resource "oci_vault_secret" "smtp" {
       username = oci_identity_smtp_credential.this[local.smtp_delivered].username
       password = oci_identity_smtp_credential.this[local.smtp_delivered].password
       from     = var.smtp_secret.from
+    })))
+  }
+
+  freeform_tags = local.tags
+}
+
+# Registry auth tokens, one per label (spec 015 research R3, R7). Rotation works like the mail
+# credentials: add a label, let fabrica or pons pick up the new token, then remove the old label. Never
+# put the token in an output; plan logs are redacted by scripts/plan-comment.sh either way (research V5).
+resource "oci_identity_auth_token" "this" {
+  for_each = toset(var.auth_tokens)
+
+  user_id     = oci_identity_user.this.id
+  description = "${var.name} ${each.key}"
+
+  # OCI refuses a credential type the user may not use yet.
+  depends_on = [oci_identity_user_capabilities_management.this]
+}
+
+resource "oci_vault_secret" "auth_token" {
+  count = var.auth_token_secret == null ? 0 : 1
+
+  compartment_id = var.auth_token_secret.compartment_id
+  vault_id       = var.auth_token_secret.vault_id
+  key_id         = var.auth_token_secret.key_id
+  secret_name    = var.auth_token_secret.secret_name
+  description    = "Registry login of ${var.name} for ${var.auth_token_secret.repository_prefix}* (spec 015)."
+
+  secret_content {
+    content_type = "BASE64"
+    content = sensitive(base64encode(jsonencode({
+      registry          = var.auth_token_secret.registry
+      username          = var.auth_token_secret.username
+      token             = oci_identity_auth_token.this[local.auth_token_delivered].token
+      repository_prefix = var.auth_token_secret.repository_prefix
     })))
   }
 

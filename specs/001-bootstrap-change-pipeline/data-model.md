@@ -51,7 +51,7 @@ readable by that environment's servers; `pons-*` by pons when listed in `pons_se
 | Field | Rule |
 |---|---|
 | name | user and group share the name |
-| capabilities | only the one credential type used; console password, auth tokens, SMTP, DB credentials off. Amended by spec 012: SMTP is the one type of `alert-mail`, and stays off for every other identity. Found 2026-12-14: DB credentials and OAuth2 client credentials are on for every user, because the OCI provider cannot set them; no identity holds one |
+| capabilities | only the one credential type used; console password, auth tokens, SMTP, DB credentials off. Amended by spec 012: SMTP is the one type of `alert-mail`, and stays off for every other identity. Amended by spec 015: auth tokens are the one type of `registry-publish` and `registry-fetch`, and stay off for every other identity. Found 2026-12-14: DB credentials and OAuth2 client credentials are on for every user, because the OCI provider cannot set them; no identity holds one |
 | api_public_keys | list of committed `bootstrap/keys/<name>-<yyyymm>.pub.pem` (max 3) |
 | customer_secret_key | media-storage identities only (max 2) |
 | holder | the GitHub Environment or consumer holding the private half / secret |
@@ -69,6 +69,9 @@ readable by that environment's servers; `pons-*` by pons when listed in `pons_se
 | `app-storage-prod` | customer secret key | prod vault secret `pons-media-prod-s3` |
 | `app-storage-staging` | customer secret key | prod vault secret `pons-media-staging-s3` |
 | `alert-mail` (spec 012) | SMTP credential | prod vault secret `pons-alert-mail-smtp` |
+| `registry-publish` (spec 015) | auth token | prod vault secret `registry-publish`, copied by the owner into fabrica |
+| `registry-fetch` (spec 015) | auth token | prod vault secret `pons-registry-fetch` |
+| `registry-cleanup` (spec 015) | API key | GitHub env `registry-cleanup` |
 
 ## Dynamic group (server identity)
 
