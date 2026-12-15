@@ -47,13 +47,13 @@ else (FR-005; research R2; contracts/global-and-prod.md PR 1).
 
 - [X] T003 In `stacks/global/tests/global.tftest.hcl`, add `"auth.appliedintelligent.com" = "prod"` and `"auth-admin.appliedintelligent.com" = "prod"` to the expected `records_owned_elsewhere` map, next to `grafana.appliedintelligent.com` (around line 176). Confirm the run fails.
 - [X] T004 In `stacks/global/domain_appliedintelligent_com.tf`, add the same two entries under `records_owned_elsewhere`, after `grafana.appliedintelligent.com`, with the comment `# The shared login service's addresses on the app tunnel (spec 014 R1, R2).` Extend the header comment: `auth` is reused by prod since spec 014. T003 passes.
-- [ ] T005 Run `scripts/run-tests.sh` and `terraform fmt -check -recursive`. Open PR 1, titled "Let prod own the auth and auth-admin names (no live change)". Body:
+- [X] T005 Run `scripts/run-tests.sh` and `terraform fmt -check -recursive`. Open PR 1, titled "Let prod own the auth and auth-admin names (no live change)". Body:
   - expected plan: no resource changes;
   - cost: 0 USD;
   - uat test: not required;
   - rollback: a revert.
 
-  Confirm on `plan.yml`'s comment that global plans with 0 to add, 0 to change and 0 to destroy.
+  Confirm on `plan.yml`'s comment that global plans with 0 to add, 0 to change and 0 to destroy. Done 2026-12-15: #90. Its first global plan failed on a spec 012 defect (the alert-mail DKIM record compared in Oracle's form), fixed by #91; #90 is stacked on #91 and plans "No changes".
 - [ ] T006 (owner) Merge PR 1 and apply global with the reviewed counts (0/0/0).
 
 **Checkpoint**: PR 1 merged and applied. PR 2's code can proceed before this; only PR 2's apply waits.
@@ -180,7 +180,7 @@ apex or staging monitors.
 **Independent Test**: The prod test of owned hostnames and the PR 2 plan review.
 
 - [X] T022 [US5] In `stacks/prod/tests/prod.tftest.hcl`, update the run whose message is "Prod owns exactly the five hostnames global accepts" to the seven hostnames, adding `auth.appliedintelligent.com` and `auth-admin.appliedintelligent.com` (data-model.md Route, "prod owns 7 hostnames"). Update its message to "seven" and cite spec 014 FR-005. The run passes.
-- [ ] T023 [US5] Run `terraform -chdir=stacks/prod plan` (CI's `plan.yml` on PR 2, or locally only if the owner provides the backend). Confirm the counts in contracts/global-and-prod.md "Expected prod plan":
+- [X] T023 [US5] Run `terraform -chdir=stacks/prod plan` (CI's `plan.yml` on PR 2, or locally only if the owner provides the backend). Confirm the counts in contracts/global-and-prod.md "Expected prod plan":
   - 4 to add;
   - 1 to change: only `module.tunnel["app"].cloudflare_zero_trust_tunnel_cloudflared_config.this`;
   - 0 to destroy;
@@ -195,8 +195,7 @@ apex or staging monitors.
 **Goal**: The guards fail when loosened (FR-013).
 
 **Independent Test**: `scripts/run-tests.sh` passes with no cloud credentials, and each mutation below
-makes it fail.
-
+makes it fail. Done 2026-12-15 on #89 (run 49591115696): 4 to add (`auth`, `auth-admin` records, `prod-app-auth-admin`, the `auth` monitor: keyword, paused, `/health/ready`, `CRITICAL sign-in-down …`), 1 in place (the `app` tunnel configuration: ingress re-sorted with the two new hostnames, still ending in `http_status:404`), 0 to destroy; the apex and staging monitors unchanged. The plan comment shows `required_keyword` as "(redacted)": `plan-comment.sh` redacts any attribute whose name contains "key".
 - [X] T024 [US6] Run `scripts/run-tests.sh` and confirm every suite passes without cloud credentials.
 - [X] T025 [US6] Mutation check, reverting each change after its run:
   1. `auth-admin` access set to `public`, then to `people-and-ci`: T009 fails.
@@ -215,14 +214,14 @@ makes it fail.
 - [X] T028 [P] Create `docs/proofs/0014-auth-addresses.md` with the quickstart.md tables P1–P12, all marked "owner to check".
 - [X] T029 [P] Update `stacks/prod/README.md` (routes, the monitor, the switch) and regenerate its terraform-docs section if it has one.
 - [X] T030 Update `CLAUDE.md` "Current state" with spec 014 in code: the routes, the owner-only `auth-admin`, the sign-in monitor and `site_monitors_enabled`, the owner steps and the linked pons brief 6. Also update the build guide's monitor rows.
-- [ ] T031 Run `scripts/run-tests.sh`, `terraform fmt -check -recursive`, `tflint --recursive` and `pre-commit run --all-files` where installed (CI runs the rest). Open PR 2, titled "Add the auth and auth-admin addresses on the app tunnel and a paused sign-in monitor (no spend)". Body:
+- [X] T031 Run `scripts/run-tests.sh`, `terraform fmt -check -recursive`, `tflint --recursive` and `pre-commit run --all-files` where installed (CI runs the rest). Open PR 2, titled "Add the auth and auth-admin addresses on the app tunnel and a paused sign-in monitor (no spend)". Body:
   - expected counts 4/1/0, confirmed on `plan.yml`'s comment;
   - no change to existing monitors;
   - cost: 0 USD (3 of 10 free monitors);
   - uat test: not required (no server-level change);
   - rollback: a revert;
   - linked work: pons brief 6;
-  - delete `TF_VAR_sites_monitored` if it is set (research R6).
+  - delete `TF_VAR_sites_monitored` if it is set (research R6). Done 2026-12-15: #89, stacked on #90.
 - [ ] T032 (owner) Merge PR 2 and apply prod with the reviewed counts. Confirm V2 (keyword type accepted on the free plan); if the apply refuses it, fall back to `expected_status_code` [200] per research V2.
 - [ ] T033 (owner) Run proofs P1–P8 in quickstart.md and record them in `docs/proofs/0014-auth-addresses.md`.
 
