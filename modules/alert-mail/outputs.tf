@@ -9,10 +9,12 @@ output "dns_records" {
       proxied = false
     }
     "alert-mail-dkim" = {
-      name = oci_email_dkim.this.dns_subdomain_name
-      type = "CNAME"
-      # Cloudflare stores the target without a trailing dot; keeping it would show as drift.
-      content = trimsuffix(oci_email_dkim.this.cname_record_value, ".")
+      # Cloudflare lists names and targets in lower case without a trailing dot, and global's
+      # unmanaged-record guard compares them as text: Oracle's form failed the first global plan
+      # after the record was created (2026-12-15). Keeping Oracle's form would also show as drift.
+      name    = lower(trimsuffix(oci_email_dkim.this.dns_subdomain_name, "."))
+      type    = "CNAME"
+      content = lower(trimsuffix(oci_email_dkim.this.cname_record_value, "."))
       ttl     = 1
       proxied = false
     }
