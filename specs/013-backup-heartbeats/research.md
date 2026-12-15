@@ -16,6 +16,7 @@ are confirmed at the first apply, each with a fallback.
   so the alert comes 33 days after the last signal. That covers any month from 28 to 31 days with a
   run up to 2 days late. The spec's stop condition (revisit if a month is refused) does not trigger.
 - **verify**: the apply creates the drill check with these values; quickstart §2 reads them back.
+  **Outcome** (2026-12-15, apply run 49539035146): created; the API accepted 2678400 s.
   Fallback: if the API refuses, the drill check uses the largest accepted period and the spec is
   revisited before PR 2 merges (the apply fails, so nothing half-made stays).
 - **Module bound**: `modules/heartbeat` gains a validation that `alert_after_seconds` (and so period
