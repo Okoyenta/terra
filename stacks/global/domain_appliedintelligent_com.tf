@@ -3,7 +3,8 @@
 # used only by the import blocks in imports.tf. The apex A record (204.168.176.4, unused) was removed in
 # spec 004: the apex is now prod's route to the app tunnel. On 2026-12-14 the owner confirmed that admin,
 # auth, dash, lab, www (old servers) and the main and stage delegations (old AWS zones) are unused, and
-# they were removed too. `customer` still answers and stays.
+# they were removed too. `customer` still answers and stays. Since spec 014, prod reuses `auth` (and
+# adds `auth-admin`) for the shared login service, on the app tunnel.
 locals {
   domain_appliedintelligent_com = {
     zone_id   = "03ae8100378edd2e7c4174de49984350"
@@ -23,6 +24,9 @@ locals {
       "ssh-app.appliedintelligent.com"     = "prod"
       "ssh-workers.appliedintelligent.com" = "prod"
       "grafana.appliedintelligent.com"     = "prod"
+      # The shared login service's addresses on the app tunnel (spec 014 R1, R2).
+      "auth.appliedintelligent.com"       = "prod"
+      "auth-admin.appliedintelligent.com" = "prod"
       # Routed to the uat tunnel, which global's own uat.tf creates outside module.dns (spec 005 R12).
       "ssh-uat.appliedintelligent.com" = "uat"
       # Routed to the dev server's tunnel, created by the dev stack (spec 010 research R5, R6).
