@@ -64,10 +64,13 @@ documentation; each has a check on the first real run (V1–V8) and a fallback.
   variables (which include `request.operation`).
 - **Decision**:
   - `registry-fetch`: `read repos in compartment ai:prod where target.repo.name = /fabrica*/`.
-  - `registry-publish`: `manage repos in compartment ai:prod where all {target.repo.name = /fabrica*/,
-    any {request.permission = 'REPOSITORY_INSPECT', request.permission = 'REPOSITORY_READ',
-    request.permission = 'REPOSITORY_UPDATE'}, request.operation != 'DeleteContainerImage',
+  - `registry-publish`: the fetcher's `read repos ... where target.repo.name = /fabrica*/` (login and
+    pull), plus `manage repos in compartment ai:prod where all {target.repo.name = /fabrica*/,
+    request.permission = 'REPOSITORY_UPDATE', request.operation != 'DeleteContainerImage',
     request.operation != 'RemoveContainerVersion', request.operation != 'RestoreContainerImage'}`.
+    First applied as one statement with `any {INSPECT, READ, UPDATE}` inside it: Oracle refused the
+    login (2026-12-15), because a login has no operation and the `!=` conditions made the statement
+    false. The fetcher, without operation conditions, logged in.
     No REPOSITORY_CREATE, so a push to an unlisted app fails (FR-002, US1-2); no DELETE or MANAGE, so it
     can neither delete a repository nor make one public.
 - **V3 (verify, the riskiest item)**: that the `request.operation` exclusions refuse a delete through

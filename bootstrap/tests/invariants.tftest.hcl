@@ -726,7 +726,8 @@ run "registry_identities_hold_narrow_rights" {
 
   assert {
     condition = jsonencode(module.identity["registry-publish"].policy_statements) == jsonencode([
-      "Allow group registry-publish to manage repos in compartment ai:prod where all {target.repo.name = /fabrica*/, any {request.permission = 'REPOSITORY_INSPECT', request.permission = 'REPOSITORY_READ', request.permission = 'REPOSITORY_UPDATE'}, request.operation != 'DeleteContainerImage', request.operation != 'RemoveContainerVersion', request.operation != 'RestoreContainerImage'}",
+      "Allow group registry-publish to read repos in compartment ai:prod where target.repo.name = /fabrica*/",
+      "Allow group registry-publish to manage repos in compartment ai:prod where all {target.repo.name = /fabrica*/, request.permission = 'REPOSITORY_UPDATE', request.operation != 'DeleteContainerImage', request.operation != 'RemoveContainerVersion', request.operation != 'RestoreContainerImage'}",
     ])
     error_message = "registry-publish may push and move labels under fabrica, never delete, create or manage (spec 015 FR-007, research R4)."
   }

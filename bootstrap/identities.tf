@@ -286,7 +286,10 @@ locals {
       description = "Publishes fabrica's app images to fabrica/* in ai:prod; token in the prod vault as registry-publish, copied by the owner into fabrica."
       api         = false
       statements = [
-        "Allow group GROUP to manage repos in compartment ai:prod where all {target.repo.name = /fabrica*/, any {request.permission = 'REPOSITORY_INSPECT', request.permission = 'REPOSITORY_READ', request.permission = 'REPOSITORY_UPDATE'}, request.operation != 'DeleteContainerImage', request.operation != 'RemoveContainerVersion', request.operation != 'RestoreContainerImage'}",
+        # Login and pull. Kept apart from the push statement: a registry login has no operation, so
+        # `request.operation != ...` made the single statement false and Oracle refused the login.
+        "Allow group GROUP to read repos in compartment ai:prod where target.repo.name = /fabrica*/",
+        "Allow group GROUP to manage repos in compartment ai:prod where all {target.repo.name = /fabrica*/, request.permission = 'REPOSITORY_UPDATE', request.operation != 'DeleteContainerImage', request.operation != 'RemoveContainerVersion', request.operation != 'RestoreContainerImage'}",
       ]
     }
 
