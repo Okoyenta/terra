@@ -162,7 +162,7 @@ decisions behind the plan, and the two items checked at the apply.
   - The design does not depend on it, because the keyword is absent on every not-ready answer (R3).
   - At the proof, stop Keycloak's database connection or Keycloak itself and confirm an incident
     opens. If one does not, switch the monitor to `expected_status_code` [200] in a follow-up PR.
-- **V2. Is the keyword type allowed on the free plan?**
+- **V2. Is the keyword type allowed on the free plan?** **Settled 2026-12-15**: yes, the prod apply (run 49595410006) created it.
   - Expected yes.
   - If the apply is refused, fall back to `expected_status_code` [200], which needs no plan upgrade,
     and record that here.
