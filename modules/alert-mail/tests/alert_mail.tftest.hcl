@@ -66,6 +66,30 @@ run "exactly_the_three_sender_check_records" {
   }
 }
 
+# global's unmanaged-record guard compares "<type> <name> <content>" with Cloudflare's live list,
+# which has no trailing dot and is lower case. Oracle's values may differ on both, and the first
+# global plan after the record was created failed on it (2026-12-15). Normalise both sides.
+run "dkim_record_matches_cloudflare_form" {
+  command = plan
+
+  override_resource {
+    override_during = plan
+    target          = oci_email_dkim.this
+    values = {
+      dns_subdomain_name = "Terra-202612._domainkey.Alerts.example.com."
+      cname_record_value = "TERRA-202612.alerts.example.com.dkim.FRA1.oracleemaildelivery.com."
+    }
+  }
+
+  assert {
+    condition = (
+      output.dns_records["alert-mail-dkim"].name == "terra-202612._domainkey.alerts.example.com" &&
+      output.dns_records["alert-mail-dkim"].content == "terra-202612.alerts.example.com.dkim.fra1.oracleemaildelivery.com"
+    )
+    error_message = "The DKIM record's name and target are lower case without a trailing dot, as Cloudflare lists them."
+  }
+}
+
 run "one_domain_one_key_one_sender" {
   command = plan
 
