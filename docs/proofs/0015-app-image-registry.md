@@ -14,8 +14,11 @@ out. Empty cells are still to be done.
 | # | Root | Expected (add / change / destroy) | Run | Result |
 |---|---|---|---|---|
 | 1 | `bootstrap` (identities, tokens, secrets, everyday repo rights), #93 | 0 / 19 / 3 / 0 (import / add / change / destroy) | [49633276497](https://github.com/Okoyenta/terra/actions/runs/49633276497), 2026-12-15 19:57 | 19 added, 3 changed, 0 destroyed; tokens shown only as `(known after apply)`. No `registry-cleanup` API key yet (T003) |
-| 2 | `prod` (repository `fabrica/pons-test`) | 1 / 0 / 0 | | |
-| 3 | `registry-cleanup.yml`, `dry_run=true` | no deletion | | |
+| 2 | `prod` (repository `fabrica/pons-test`), #94 | 1 / 0 / 0 | [49641322028](https://github.com/Okoyenta/terra/actions/runs/49641322028), 2026-12-15 | 1 added, 0 changed, 0 destroyed; `is_public = false` |
+| 3 | `registry-cleanup.yml`, `dry_run=true` | no deletion | [49645031975](https://github.com/Okoyenta/terra/actions/runs/49645031975), 2026-12-15 | Signed in as `registry-cleanup`; nothing to delete; storage 0.00 GiB (registry and media) of the 16 GiB threshold |
+| 4 | `bootstrap`, `registry-cleanup` API key, #95 | 0 / 1 / 1 / 0 | [49643370404](https://github.com/Okoyenta/terra/actions/runs/49643370404) | **Failed**: `400 You can not create ApiKey for this user`; the capability change applied, the key ran in parallel |
+| 5 | `bootstrap`, key ordering fix, #96 | 0 / 1 / 0 / 0 | [49644554356](https://github.com/Okoyenta/terra/actions/runs/49644554356) | 1 added; fingerprint matches the local key. `modules/ci-identity` now creates API keys after the capability change (a fix outside spec 015) |
+| 6 | `bootstrap`, publisher policy split, #97 | 0 / 0 / 1 / 0 | [49649593760](https://github.com/Okoyenta/terra/actions/runs/49649593760) | 1 changed. Did not fix the publisher's login (research R3, task T046) |
 
 ## Proofs
 
@@ -43,10 +46,10 @@ out. Empty cells are still to be done.
 | # | Question | Result | Consequence |
 |---|---|---|---|
 | V1 | Registry charge in the cost report the day after the first push | | |
-| V2 | Login user name form that works | | |
+| V2 | Login user name form that works | `<namespace>/<user>`: `pons-registry-fetch` gets `Login Succeeded` (2026-12-15). `<namespace>/Default/<user>`, `.../oracleidentitycloudservice/<user>` and the e-mail forms were not needed | The vault secrets' `username` is right. The publisher's refusal is not the name form (T046) |
 | V3 | Publisher refused deletes by operation name, and can still push and move labels | | |
 | V4 | Clean-up identity can delete and is refused a push | | |
 | V5 | Is `token` shown as sensitive in the bootstrap plan | On creation the plan shows `(known after apply)`; sensitivity shows only on a change or removal (the first rotation) | None: plan logs are redacted either way (`scripts/tests/registry.test.sh`) |
 | V6 | Does Oracle Monitoring expose registry storage | | |
 | V7 | Does the image listing show the manifest media type | | |
-| V8 | Registry host reached through the service gateway | | |
+| V8 | Registry host reached through the service gateway | (on `prod-app`, still to do). From the laptop: the registry's challenge names `https://ocir.eu-frankfurt-1.oci.oraclecloud.com/20180419/docker/token`, the endpoint `registry-proof.sh` uses | |

@@ -62,6 +62,18 @@ plan; they hold read-only credentials that can write lock objects only. The appl
 accept `main` only, so a branch that edits a workflow can still never reach a write credential
 (FR-026).
 
+## fabrica's `release` environment (spec 015)
+
+In `Okoyenta/fabrica`, not this repository. `main` only, no reviewer. The owner fills it from the prod
+vault secret `registry-publish` (runbook `registry-token-rotate`):
+
+| Name | Kind | Value |
+|---|---|---|
+| `REGISTRY_USERNAME` | secret | `<namespace>/registry-publish` |
+| `REGISTRY_TOKEN` | secret | the auth token |
+| `REGISTRY` | variable | `ocir.eu-frankfurt-1.oci.oraclecloud.com` |
+| `REGISTRY_PREFIX` | variable | `<namespace>/fabrica/` |
+
 ## Labels
 
 - `drift`, colour red (`#d73a4a`), description "Changed outside code; an incident". The drift

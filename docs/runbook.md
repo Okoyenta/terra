@@ -719,8 +719,9 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
 - **Routine** (publishing token; the fetching token in brackets):
   1. Set the variable to the current label and a new one, for example `["1","2"]`. Apply. Expected:
      1 to add, 1 to change (the secret), 0 to destroy.
-  2. Copy the new `registry-publish` secret into fabrica's release environment and run one release or
-     test push. [pons re-reads `pons-registry-fetch` and logs every production server in again.]
+  2. Copy the new `registry-publish` secret's `token` into `REGISTRY_TOKEN` of fabrica's `release`
+     environment (read it with the owner's OCI profile straight into `gh secret set`, never printed)
+     and run one release or test push. [pons re-reads `pons-registry-fetch` and logs every production server in again.]
   3. Prove the new token: `scripts/registry-proof.sh` (cases 1 and 7).
   4. Set the variable to the new label alone, `["2"]`. Apply. Expected: 0 to add, 0 to change, 1 to
      destroy.
