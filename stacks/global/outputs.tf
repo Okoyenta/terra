@@ -48,3 +48,37 @@ output "r2_usage_alert_bytes" {
   description = "Total R2 storage in bytes above which the weekly drift run fails (r2_usage_alert_gb x 1024^3; spec 008 research R4)."
   value       = var.r2_usage_alert_gb * 1024 * 1024 * 1024
 }
+
+# Product web apps (spec 016 research R10): what fabrica deploys to, with the Pages token it already
+# holds. Names only, no credential.
+output "web_apps" {
+  description = "Product => { production, staging }, each { project, hostname, pages_dev }: the web app projects fabrica deploys to (docs/fabrica/product-addresses.md)."
+  value = {
+    for p, v in module.products.products : p => {
+      for env in ["production", "staging"] : env => {
+        project   = v.project[env]
+        hostname  = v.web[env]
+        pages_dev = module.web_apps.projects[v.project[env]].subdomain
+      }
+    }
+  }
+
+  # A product's four names must be free: not an adopted record, an alert mail record or another
+  # stack's tunnel name (spec 016 FR-011, US5 scenario 2). Otherwise a second record would be added
+  # at a name in use, or a tunnel name would be served by Pages.
+  precondition {
+    condition     = length(local.product_name_clashes) == 0
+    error_message = "Product names already taken in ${local.products_zone}: ${join(", ", local.product_name_clashes)}. Choose another product name (docs/runbook.md#product-add)."
+  }
+}
+
+locals {
+  product_name_clashes = sort(setintersection(
+    [for l in module.products.labels : "${l}.${local.products_zone}"],
+    setunion(
+      [for r in values(local.domain_appliedintelligent_com.records) : r.name],
+      [for r in values(module.alert_mail.dns_records) : r.name],
+      keys(local.domain_appliedintelligent_com.records_owned_elsewhere),
+    ),
+  ))
+}

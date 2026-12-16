@@ -68,3 +68,15 @@ variable "r2_usage_alert_gb" {
     error_message = "r2_usage_alert_gb must be a whole number from 1 to 10."
   }
 }
+
+# Tests point it at fixtures (spec 016 research R11); CI never sets it.
+variable "products_file" {
+  type        = string
+  description = "Path, relative to this stack, of the products list shared with prod (spec 016 research R1). Leave the default; tests set fixtures."
+  default     = "../products.yaml"
+
+  validation {
+    condition     = endswith(var.products_file, ".yaml")
+    error_message = "products_file must be a .yaml file."
+  }
+}

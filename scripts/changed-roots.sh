@@ -31,6 +31,11 @@ for root in "${candidates[@]}"; do
       if grep -qE "^modules/${m}/" <<<"$changed"; then hit=true; break; fi
     done < <(modules_of "$root")
   fi
+  # The shared products list (spec 016 research R2) affects every root whose code reads it.
+  if ! $hit && grep -qE '^stacks/products\.yaml$' <<<"$changed" \
+    && grep -hE 'products\.yaml' "$root"/*.tf 2>/dev/null | grep -qvE '^\s*#'; then
+    hit=true
+  fi
   # Toolchain changes affect every root.
   if ! $hit && grep -qE '^\.terraform-version$' <<<"$changed"; then hit=true; fi
   if $hit; then roots+=("$(basename "$root")"); fi

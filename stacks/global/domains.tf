@@ -9,7 +9,23 @@ locals {
   # E3 appliedintelligent.com is registered at Spaceship, so Cloudflare Registrar cannot read it.
   registration_exceptions = ["appliedintelligent.com"]
 
-  # Adopted records plus the ones terra generates (alert-mail.tf). A key in both would silently
+  # Records other modules generate (alert mail, alert-mail.tf; the products' web apps, products.tf),
+  # by zone. They are not adopted, so they have no id and stay out of local.domains, which imports.tf
+  # reads. Both are in appliedintelligent.com.
+  generated_records = {
+    (local.alert_mail_zone) = merge(module.alert_mail.dns_records, local.web_app_records)
+  }
+
+  # The zone's fixed list plus each product's two API names, which prod routes to the app tunnel
+  # (spec 016 FR-005, research R4).
+  zone_owned_elsewhere = {
+    for d, z in local.domains : d => merge(
+      try(z.records_owned_elsewhere, {}),
+      d == local.products_zone ? { for h in module.products.api_hostnames : h => "prod" } : {},
+    )
+  }
+
+  # Adopted records plus the generated ones. A key in both would silently
   # replace a live record; stacks/global/tests checks that none is. No try() here: it would make the
   # whole map unknown while one value is, and for_each needs its keys (tests/first_apply.tftest.hcl).
   zone_records = {
@@ -30,7 +46,7 @@ module "dns" {
   # A live record deliberately left out of code; each needs a plan.md Complexity Tracking row.
   unmanaged_record_exceptions = try(each.value.unmanaged_record_exceptions, [])
   # Hostnames another stack routes to its tunnels (spec 004 R6); only tunnel CNAMEs are accepted there.
-  records_owned_elsewhere = try(each.value.records_owned_elsewhere, {})
+  records_owned_elsewhere = local.zone_owned_elsewhere[each.key]
 }
 
 module "domains" {

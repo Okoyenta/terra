@@ -20,6 +20,11 @@ through `terraform_remote_state`; it reads no other stack.
   unfinished uploads after 7 days, and neither is public. The keys are bootstrap's, in the prod vault
   as `pons-r2-backup-prod` / `pons-r2-backup-staging`. Prod backups cannot be deleted or overwritten
   before day 30 (docs/runbook.md#backup-restore).
+- **Product web apps** (`modules/products`, `modules/pages`, `products.tf`, spec 016): for each entry
+  in `../products.yaml` (shared with prod), Direct Upload Pages projects `<p>` and `<p>-staging`, their
+  custom domains and proxied CNAMEs to their `*.pages.dev` names. The product's API names
+  (`<p>-api`, `<p>-api-staging`) are accepted as prod's tunnel names. Adding a product is one entry
+  (docs/runbook.md#product-add).
 - **R2 usage check**: `drift.yml` compares total R2 storage with `r2_usage_alert_gb` (8) every
   Monday (docs/runbook.md#r2-usage); Cloudflare has no usage alert for R2 on this plan.
 
@@ -29,8 +34,9 @@ through `terraform_remote_state`; it reads no other stack.
   reviewed on the pull request (root `global`).
 - **Drift**: `drift.yml` plans this stack every Monday with read-only credentials. A non-empty or
   failed plan comments on the single `drift` issue and fails (docs/runbook.md#drift).
-- **Guard**: a plan that destroys or replaces a backup store (bucket, lifecycle or lock) or a Pages
-  project (spec 008 PR 2b) fails on the pull request unless it carries the `allow-destroy` label
+- **Guard**: a plan that destroys or replaces a backup store (bucket, lifecycle or lock), a Pages
+  project or a Pages custom domain (spec 016 research R6) fails on the pull request unless it carries
+  the `allow-destroy` label
   (docs/runbook.md#allow-destroy). Records and settings are not guarded.
 
 
@@ -64,6 +70,9 @@ through `terraform_remote_state`; it reads no other stack.
 For pons (specs/008-r2-backups-pages/contracts/global-and-bootstrap.md): `r2_buckets`, `r2_endpoint`.
 The drift run uses `r2_usage_alert_bytes`. None carries a key or token.
 
+For fabrica (specs/016-product-addresses/contracts/handover.md): `web_apps`, each product's projects,
+addresses and `*.pages.dev` names.
+
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
 
@@ -90,9 +99,11 @@ The drift run uses `r2_usage_alert_bytes`. None carries a key or token.
 | budget | ../../modules/budget | n/a |
 | dns | ../../modules/dns | n/a |
 | domains | ../../modules/domains | n/a |
+| products | ../../modules/products | n/a |
 | uat\_access | ../../modules/access | n/a |
 | uat\_alerts | ../../modules/alert-topic | n/a |
 | uat\_tunnel | ../../modules/tunnel | n/a |
+| web\_apps | ../../modules/pages | n/a |
 
 ## Resources
 
@@ -114,6 +125,7 @@ The drift run uses `r2_usage_alert_bytes`. None carries a key or token.
 | region | Home region identifier, for example eu-frankfurt-1. | `string` | n/a | yes |
 | tenancy\_ocid | OCID of the tenancy (the root compartment); the budget covers all of it. | `string` | n/a | yes |
 | oci\_profile | Profile in ~/.oci/config used to authenticate; CI writes the CI profile. | `string` | `"DEFAULT"` | no |
+| products\_file | Path, relative to this stack, of the products list shared with prod (spec 016 research R1). Leave the default; tests set fixtures. | `string` | `"../products.yaml"` | no |
 | r2\_usage\_alert\_gb | Total R2 storage, in GB, above which the weekly drift run fails and opens an issue (spec 008 FR-016, research R4). The free tier is 10 GB. | `number` | `8` | no |
 
 ## Outputs
@@ -128,5 +140,6 @@ The drift run uses `r2_usage_alert_bytes`. None carries a key or token.
 | uat\_access\_secret\_id | OCID of pons-access-ci in uat-vault, the uat-ci Access token's credentials (never the value). |
 | uat\_token\_secret\_id | OCID of server-uat-tunnel-token in uat-vault (never the token). |
 | uat\_tunnel\_id | UUID of the permanent uat tunnel. |
+| web\_apps | Product => { production, staging }, each { project, hostname, pages\_dev }: the web app projects fabrica deploys to (docs/fabrica/product-addresses.md). |
 | zone\_ids | Map of managed domain name to Cloudflare zone id. |
 <!-- END_TF_DOCS -->

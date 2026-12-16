@@ -112,8 +112,8 @@ jobs:
           path: ${{ runner.temp }}/comment.md
 
       # Constitution VI: a plan that destroys or replaces anything in prod, or a data-bearing store in
-      # global (the R2 backup stores with their rules and lock, and the Pages projects; spec 008
-      # research R10), is blocked unless the PR carries the allow-destroy label and states why and
+      # global (the R2 backup stores with their rules and lock, and the Pages projects and their custom
+      # domains; spec 008 research R10, spec 016 research R6), is blocked unless the PR carries the allow-destroy label and states why and
       # the rollback path (runbook allow-destroy). The rest of global (records, settings) is not.
       - name: allow-destroy guard
         if: matrix.root == 'prod' || matrix.root == 'global'
@@ -123,8 +123,8 @@ jobs:
         run: |
           risky="$(grep -E '^[[:space:]]*# .* (will be destroyed|must be replaced)' "$RUNNER_TEMP/plan.txt" | sed -E 's/^[[:space:]]*# /- /' || true)"
           if [[ "$ROOT" == "global" ]]; then
-            risky="$(grep -E 'cloudflare_r2_bucket|cloudflare_pages_project' <<<"$risky" || true)"
-            what="global's backup stores or Pages projects"
+            risky="$(grep -E 'cloudflare_r2_bucket|cloudflare_pages_(project|domain)' <<<"$risky" || true)"
+            what="global's backup stores, Pages projects or their domains"
           else
             what="prod resources"
           fi
