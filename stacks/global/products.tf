@@ -6,6 +6,11 @@
 locals {
   products_zone = "appliedintelligent.com"
 
+  # Cloudflare records and Pages projects have no freeform tags: the records carry the tags as this
+  # marker in their comment, as tunnel records do (constitution X). Pages projects cannot carry it at
+  # all; the gap is recorded in ../products.yaml and README.md (spec 008 plan gate 10).
+  web_app_tag_marker = "managed_by=terra env=prod stack=global role=web-app"
+
   # One proxied CNAME per web app to its project's real *.pages.dev name (spec 008 research R7). The
   # name is read from the attached domain, so each record is created after its domain (a CNAME first
   # would serve a 522). Merged into the zone through local.generated_records (domains.tf).
@@ -16,6 +21,7 @@ locals {
       content = module.web_apps.projects[k].subdomain
       ttl     = 1
       proxied = true
+      comment = local.web_app_tag_marker
     }
   }
 }

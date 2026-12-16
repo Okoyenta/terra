@@ -36,7 +36,7 @@ accepted (spec 008 Clarifications Q3). Pages projects take no tags (FR-019).
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | account\_id | Cloudflare account that owns the projects and the zone of their domains. | `string` | n/a | yes |
-| sites | Sites keyed by Pages project name (data-model.md Site.key, Site.hostname, Site.production\_branch). | <pre>map(object({<br/>    hostname          = string<br/>    production_branch = optional(string, "main")<br/>  }))</pre> | n/a | yes |
+| sites | Sites (may be empty) keyed by Pages project name (data-model.md Site.key, Site.hostname, Site.production\_branch). | <pre>map(object({<br/>    hostname          = string<br/>    production_branch = optional(string, "main")<br/>  }))</pre> | n/a | yes |
 
 ## Outputs
 
