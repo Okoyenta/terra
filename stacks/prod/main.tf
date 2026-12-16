@@ -24,7 +24,9 @@ locals {
 
   # Public hostname => its outside check: one per public route, with the route's own check settings
   # where it has them (spec 014 research R4). Derived from the servers list, like the tunnels.
-  site_checks = merge([
+  # Each product's production API joins them (spec 016 R7). Its staging API and web apps get none:
+  # the constitution X exception (research R9, plan.md Complexity Tracking).
+  site_checks = merge(concat([
     for role, s in var.servers : {
       for label, r in s.routes :
       # A null setting takes the module's default (spec 004's check of /).
@@ -36,7 +38,9 @@ locals {
       }
       if r.access == "public"
     }
-  ]...)
+    ], [{
+      for h, m in module.products.api_monitors : h => merge(m, { role = local.product_server })
+  }])...)
 }
 
 # Compartments are found by name, never by a hard-coded OCID (spec 003 research R8).
@@ -160,10 +164,14 @@ module "tunnel" {
   account_id = var.cloudflare_account_id
   zone_id    = local.zone_id
   zone_name  = local.zone_name
-  # Every server is reachable over SSH through Access, by the owner and by CI.
-  routes = merge(each.value.routes, {
-    "ssh-${each.key}" = { service = "ssh://localhost:22", access = "people-and-ci" }
-  })
+  # Every server is reachable over SSH through Access, by the owner and by CI. The product server
+  # also carries each product's two public API routes (spec 016 research R4); a product label that
+  # equals a server route fails the plan (output product_apis), so merge never hides one.
+  routes = merge(
+    each.value.routes,
+    each.key == local.product_server ? module.products.api_routes : {},
+    { "ssh-${each.key}" = { service = "ssh://localhost:22", access = "people-and-ci" } },
+  )
   access_policy_ids = module.access.policy_ids
   vault             = local.vault
   alert_email       = var.alert_email

@@ -155,3 +155,39 @@ variable "mysql_maintenance_window_start" {
     error_message = "mysql_maintenance_window_start must look like 'sun 05:00': a lower-case three-letter day and a 24-hour UTC time."
   }
 }
+
+# --- Spec 016: products ---------------------------------------------------------------------------
+
+# Tests point it at fixtures (spec 016 research R11); CI never sets it.
+variable "products_file" {
+  type        = string
+  description = "Path, relative to this stack, of the products list shared with global (spec 016 research R1). Leave the default; tests set fixtures."
+  default     = "../products.yaml"
+
+  validation {
+    condition     = endswith(var.products_file, ".yaml")
+    error_message = "products_file must be a .yaml file."
+  }
+}
+
+variable "betterstack_free_monitors" {
+  type        = number
+  description = "Monitors included in Better Stack's free plan (data-model.md Monitor budget.betterstack_free_monitors). The plan fails if prod's site and product monitors plus betterstack_monitors_elsewhere exceed it (spec 016 FR-010, research R8)."
+  default     = 10
+
+  validation {
+    condition     = var.betterstack_free_monitors >= 1 && var.betterstack_free_monitors <= 100 && floor(var.betterstack_free_monitors) == var.betterstack_free_monitors
+    error_message = "betterstack_free_monitors must be a whole number from 1 to 100."
+  }
+}
+
+variable "betterstack_monitors_elsewhere" {
+  type        = number
+  description = "Better Stack monitors prod cannot see, counted against the free plan (data-model.md Monitor budget.betterstack_monitors_elsewhere): 3 reserved for the company site and two blogs (spec 008 PR 2b, global)."
+  default     = 3
+
+  validation {
+    condition     = var.betterstack_monitors_elsewhere >= 0 && floor(var.betterstack_monitors_elsewhere) == var.betterstack_monitors_elsewhere
+    error_message = "betterstack_monitors_elsewhere must be a whole number, 0 or more."
+  }
+}

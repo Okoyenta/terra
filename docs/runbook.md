@@ -141,7 +141,8 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   a backup store or Pages project in global.
 - **Means**: the prod plan has a resource that "will be destroyed" or "must be replaced"
   (constitution VI), or the global plan does so to an R2 backup store (its bucket, lifecycle or
-  lock) or a Pages project (spec 008 research R10). Other global changes, such as records, are not
+  lock), a Pages project or a Pages custom domain (spec 008 research R10, spec 016 research R6), for
+  example when a product is removed from `stacks/products.yaml`. Other global changes, such as records, are not
   guarded. The failure lists the addresses.
 - **Do**:
   1. Read why. A replacement often comes from a change to an attribute that forces a new resource
@@ -323,6 +324,7 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
      `tunnel-down` and `server-down` for the `app` server. A page from the server itself (500, 503)
      means the web server or the app: check Caddy and the app containers (pons, fabrica).
   2. Check Cloudflare's status page for an incident on their side.
+- A product's production API has its own entry, [api-down](#api-down).
 
 ## sign-in-down
 
@@ -347,6 +349,51 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   (keep any other keys already there).
 - **If Keycloak changes the page** (path or text) in an upgrade, change the `auth` route's `monitor`
   in `stacks/prod/servers.tf` in the same release; until then this alert fires.
+
+## api-down
+
+- **Alert**: Better Stack monitor `CRITICAL api-down <p>-api.appliedintelligent.com ...`, emailed to
+  the Better Stack team (spec 016). The product's production API is unhealthy: the product is down for
+  every user. Only the production API is monitored; its staging API and web apps are not (constitution
+  X exception, spec 016 research R9).
+- **Means**: `https://<p>-api.appliedintelligent.com/health` (or the entry's `api_health.path`) did
+  not answer a success containing `"status":"ok"` (or its `api_health.keyword`).
+- **Do**:
+  1. Open the health page.
+     - A Cloudflare 502 or 1033: check `tunnel-down` and `server-down` for the `app` server.
+     - A 502 from Caddy: the product's production containers are down (pons).
+     - A 404: Caddy does not route the name or publish the page (pons contract
+       `docs/pons/product-addresses.md` P1, P2).
+     - A 503 or a body without the text: the API runs but cannot serve, often its database (fabrica,
+       pons; `mysql-unreachable` for MySQL).
+  2. Open the staging API (`<p>-api-staging`) for comparison: if it is down too, suspect the server or
+     shared pieces.
+- **Switch-on**: the monitor starts **paused**. Once the page shows the text through the public
+  address, a one-line PR adds `"<p>-api.appliedintelligent.com" = true` to `site_monitors_enabled` in
+  `stacks/prod/variables.tf` (keep the other keys). Its plan changes that monitor only, in place.
+- **If the API changes its page** (path or text), change the product's `api_health` in
+  `stacks/products.yaml` in the same release; until then this alert fires.
+
+## product-add
+
+- **Add a product**: one entry in `stacks/products.yaml`, `<p>: {}` (spec 016). Name: 2–30 lower-case
+  letters, digits and single hyphens, starting with a letter, not ending in `-api` or `-staging`, and
+  none of its four names already in the zone (both plans check). The PR plans global and prod:
+  - global: 6 to add (projects `<p>` and `<p>-staging`, their domains, their CNAMEs);
+  - prod: 3 to add (the `<p>-api` and `<p>-api-staging` records, the paused `<p>-api` monitor) and the
+    `app` tunnel's configuration in place.
+  Nothing else may change. Apply global, then prod.
+- **Monitor budget**: Better Stack's free plan has 10 monitors. In use: apex, staging, auth (3), 3
+  reserved for the company site and blogs (`betterstack_monitors_elsewhere`), 1 per product. With
+  `lumen` that is 7: room for 3 more products. Prod's plan fails past 10; a further product needs a
+  paid plan (an ADR, constitution II) or a smaller reserve.
+- **Then**: fabrica deploys the web app to the two projects (`docs/fabrica/product-addresses.md`) and
+  pons routes the two API names (`docs/pons/product-addresses.md`); switch on the monitor as in
+  [api-down](#api-down) once `/health` passes.
+- **Remove a product**: take its traffic off first. Removing the entry destroys its projects (and
+  every deployment in them), domains, records, routes and monitor, so the plan is blocked unless the
+  PR carries the `allow-destroy` label and states why ([allow-destroy](#allow-destroy)).
+- **Rename**: not in place. Add the new name, move fabrica and pons to it, then remove the old one.
 
 ## monitoring-silent
 
