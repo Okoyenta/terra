@@ -125,7 +125,7 @@ US5 scenario 2).
 **Independent Test**: prod plan adds the two tunnel records and changes the `app` tunnel
 configuration in place; after the apply both addresses answer from Caddy (quickstart P2, P3).
 
-- [X] T022 [US1] Create branch `016-product-addresses-2-prod` from `main` after PR 1 merges.
+- [X] T022 [US1] Create branch `016-product-addresses-2-prod` from `main` after PR 1 merges. Done: stacked on `016-product-addresses-1-global` instead of waiting for the merge.
 
 ### Tests for User Story 1
 
@@ -194,7 +194,7 @@ changes no other file (quickstart P9).
 - [X] T035 [P] Create `docs/proofs/0016-product-addresses.md` with quickstart.md tables P1–P14, all "owner to check".
 - [X] T036 [P] Update `stacks/prod/README.md` (products, the API routes, the monitor, the budget variables); regenerate its terraform-docs section if it has one.
 - [X] T037 Update `CLAUDE.md` "Current state" with spec 016 in code (products file, both modules, the outputs, the budget, the X exception, owner steps, linked fabrica and pons work) and the build guide's monitor and stacks rows in `terra Infrastructure Repository Build Guide.md`.
-- [ ] T038 Run `scripts/run-tests.sh`, `bash scripts/tests/changed-roots.test.sh`, `terraform fmt -check -recursive`, `tflint --recursive`, `pre-commit run --all-files` where installed. Open PR 2, titled "Add lumen's API addresses on the app tunnel and a paused API monitor (no spend)". Body: expected prod plan 3/1/0, no change to the apex, staging or auth monitors; cost 0 USD (7 of 10 free monitors, room for 3 more products); uat not required; rollback: a revert; linked work: fabrica (health page, deploys), pons (Caddy dispatch). Confirm the counts on `plan.yml`'s comment.
+- [X] T038 Run `scripts/run-tests.sh`, `bash scripts/tests/changed-roots.test.sh`, `terraform fmt -check -recursive`, `tflint --recursive`, `pre-commit run --all-files` where installed. Open PR 2, titled "Add lumen's API addresses on the app tunnel and a paused API monitor (no spend)". Body: expected prod plan 3/1/0, no change to the apex, staging or auth monitors; cost 0 USD (7 of 10 free monitors, room for 3 more products); uat not required; rollback: a revert; linked work: fabrica (health page, deploys), pons (Caddy dispatch). Confirm the counts on `plan.yml`'s comment. Done 2026-12-16: #102, stacked on #101 (retarget to `main` after #101 merges); its prod plan posted 0 to import, 3 to add, 1 to change, 0 to destroy (the two records, the paused keyword monitor; the `app` tunnel configuration in place).
 - [ ] T039 (owner) Merge PR 2 and apply prod with the reviewed counts.
 - [ ] T040 (owner) Run quickstart P1–P8, then T031 (P9–P11); record in `docs/proofs/0016-product-addresses.md`.
 
