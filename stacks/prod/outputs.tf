@@ -160,3 +160,44 @@ output "registry_fetch_secret_id" {
   description = "OCID of the prod vault secret pons-registry-fetch (registry login, fetch only); never the token."
   value       = data.oci_vault_secrets.registry_fetch.secrets[0].id
 }
+
+# Product APIs (spec 016 research R10): the names pons's Caddy dispatches to each product's production
+# and staging Compose projects, and the check the API's health page must pass (docs/pons/ and
+# docs/fabrica/product-addresses.md). Names only. Adding a product only adds keys.
+output "product_apis" {
+  description = "Product => { production, staging, monitor = { url, keyword } }: the API hostnames on the app tunnel and the production API's outside check."
+  value = {
+    for p, v in module.products.products : p => {
+      production = v.api.production
+      staging    = v.api.staging
+      monitor    = v.monitor
+    }
+  }
+
+  precondition {
+    condition     = contains(keys(var.servers), local.product_server)
+    error_message = "Product APIs are served by the ${local.product_server} server, which is not in var.servers (spec 016 research R4)."
+  }
+
+  # merge() in module.tunnel would let a product route silently replace a server route of the same
+  # label, so a clash fails here instead (data-model.md API route.Rule).
+  precondition {
+    condition     = length(local.product_route_clashes) == 0
+    error_message = "Product route labels already used by a server route: ${join(", ", local.product_route_clashes)}. Choose another product name (docs/runbook.md#product-add)."
+  }
+
+  # Better Stack's free plan holds betterstack_free_monitors monitors: prod's site and product monitors
+  # plus those prod cannot see must fit, or the plan fails here rather than on the invoice (spec 016
+  # FR-010, research R8; data-model.md Monitor budget).
+  precondition {
+    condition     = length(local.site_checks) + var.betterstack_monitors_elsewhere <= var.betterstack_free_monitors
+    error_message = "Outside monitors would be ${length(local.site_checks)} in prod plus ${var.betterstack_monitors_elsewhere} elsewhere = ${length(local.site_checks) + var.betterstack_monitors_elsewhere}, over the Better Stack free plan's ${var.betterstack_free_monitors} (betterstack_free_monitors). Each product adds one (stacks/products.yaml)."
+  }
+}
+
+locals {
+  product_route_clashes = sort(setintersection(
+    keys(module.products.api_routes),
+    flatten([for role, s in var.servers : concat(keys(s.routes), ["ssh-${role}"])]),
+  ))
+}

@@ -26,7 +26,14 @@ plan; a plan that destroys or replaces anything needs the `allow-destroy` label.
   token `prod-ci`, credentials in the vault as `pons-access-ci`, with an expiry alert).
 - **Site monitors** (`modules/uptime-monitor`): Better Stack checks of the public addresses (the
   apex and `staging` for a success status; `auth` for `"UP"` on Keycloak's `/health/ready`, runbook
-  `sign-in-down`). Each is paused until its own key in `site_monitors_enabled` is true (spec 014).
+  `sign-in-down`; each product's production API for `"status":"ok"` on `/health`, runbook `api-down`).
+  Each is paused until its own key in `site_monitors_enabled` is true (spec 014).
+- **Product APIs** (`modules/products`, `products.tf`, spec 016): for each entry in
+  `../products.yaml` (shared with global), `<p>-api` and `<p>-api-staging` on the `app` tunnel,
+  public, to Caddy, and one paused monitor of `<p>-api`. Output `product_apis` for pons. The plan fails
+  when a product label is a server route, or when monitors would exceed Better Stack's free 10
+  (`betterstack_free_monitors`, with `betterstack_monitors_elsewhere` reserved). Adding a product is one
+  entry (docs/runbook.md#product-add).
 
 The public SSH keys every server accepts are the files in `keys/*.pub`. The database joins in a
 later brief. Cost: 0 USD a month (2 cores, 12 GB, 150 of 200 GB; all else on free plans).
@@ -79,6 +86,7 @@ its disk: follow runbook `server-replace` (back up first).
 | monitoring\_heartbeat | ../../modules/heartbeat | n/a |
 | mysql | ../../modules/mysql | n/a |
 | network | ../../modules/network | n/a |
+| products | ../../modules/products | n/a |
 | registry | ../../modules/registry | n/a |
 | server | ../../modules/server | n/a |
 | site\_monitors | ../../modules/uptime-monitor | n/a |
@@ -108,12 +116,15 @@ its disk: follow runbook `server-replace` (back up first).
 | availability\_domain\_offset | Moves new servers to the next availability domain. Set only by apply.yml's capacity retry (research R7); leave 0 everywhere else. | `number` | `0` | no |
 | backup\_heartbeats\_enabled | One switch per backup check, by key (mysql\_prod, mysql\_staging, postgres\_prod, postgres\_staging, settings\_export, restore\_drill; spec 013). A key left out is off (paused) until that job sends signals; switching one on changes only that check's paused state, in place: its address stays the same, so pons needs no change. | `map(bool)` | `{}` | no |
 | betterstack\_free\_heartbeats | Heartbeats included in Better Stack's free plan. The plan fails if prod's heartbeats (monitoring plus backups) exceed it (spec 013 FR-015). | `number` | `10` | no |
+| betterstack\_free\_monitors | Monitors included in Better Stack's free plan (data-model.md Monitor budget.betterstack\_free\_monitors). The plan fails if prod's site and product monitors plus betterstack\_monitors\_elsewhere exceed it (spec 016 FR-010, research R8). | `number` | `10` | no |
+| betterstack\_monitors\_elsewhere | Better Stack monitors prod cannot see, counted against the free plan (data-model.md Monitor budget.betterstack\_monitors\_elsewhere): 3 reserved for the company site and two blogs (spec 008 PR 2b, global). | `number` | `3` | no |
 | free\_memory\_gb | Free Arm memory in GB across prod servers (constitution II). Raise only after an invoice confirms a larger free allowance. | `number` | `12` | no |
 | free\_ocpus | Free Arm cores across prod servers (constitution II). Raise only after an invoice confirms a larger free allowance. | `number` | `2` | no |
 | free\_storage\_gb | Free boot and block volume GB across always-on servers (constitution II). | `number` | `200` | no |
 | monitoring\_heartbeat\_enabled | Turns the outside heartbeat of prod's monitoring on. False (paused) until pons's Alertmanager sends signals; PR 3 of spec 009 sets it. Changes only the heartbeat's paused state, in place: its address stays the same, so pons needs no change. | `bool` | `false` | no |
 | mysql\_maintenance\_window\_start | Weekly start of the main database's 2-hour maintenance window, UTC, as '<day> <HH:MM>' in lower case. sun 05:00 is 06:00 in Lagos and Saturday night in the US (spec 006 clarification, FR-008). Runbook mysql-maintenance. | `string` | `"sun 05:00"` | no |
 | oci\_profile | Profile in ~/.oci/config used to authenticate; CI writes the CI profile. | `string` | `"DEFAULT"` | no |
+| products\_file | Path, relative to this stack, of the products list shared with global (spec 016 research R1). Leave the default; tests set fixtures. | `string` | `"../products.yaml"` | no |
 | servers | Servers keyed by role (data-model.md Servers list.key, .ocpus, .memory\_gb, .boot\_gb, .subnet, .db\_client, .routes). | <pre>map(object({<br/>    ocpus     = number<br/>    memory_gb = number<br/>    boot_gb   = number<br/>    subnet    = string<br/>    db_client = optional(bool, false)<br/>    # Hostname label (@ = the zone apex) => local service and who may reach it. Every server also<br/>    # gets ssh-<role> (people and CI) without listing it here. A public route gets an outside<br/>    # monitor; `monitor` sets the page it checks, the text it expects and its runbook entry<br/>    # (spec 014 research R4; modules/uptime-monitor). Without it: a success status from /.<br/>    routes = optional(map(object({<br/>      service = string<br/>      access  = string<br/>      monitor = optional(object({<br/>        path          = optional(string)<br/>        keyword       = optional(string)<br/>        runbook_entry = optional(string)<br/>      }))<br/>    })), {})<br/>  }))</pre> | <pre>{<br/>  "app": {<br/>    "boot_gb": 50,<br/>    "db_client": true,<br/>    "memory_gb": 6,<br/>    "ocpus": 1,<br/>    "routes": {<br/>      "@": {<br/>        "access": "public",<br/>        "service": "http://localhost:80"<br/>      },<br/>      "auth": {<br/>        "access": "public",<br/>        "monitor": {<br/>          "keyword": "\"UP\"",<br/>          "path": "/health/ready",<br/>          "runbook_entry": "sign-in-down"<br/>        },<br/>        "service": "http://localhost:80"<br/>      },<br/>      "auth-admin": {<br/>        "access": "people",<br/>        "service": "http://localhost:80"<br/>      },<br/>      "staging": {<br/>        "access": "public",<br/>        "service": "http://localhost:80"<br/>      }<br/>    },<br/>    "subnet": "app"<br/>  },<br/>  "workers": {<br/>    "boot_gb": 50,<br/>    "db_client": true,<br/>    "memory_gb": 6,<br/>    "ocpus": 1,<br/>    "routes": {<br/>      "grafana": {<br/>        "access": "people",<br/>        "service": "http://localhost:3000"<br/>      }<br/>    },<br/>    "subnet": "data"<br/>  }<br/>}</pre> | no |
 | site\_monitors\_enabled | Full hostname => true to switch that public address's outside monitor on. Missing = off (paused). Each address is switched on by itself once it serves, in a one-line PR (spec 014 FR-008); a key that is not a monitored address fails the plan. Replaced sites\_monitored (spec 004 FR-022). | `map(bool)` | `{}` | no |
 | ssh\_public\_keys | Leave null (normal use): the public keys in stacks/prod/keys/*.pub are used. Tests set it. | `list(string)` | `null` | no |
@@ -138,6 +149,7 @@ its disk: follow runbook `server-replace` (back up first).
 | nat\_gateway\_id | OCID of the prod NAT gateway. |
 | nsg\_ids | Prod network security group OCIDs by key (internal, db-client, mysql). |
 | object\_storage\_namespace | The tenancy's Object Storage namespace. |
+| product\_apis | Product => { production, staging, monitor = { url, keyword } }: the API hostnames on the app tunnel and the production API's outside check. |
 | registry\_fetch\_secret\_id | OCID of the prod vault secret pons-registry-fetch (registry login, fetch only); never the token. |
 | registry\_host | Registry host for login and fetch (docs/pons/image-registry.md). |
 | registry\_repositories | Full repository path per app: <namespace>/fabrica/<app>. |

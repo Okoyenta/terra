@@ -446,8 +446,9 @@ run "routes_and_access" {
       "appliedintelligent.com", "staging.appliedintelligent.com", "ssh-app.appliedintelligent.com",
       "ssh-workers.appliedintelligent.com", "grafana.appliedintelligent.com",
       "auth.appliedintelligent.com", "auth-admin.appliedintelligent.com",
+      "lumen-api.appliedintelligent.com", "lumen-api-staging.appliedintelligent.com",
     ])
-    error_message = "Prod owns exactly the seven hostnames global accepts (FR-014, spec 014 FR-005; stacks/global records_owned_elsewhere)."
+    error_message = "Prod owns exactly the nine hostnames global accepts: seven fixed, and lumen's two API names derived from stacks/products.yaml (FR-014, spec 014 FR-005, spec 016 FR-005)."
   }
 }
 
@@ -492,11 +493,12 @@ run "monitors_paused" {
 
   assert {
     condition = module.site_monitors.paused == {
-      "appliedintelligent.com"         = true
-      "staging.appliedintelligent.com" = true
-      "auth.appliedintelligent.com"    = true
+      "appliedintelligent.com"           = true
+      "staging.appliedintelligent.com"   = true
+      "auth.appliedintelligent.com"      = true
+      "lumen-api.appliedintelligent.com" = true
     }
-    error_message = "Each public address has one outside monitor, paused until it is served (FR-018, FR-022; spec 014 FR-008, FR-010)."
+    error_message = "Each monitored address has one outside monitor, paused until it is served (FR-018, FR-022; spec 014 FR-008, FR-010; spec 016 FR-008)."
   }
 }
 
@@ -509,9 +511,10 @@ run "one_site_switched_on" {
 
   assert {
     condition = module.site_monitors.paused == {
-      "appliedintelligent.com"         = true
-      "staging.appliedintelligent.com" = true
-      "auth.appliedintelligent.com"    = false
+      "appliedintelligent.com"           = true
+      "staging.appliedintelligent.com"   = true
+      "auth.appliedintelligent.com"      = false
+      "lumen-api.appliedintelligent.com" = true
     }
     error_message = "Switching one address on unpauses only its monitor (spec 014 FR-008, SC-006)."
   }
@@ -549,6 +552,144 @@ run "sign_in_monitor" {
     ])
     error_message = "The apex and staging monitors keep their spec 004 check (spec 014 FR-009)."
   }
+}
+
+# --- Spec 016: product API addresses and their monitor (US1, US4, US5) ---------------------------
+
+run "product_api_routes" {
+  command = plan
+
+  assert {
+    condition = alltrue([
+      for l in ["lumen-api", "lumen-api-staging"] :
+      module.tunnel["app"].routes[l].hostname == "${l}.appliedintelligent.com" &&
+      module.tunnel["app"].routes[l].service == "http://localhost:80" &&
+      module.tunnel["app"].routes[l].access == "public" &&
+      contains(module.tunnel["app"].public_hostnames, "${l}.appliedintelligent.com") &&
+      !contains(keys(module.tunnel["app"].access_app_ids), l)
+    ])
+    error_message = "lumen-api and lumen-api-staging route to the app server's web port, public, with no Access application (spec 016 FR-002; data-model.md API route.service, API route.access)."
+  }
+
+  assert {
+    condition     = length([for l in keys(module.tunnel["workers"].routes) : l if startswith(l, "lumen")]) == 0
+    error_message = "Product APIs are served by app only (research R4)."
+  }
+
+  assert {
+    condition = output.product_apis["lumen"] == {
+      production = "lumen-api.appliedintelligent.com"
+      staging    = "lumen-api-staging.appliedintelligent.com"
+      monitor    = { url = "https://lumen-api.appliedintelligent.com/health", keyword = "\"status\":\"ok\"" }
+    }
+    error_message = "product_apis gives pons each product's API names and the monitor's check (research R10)."
+  }
+}
+
+run "product_label_clash" {
+  command = plan
+
+  variables {
+    servers = {
+      app = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "app" }
+      workers = {
+        ocpus  = 1, memory_gb = 6, boot_gb = 50, subnet = "data"
+        routes = { "lumen-api" = { service = "http://localhost:3000", access = "people" } }
+      }
+    }
+  }
+
+  expect_failures = [output.product_apis]
+}
+
+run "product_server_missing" {
+  command = plan
+
+  variables {
+    servers = {
+      workers = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "data" }
+    }
+  }
+
+  expect_failures = [output.product_apis]
+}
+
+run "product_api_monitor" {
+  command = plan
+
+  assert {
+    condition = (
+      module.site_monitors.checks["lumen-api.appliedintelligent.com"].url == "https://lumen-api.appliedintelligent.com/health" &&
+      module.site_monitors.checks["lumen-api.appliedintelligent.com"].monitor_type == "keyword" &&
+      module.site_monitors.checks["lumen-api.appliedintelligent.com"].required_keyword == "\"status\":\"ok\"" &&
+      startswith(module.site_monitors.checks["lumen-api.appliedintelligent.com"].name, "CRITICAL api-down lumen-api.appliedintelligent.com managed_by=terra env=prod stack=prod role=app")
+    )
+    error_message = "The production API monitor checks /health for \"status\":\"ok\" and names runbook api-down (spec 016 FR-007, FR-009; data-model.md API monitor.URL, API monitor.type, API monitor.name)."
+  }
+
+  assert {
+    condition = length(setintersection(keys(module.site_monitors.checks), [
+      "lumen-api-staging.appliedintelligent.com", "lumen.appliedintelligent.com", "lumen-staging.appliedintelligent.com",
+    ])) == 0
+    error_message = "The staging API and the web apps get no monitor (spec 016 FR-017, constitution X exception)."
+  }
+}
+
+run "product_monitor_switch" {
+  command = plan
+
+  variables {
+    site_monitors_enabled = { "lumen-api.appliedintelligent.com" = true }
+  }
+
+  assert {
+    condition = module.site_monitors.paused == {
+      "appliedintelligent.com"           = true
+      "staging.appliedintelligent.com"   = true
+      "auth.appliedintelligent.com"      = true
+      "lumen-api.appliedintelligent.com" = false
+    }
+    error_message = "The product's own switch unpauses only its monitor (spec 016 FR-008; data-model.md API monitor.switch)."
+  }
+}
+
+run "monitor_budget_full" {
+  command = plan
+
+  variables {
+    products_file = "tests/fixtures/products-four.yaml"
+  }
+
+  assert {
+    condition     = length(module.site_monitors.checks) == 7
+    error_message = "Four products and three sites make seven monitors; with three elsewhere, ten: the free limit is allowed."
+  }
+}
+
+run "monitor_budget_exceeded" {
+  command = plan
+
+  variables {
+    products_file = "tests/fixtures/products-many.yaml"
+  }
+
+  expect_failures = [output.product_apis]
+}
+
+run "rejects_free_monitors_0" {
+  command = plan
+  variables {
+    betterstack_free_monitors = 0
+  }
+  expect_failures = [var.betterstack_free_monitors]
+}
+
+run "rejects_monitors_elsewhere_negative" {
+  command = plan
+  variables {
+    betterstack_monitors_elsewhere = -1
+  }
+  expect_failures = [var.betterstack_monitors_elsewhere]
 }
 
 run "monitor_only_on_public_routes" {

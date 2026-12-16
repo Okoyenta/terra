@@ -46,12 +46,13 @@ GitHub Actions runs each stack: global holds the account-wide pieces, prod holds
 | Separate pons credentials | `specs/011-split-pons-credentials` | Identities applied and proved 2026-12-14 (#74). New uat and dev servers take the login key `pons-ci-uat-dev` (#75). The running dev server's key was swapped and the private keys moved to pons's GitHub environments on 2026-12-14. Proof `0011-split-pons-credentials.md` |
 | Alert mail | `specs/012-alert-mail` | Applied 2026-12-14 (#80 to #83). Sender `monitoring@alerts.appliedintelligent.com`, its SPF, DKIM and DMARC records, six alarms and the credential `pons-alert-mail-smtp`. Three test alerts sent from `app` and accepted by the owner's provider. Inbox and header checks, the alarm triggers and one rotation still to do. Proof `0012-alert-mail.md` |
 | Backup heartbeats | `specs/013-backup-heartbeats` | Applied 2026-12-15 (#85, #86). Six Better Stack heartbeats for pons's backup jobs (four nightly database dumps, the weekly settings export, the monthly restore drill), all **paused**, each switched on by its own key in `backup_heartbeats_enabled` once its job signals. Addresses only in the prod vault (`pons-betterstack-*`); 7 of 10 free heartbeats. Better Stack accepted the 31-day drill period. Proof `0013-backup-heartbeats.md` |
+| Product addresses | `specs/016-product-addresses` | In code (PR 1 global, PR 2 prod). One entry per product in `stacks/products.yaml` (first: `lumen`) gives Pages projects `<p>`/`<p>-staging` at their addresses, `<p>-api`/`<p>-api-staging` on the `app` tunnel and a paused monitor of `<p>-api`. Applies and proofs `0016-product-addresses.md` are owner steps |
 | Workers disk to 50 GB | PR #63 | Applied 2026-12-11 by replacing `workers` (new private IP 10.10.2.148) |
 
 **What is left, all owner steps or pons work:**
 
 - pons: create the MySQL databases and users, install `mysqld_exporter`, the admin rotation playbook, the apps' S3 settings per Compose project, backup jobs with unique names that signal their outside checks only on success (`docs/pons/backup-heartbeats.md`), Alertmanager's watchdog route to the heartbeat, Alertmanager's mail through `pons-alert-mail-smtp` (`docs/pons/alert-mail.md`) and the `dev` role (T3 Code on 3773, code-server on 8080; contract in `docs/pons/dev-role.md`). Never put a git credential that can push on dev (`docs/pons/credentials.md`).
-- terra after pons: switch the heartbeat on (spec 009 PR 3); switch on each backup check as its job signals (spec 013); switch on each site monitor by its key in `site_monitors_enabled` once its address serves (spec 014; `auth` after pons brief 6 serves Keycloak).
+- terra after pons: switch the heartbeat on (spec 009 PR 3); switch on each backup check as its job signals (spec 013); switch on each site monitor by its key in `site_monitors_enabled` once its address serves (spec 014; `auth` after pons brief 6 serves Keycloak; `lumen-api` once fabrica's API serves `/health`, spec 016).
 - Proofs still open: R2 backup proof and expiry checks, media day-32 cleanup, the dev browser and isolation checks, pons's first inventory run with each of its identities.
 - Pages (spec 008 PR 2b) once the site and blog domains are decided.
 
@@ -162,8 +163,8 @@ Cloudflare v5 is a [ground-up rewrite](https://developers.cloudflare.com/changel
 
 | Stack | Creates | Changes how often | Applied by |
 | --- | --- | --- | --- |
-| **global** | OCI budget (20 USD) with four alert rules; the zone `appliedintelligent.com` with all its records adopted, always-HTTPS, minimum TLS 1.2; R2 stores `ai-backups-prod` and `ai-backups-staging`; the permanent uat tunnel, `ssh-uat` behind Access, the `uat-ci` token and the `uat-alerts` topic (`uat.tf`). Records owned by prod and dev are listed in `records_owned_elsewhere` | Rarely | `apply.yml`, root `global` |
-| **prod** | VCN `prod` with app and data subnets, NAT and service gateways, emptied default security list, NSGs `internal`, `db-client`, `mysql`, closed bastion `prodbastion`; servers `app` and `workers`; one tunnel per server and its hostnames (apex, `staging`, `auth`, `auth-admin`, `grafana`, `ssh-app`, `ssh-workers`); Access policies `prod-people` and `prod-ci`; alarms, tunnel and token-expiry alerts; paused site monitors; MySQL (`MySQL.Free`); media buckets; the paused monitoring and backup heartbeats; the private image registry `fabrica/<app>` (`registry.tf`) | When servers are added or resized | `apply.yml`, root `prod` |
+| **global** | OCI budget (20 USD) with four alert rules; the zone `appliedintelligent.com` with all its records adopted, always-HTTPS, minimum TLS 1.2; R2 stores `ai-backups-prod` and `ai-backups-staging`; the permanent uat tunnel, `ssh-uat` behind Access, the `uat-ci` token and the `uat-alerts` topic (`uat.tf`); each product's Pages projects `<p>` and `<p>-staging` with their addresses (`products.tf`, from `stacks/products.yaml`). Records owned by prod and dev are listed in `records_owned_elsewhere`, plus each product's API names | Rarely | `apply.yml`, root `global` |
+| **prod** | VCN `prod` with app and data subnets, NAT and service gateways, emptied default security list, NSGs `internal`, `db-client`, `mysql`, closed bastion `prodbastion`; servers `app` and `workers`; one tunnel per server and its hostnames (apex, `staging`, `auth`, `auth-admin`, `grafana`, `ssh-app`, `ssh-workers`); Access policies `prod-people` and `prod-ci`; alarms, tunnel and token-expiry alerts; paused site monitors; MySQL (`MySQL.Free`); media buckets; the paused monitoring and backup heartbeats; the private image registry `fabrica/<app>` (`registry.tf`); each product's `<p>-api` and `<p>-api-staging` on the `app` tunnel and a paused `<p>-api` monitor (`products.tf`, from `stacks/products.yaml`) | When servers are added or resized | `apply.yml`, root `prod` |
 | **uat** | VCN `uat` (10.20.0.0/16) with its own NAT gateway, one server `uat` (1 core, 6 GB, 50 GB) built with prod's modules. No Cloudflare provider, no remote state | Created and destroyed per test | `uat.yml` |
 | **dev** | VCN `dev` (10.30.0.0/16) with its own NAT gateway, server `dev-dev` (1 core, 6 GB, 50 GB), its tunnel with `ssh-dev`, `code.appliedintelligent.com` (T3 Code) and `vscode.appliedintelligent.com` (code-server) behind Access, `dev-alerts` topic | Rarely. The server is stopped by default and its running state is never configuration | `apply.yml`, root `dev`; `dev.yml` starts and stops it |
 
@@ -204,7 +205,9 @@ Every server also gets `ssh-<role>` (people and CI) without listing it.
 | **server** | prod, uat, dev | One `VM.Standard.A1.Flex` Ubuntu 24.04 aarch64 instance, no public IP, legacy IMDS off, cloud-init that installs `cloudflared` with the token read from the vault; alarms `down`, `cpu`, `memory`; tags. Never sets `state` |
 | **tunnel** | global, prod, dev | One Cloudflare Tunnel per server, its routes and proxied records, its token in the vault, tunnel-health and token-expiry notifications |
 | **access** | global, prod, dev | Access applications and policies (people by email, CI by service token) and the CI service token, stored in the vault |
-| **uptime-monitor** | prod | Better Stack monitors for public hostnames (paused until the sites serve) |
+| **uptime-monitor** | prod | Better Stack monitors for public hostnames and product APIs (paused until each serves) |
+| **products** | global, prod | No resources: checks `stacks/products.yaml` and derives each product's names (web app projects, API routes, the API monitor) |
+| **pages** | global | Direct Upload Pages projects and their custom domains (no Git source); records are **dns**'s |
 | **mysql** | prod | `MySQL.Free` DB system, 50 GB, at `.20` of the data subnet, `mysql` NSG only, deletion protection, final backup; generated admin password in the vault as `pons-mysql-admin`; 70% storage alarm |
 | **storage** | prod | Private media buckets and lifecycle rules; one storage alarm for the compartment. No keys (those are bootstrap's) |
 | **heartbeat** | prod | One Better Stack heartbeat (paused unless `enabled`) and the vault secret with its address; prod calls it once for monitoring and six times for backups |
@@ -212,7 +215,7 @@ Every server also gets `ssh-<role>` (people and CI) without listing it.
 | **mail-alarms** | prod | Six alarms on the mail service: volume at 80 a day (WARNING) and five for mail that does not arrive (CRITICAL) |
 | **registry** | prod | Private Oracle Container Registry repositories `fabrica/<app>`, one per entry of the app list; never public. No tokens (those are bootstrap's) |
 
-The guide's planned **pages** module is not built yet (spec 008 PR 2b). The planned single **monitoring** module was split: alarms live in **server**, **mysql** and **storage**; Cloudflare notifications in **tunnel**; topics in **alert-topic**; outside checks in **uptime-monitor** and **heartbeat**.
+The **pages** module is built for the product web apps (spec 016); the company site and blogs (spec 008 PR 2b) still wait. The planned single **monitoring** module was split: alarms live in **server**, **mysql** and **storage**; Cloudflare notifications in **tunnel**; topics in **alert-topic**; outside checks in **uptime-monitor** and **heartbeat**.
 
 **MySQL notes**
 
@@ -327,6 +330,8 @@ pons uses the `oracle.oci.oci` dynamic inventory filtered on `managed_by == "ter
 | `backup_heartbeat_secret_ids` | prod | pons gives each backup job its own address, by key (`docs/pons/backup-heartbeats.md`) |
 | `registry_host`, `registry_repositories`, `registry_fetch_secret_id` | prod | pons logs production servers in with `pons-registry-fetch` and runs images by fingerprint (`docs/pons/image-registry.md`) |
 | `r2_buckets`, `r2_endpoint` | global | pons backup jobs; keys from `pons-r2-backup-prod`, `pons-r2-backup-staging` |
+| `product_apis` | prod | pons's Caddy dispatches each product's API names (`docs/pons/product-addresses.md`) |
+| `web_apps` | global | fabrica deploys each product's web app (`docs/fabrica/product-addresses.md`) |
 | `ssh_hostnames`, `code_hostname`, `vscode_hostname`, `inventory_tags` | dev | pons `dev` role |
 | `ssh_hostname`, `private_ips`, `tags`, `access_secret_id`, `commit` | uat | written to the `uat.yml` run summary as the handover |
 
@@ -345,7 +350,7 @@ Prometheus, Grafana, Loki, Alertmanager and Alloy run on `workers`, installed by
 | Budget | 1 USD, 50%, 100%, forecast | Live |
 | Cloudflare | Tunnel health and Access token expiry notifications | Live; tunnel-down email proved |
 | R2 usage | Weekly check against 8 GB in `drift.yml` | Live |
-| Better Stack site monitors | Apex and staging (success status); `auth` (`"UP"` on `/health/ready`, runbook `sign-in-down`, spec 014) | Created **paused**; each switched on by its key in `site_monitors_enabled` once its address serves |
+| Better Stack site monitors | Apex and staging (success status); `auth` (`"UP"` on `/health/ready`, runbook `sign-in-down`, spec 014); each product's production API (`"status":"ok"` on `/health`, runbook `api-down`, spec 016; staging and web apps unmonitored, constitution X exception). Free plan 10: 4 used, 3 reserved for the company site and blogs | Created **paused**; each switched on by its key in `site_monitors_enabled` once its address serves |
 | Better Stack heartbeat | Alertmanager signals every 60 s, alert after 5 minutes of silence | Created **paused**; switched on by spec 009 PR 3 |
 | Better Stack backup heartbeats | Four nightly dumps (alert after 30 h), settings export (8 days), restore drill (33 days); CRITICAL for prod data, WARNING otherwise; runbook `backup-silent` | Created **paused**; each switched on by its key in `backup_heartbeats_enabled` (spec 013) |
 | Alert mail | Email Delivery sender for Alertmanager; `prod-alert-mail-volume` (WARNING at 80 a day, 3,000 a month free) and five CRITICAL `prod-alert-mail-*` alarms for bounced, blocked, dropped or spam-marked mail, all to `prod-alerts` | Live (spec 012); the counters match the mail sent |
@@ -359,7 +364,7 @@ Every alarm names its severity and its `docs/runbook.md` entry in the message bo
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
 | `checks.yml` | Every push and PR | `fmt`, `validate`, `tflint`, `trivy`, `terraform-docs`, `terraform test` on every root and module, script tests; job `uat-required` keeps a server-level PR red until its commit is `uat-tested` |
-| `plan.yml` | PR (also on label changes) | Detects changed roots (`scripts/changed-roots.sh`), plans each with the read-only credential, posts the plan with import/add/change/destroy counts as a comment; fails a plan that destroys or replaces in prod, or an R2 store or Pages project in global, unless the PR has the `allow-destroy` label |
+| `plan.yml` | PR (also on label changes) | Detects changed roots (`scripts/changed-roots.sh`), plans each with the read-only credential, posts the plan with import/add/change/destroy counts as a comment; fails a plan that destroys or replaces in prod, or an R2 store, Pages project or Pages domain in global, unless the PR has the `allow-destroy` label |
 | `apply.yml` | Manual, from `main`; inputs `root` (bootstrap, global, prod, dev), `reviewed_plan`, optional `replace` | Re-plans and applies only if the counts match exactly what the owner typed. Starting it is the approval (no reviewers on the free plan). Bootstrap applies in `identity-apply`, the rest in `everyday-apply`. Capacity retry for prod; stops a newly created dev server after its first boot |
 | `drift.yml` | Mondays 03:17 UTC | Plans global, prod and dev; a non-empty plan opens an issue; checks R2 usage |
 | `uat.yml` | Manual, from any branch; `create` or `destroy` | Applies `stacks/uat` from that branch with the `terraform-uat` credential; writes the pons handover; sets the commit status `uat-tested` |

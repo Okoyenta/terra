@@ -142,6 +142,20 @@ token 2 (`REGISTRY_PUBLISH_TOKENS = ["1","2"]`, run 49657621272) logs in and is 
 fabrica's first push with it, set `["2"]` and apply bootstrap to remove token 1. Owner steps: the proofs (`docs/proofs/0015-app-image-registry.md`,
 `scripts/registry-proof.sh`, which needs a local pons OCI profile and `crane`). Linked work: pons brief 7
 (`docs/pons/image-registry.md`), fabrica build step 3 (`docs/fabrica/image-registry.md`).
+Spec 016 (`specs/016-product-addresses`) is in code: one entry per product in `stacks/products.yaml`
+(first `lumen: {}`), read by global and prod through the resource-less `modules/products` (typed `any`
+with attribute names validated; names 2–30 characters, not ending in `-api`/`-staging`). Global
+(`products.tf`): Direct Upload Pages projects `<p>` and `<p>-staging` (`modules/pages`, from the 008 WIP
+branch) with custom domains and proxied CNAMEs, the API names accepted as prod's, and a clash check;
+output `web_apps`. Prod (`products.tf`): `<p>-api` and `<p>-api-staging` public on the `app` tunnel to
+Caddy, one paused `<p>-api` keyword monitor (`/health`, `"status":"ok"`, runbook `api-down`, switched
+on in `site_monitors_enabled`), output `product_apis`, and a plan failure past Better Stack's free 10
+monitors (`betterstack_free_monitors`, 3 reserved in `betterstack_monitors_elsewhere`; room for 3 more
+products). Constitution X exception: staging and web app addresses get no monitor (plan.md Complexity
+Tracking). `changed-roots.sh` plans every root reading `products.yaml`; the `allow-destroy` guard also
+covers `cloudflare_pages_domain`. Owner steps: PR 1 (#101) and PR 2 applies, proofs
+(`docs/proofs/0016-product-addresses.md`), the trial draft PR, then the switch-on PR. Linked work:
+`docs/fabrica/product-addresses.md` (deploys, `/health`), `docs/pons/product-addresses.md` (Caddy).
 The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the

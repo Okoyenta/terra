@@ -110,7 +110,7 @@ US5 scenario 2).
 
 - [X] T018 [US6] Create `stacks/global/tests/fixtures/products-clash.yaml` (`customer: {}`, whose `customer` label is an adopted record) and add an `expect_failures = [output.web_apps]` run in `stacks/global/tests/global.tftest.hcl`. Confirm it fails (nothing refuses it yet).
 - [X] T019 [US6] In `stacks/global/outputs.tf`, add a precondition to `web_apps`: no label in `module.products.labels` (as `<label>.appliedintelligent.com`) is an adopted record name, an alert-mail record name, or a key of the zone's fixed `records_owned_elsewhere`; the message names the clashes. T018 passes.
-- [ ] T020 Run `scripts/run-tests.sh`, `bash scripts/tests/changed-roots.test.sh`, `terraform fmt -check -recursive`, `tflint --recursive`, `pre-commit run --all-files` where installed. Open PR 1, titled "Add Pages projects and addresses for the first product, lumen (no spend)". Body: expected global plan 6/0/0 (contracts/stacks.md); cost 0 USD; uat not required; rollback: a revert with `allow-destroy` stating why; the products file and the constitution X exception (plan.md Complexity Tracking). Confirm the counts on `plan.yml`'s comment and that only global planned.
+- [X] T020 Run `scripts/run-tests.sh`, `bash scripts/tests/changed-roots.test.sh`, `terraform fmt -check -recursive`, `tflint --recursive`, `pre-commit run --all-files` where installed. Open PR 1, titled "Add Pages projects and addresses for the first product, lumen (no spend)". Body: expected global plan 6/0/0 (contracts/stacks.md); cost 0 USD; uat not required; rollback: a revert with `allow-destroy` stating why; the products file and the constitution X exception (plan.md Complexity Tracking). Confirm the counts on `plan.yml`'s comment and that only global planned. Done 2026-12-16: #101; its global plan posted 0 to import, 6 to add, 0 to change, 0 to destroy. `pre-commit` first failed on a missing final newline in `modules/products/README.md`, fixed in `dc099f8`. The two `scope-proof` shell tests hang on Windows (before this change too) and were left to CI.
 - [ ] T021 (owner) Merge PR 1 and apply global with the reviewed counts. Check V1 (next global plan empty) and V2 (CNAME creation) per research R5; on V2's failure adopt the record with an `import` block in a follow-up PR.
 
 **Checkpoint**: PR 1 applied; both projects exist with their domains.
@@ -125,11 +125,11 @@ US5 scenario 2).
 **Independent Test**: prod plan adds the two tunnel records and changes the `app` tunnel
 configuration in place; after the apply both addresses answer from Caddy (quickstart P2, P3).
 
-- [ ] T022 [US1] Create branch `016-product-addresses-2-prod` from `main` after PR 1 merges.
+- [X] T022 [US1] Create branch `016-product-addresses-2-prod` from `main` after PR 1 merges. Done: stacked on `016-product-addresses-1-global` instead of waiting for the merge.
 
 ### Tests for User Story 1
 
-- [ ] T023 [US1] In `stacks/prod/tests/prod.tftest.hcl`, add runs:
+- [X] T023 [US1] In `stacks/prod/tests/prod.tftest.hcl`, add runs:
   1. `product_api_routes`: `module.tunnel["app"]`'s ingress has `lumen-api.appliedintelligent.com` and `lumen-api-staging.appliedintelligent.com` to `http://localhost:80` (`data-model.md` API route.service), no Access application for either (API route.access), and DNS records for both (API route.DNS record); `module.tunnel["workers"]` has neither.
   2. `product_label_clash`: the default products file with `servers` overridden so `workers` has a route `"lumen-api"`; `expect_failures = [output.product_apis]` (`data-model.md` API route.Rule).
   3. `product_server_missing`: `servers` without `app`, `expect_failures = [output.product_apis]`.
@@ -137,9 +137,9 @@ configuration in place; after the apply both addresses answer from Caddy (quicks
 
 ### Implementation for User Story 1
 
-- [ ] T024 [US1] In `stacks/prod/variables.tf`, add `products_file` as in T010. Create `stacks/prod/products.tf` with `module "products"` (same call as global) and `local.product_server = "app"` with a comment (research R4).
-- [ ] T025 [US1] In `stacks/prod/main.tf`, merge `each.key == local.product_server ? module.products.api_routes : {}` into `module.tunnel`'s `routes`, before the `ssh-<role>` route.
-- [ ] T026 [US1] In `stacks/prod/outputs.tf`, add output `product_apis` (research R10): product ⇒ `{ production = <host>, staging = <host>, monitor = { url, keyword } }`, with preconditions: `local.product_server` is a key of `var.servers`; no product label equals a route or `ssh-<role>` label of any server (message names them). T023 passes.
+- [X] T024 [US1] In `stacks/prod/variables.tf`, add `products_file` as in T010. Create `stacks/prod/products.tf` with `module "products"` (same call as global) and `local.product_server = "app"` with a comment (research R4).
+- [X] T025 [US1] In `stacks/prod/main.tf`, merge `each.key == local.product_server ? module.products.api_routes : {}` into `module.tunnel`'s `routes`, before the `ssh-<role>` route.
+- [X] T026 [US1] In `stacks/prod/outputs.tf`, add output `product_apis` (research R10): product ⇒ `{ production = <host>, staging = <host>, monitor = { url, keyword } }`, with preconditions: `local.product_server` is a key of `var.servers`; no product label equals a route or `ssh-<role>` label of any server (message names them). T023 passes.
 
 ---
 
@@ -153,7 +153,7 @@ switch-on, stopping the API emails the owner (quickstart P6, P14).
 
 ### Tests for User Story 4
 
-- [ ] T027 [US4] In `stacks/prod/tests/prod.tftest.hcl`, add runs:
+- [X] T027 [US4] In `stacks/prod/tests/prod.tftest.hcl`, add runs:
   1. `product_api_monitor`: `module.site_monitors` has `lumen-api.appliedintelligent.com` with URL `https://lumen-api.appliedintelligent.com/health`, type `keyword`, required keyword `"status":"ok"`, paused, name starting `CRITICAL api-down lumen-api.appliedintelligent.com managed_by=terra env=prod stack=prod role=app` (`data-model.md` API monitor.URL, API monitor.type, API monitor.name, API monitor.switch); no monitor for `lumen-api-staging.appliedintelligent.com`, `lumen.appliedintelligent.com` or `lumen-staging.appliedintelligent.com` (FR-017).
   2. `product_monitor_switch`: `site_monitors_enabled = { "lumen-api.appliedintelligent.com" = true }` unpauses only that monitor; the apex, staging and auth monitors keep their values.
   3. Update the existing monitor-count assertions (three site monitors) to four.
@@ -161,7 +161,7 @@ switch-on, stopping the API emails the owner (quickstart P6, P14).
 
 ### Implementation for User Story 4
 
-- [ ] T028 [US4] In `stacks/prod/main.tf`, merge into `local.site_checks` `{ for h, m in module.products.api_monitors : h => merge(m, { role = local.product_server }) }`, with a comment citing spec 016 R7 and the FR-017 exception. T027 passes.
+- [X] T028 [US4] In `stacks/prod/main.tf`, merge into `local.site_checks` `{ for h, m in module.products.api_monitors : h => merge(m, { role = local.product_server }) }`, with a comment citing spec 016 R7 and the FR-017 exception. T027 passes.
 
 ---
 
@@ -173,8 +173,8 @@ switch-on, stopping the API emails the owner (quickstart P6, P14).
 **Independent Test**: a draft PR adding `demo: {}` posts global +6 and prod +3 / 1 in place, and
 changes no other file (quickstart P9).
 
-- [ ] T029 [US5] Create `stacks/prod/tests/fixtures/products-many.yaml` with `lumen`, `a`, `b`, `c`, `d` (5 products: 3 + 5 + 3 = 11) and `products-four.yaml` with `lumen`, `a`, `b`, `c` (10). In `stacks/prod/tests/prod.tftest.hcl` add runs: `monitor_budget_full` (`products-four.yaml` plans) and `monitor_budget_exceeded` (`products-many.yaml`, `expect_failures = [output.product_apis]`); `budget_variables` expect failures for `betterstack_free_monitors = 0` and `betterstack_monitors_elsewhere = -1`. Confirm they fail.
-- [ ] T030 [US5] In `stacks/prod/variables.tf`, add `betterstack_free_monitors` (default 10) and `betterstack_monitors_elsewhere` (default 3) with validations and descriptions per `data-model.md` Monitor budget.betterstack_free_monitors and Monitor budget.betterstack_monitors_elsewhere. In `stacks/prod/outputs.tf`, add the budget precondition to `product_apis` (`data-model.md` Monitor budget rule): its message states the count, the limit and "Better Stack free plan". T029 passes.
+- [X] T029 [US5] Create `stacks/prod/tests/fixtures/products-many.yaml` with `lumen`, `a`, `b`, `c`, `d` (5 products: 3 + 5 + 3 = 11) and `products-four.yaml` with `lumen`, `a`, `b`, `c` (10). In `stacks/prod/tests/prod.tftest.hcl` add runs: `monitor_budget_full` (`products-four.yaml` plans) and `monitor_budget_exceeded` (`products-many.yaml`, `expect_failures = [output.product_apis]`); `budget_variables` expect failures for `betterstack_free_monitors = 0` and `betterstack_monitors_elsewhere = -1`. Confirm they fail.
+- [X] T030 [US5] In `stacks/prod/variables.tf`, add `betterstack_free_monitors` (default 10) and `betterstack_monitors_elsewhere` (default 3) with validations and descriptions per `data-model.md` Monitor budget.betterstack_free_monitors and Monitor budget.betterstack_monitors_elsewhere. In `stacks/prod/outputs.tf`, add the budget precondition to `product_apis` (`data-model.md` Monitor budget rule): its message states the count, the limit and "Better Stack free plan". T029 passes.
 - [ ] T031 (owner, after PR 2 merges) Open a draft PR from a scratch branch that only adds `demo: {}` to `stacks/products.yaml`. Confirm both plans posted: global 6/0/0, prod 3/1/0, nothing else (SC-005). Then also remove `lumen` and confirm the global plan fails the `allow-destroy` guard naming `lumen` and `lumen-staging` (SC-006). Link the PR in the proof and close it unmerged.
 
 ---
@@ -183,18 +183,18 @@ changes no other file (quickstart P9).
 
 **Goal**: the guarded settings fail the tests when loosened (FR-014).
 
-- [ ] T032 [US7] Run `scripts/run-tests.sh`; all pass without credentials. On a scratch copy (never committed), check each makes a test fail: (1) `api_routes` access `people`; (2) the monitor's keyword removed (status check); (3) `site_monitors_enabled` defaulting `lumen-api` to true; (4) `betterstack_free_monitors` default 20; (5) the budget precondition removed; (6) a staging API monitor added. Record the outcome in PR 2's body.
+- [X] T032 [US7] Run `scripts/run-tests.sh`; all pass without credentials. On a scratch copy (never committed), check each makes a test fail: (1) `api_routes` access `people`; (2) the monitor's keyword removed (status check); (3) `site_monitors_enabled` defaulting `lumen-api` to true; (4) `betterstack_free_monitors` default 20; (5) the budget precondition removed; (6) a staging API monitor added. Record the outcome in PR 2's body. Done 2026-12-16: (1) people → 2 runs fail; (2) no keyword → `product_api_monitor` fails; (3) on by default → `monitors_paused` fails; (4) limit 20 → `monitor_budget_exceeded` fails; (5) budget never failing → `monitor_budget_exceeded` fails; (6) staging monitored → 5 runs fail.
 
 ---
 
 ## Phase 10: Polish & Cross-Cutting (PR 2)
 
-- [ ] T033 [P] In `docs/runbook.md`, add `## api-down` and `## product-add` per contracts/stacks.md "Runbook entries"; in `site-down`, mention that product APIs use `api-down`.
-- [ ] T034 [P] Create `docs/fabrica/product-addresses.md` (F1–F5 and the address table) and `docs/pons/product-addresses.md` (P1–P4 and the address table) from contracts/handover.md, headed like `docs/fabrica/image-registry.md` and `docs/pons/auth-addresses.md`.
-- [ ] T035 [P] Create `docs/proofs/0016-product-addresses.md` with quickstart.md tables P1–P14, all "owner to check".
-- [ ] T036 [P] Update `stacks/prod/README.md` (products, the API routes, the monitor, the budget variables); regenerate its terraform-docs section if it has one.
-- [ ] T037 Update `CLAUDE.md` "Current state" with spec 016 in code (products file, both modules, the outputs, the budget, the X exception, owner steps, linked fabrica and pons work) and the build guide's monitor and stacks rows in `terra Infrastructure Repository Build Guide.md`.
-- [ ] T038 Run `scripts/run-tests.sh`, `bash scripts/tests/changed-roots.test.sh`, `terraform fmt -check -recursive`, `tflint --recursive`, `pre-commit run --all-files` where installed. Open PR 2, titled "Add lumen's API addresses on the app tunnel and a paused API monitor (no spend)". Body: expected prod plan 3/1/0, no change to the apex, staging or auth monitors; cost 0 USD (7 of 10 free monitors, room for 3 more products); uat not required; rollback: a revert; linked work: fabrica (health page, deploys), pons (Caddy dispatch). Confirm the counts on `plan.yml`'s comment.
+- [X] T033 [P] In `docs/runbook.md`, add `## api-down` and `## product-add` per contracts/stacks.md "Runbook entries"; in `site-down`, mention that product APIs use `api-down`.
+- [X] T034 [P] Create `docs/fabrica/product-addresses.md` (F1–F5 and the address table) and `docs/pons/product-addresses.md` (P1–P4 and the address table) from contracts/handover.md, headed like `docs/fabrica/image-registry.md` and `docs/pons/auth-addresses.md`.
+- [X] T035 [P] Create `docs/proofs/0016-product-addresses.md` with quickstart.md tables P1–P14, all "owner to check".
+- [X] T036 [P] Update `stacks/prod/README.md` (products, the API routes, the monitor, the budget variables); regenerate its terraform-docs section if it has one.
+- [X] T037 Update `CLAUDE.md` "Current state" with spec 016 in code (products file, both modules, the outputs, the budget, the X exception, owner steps, linked fabrica and pons work) and the build guide's monitor and stacks rows in `terra Infrastructure Repository Build Guide.md`.
+- [X] T038 Run `scripts/run-tests.sh`, `bash scripts/tests/changed-roots.test.sh`, `terraform fmt -check -recursive`, `tflint --recursive`, `pre-commit run --all-files` where installed. Open PR 2, titled "Add lumen's API addresses on the app tunnel and a paused API monitor (no spend)". Body: expected prod plan 3/1/0, no change to the apex, staging or auth monitors; cost 0 USD (7 of 10 free monitors, room for 3 more products); uat not required; rollback: a revert; linked work: fabrica (health page, deploys), pons (Caddy dispatch). Confirm the counts on `plan.yml`'s comment. Done 2026-12-16: #102, stacked on #101 (retarget to `main` after #101 merges); its prod plan posted 0 to import, 3 to add, 1 to change, 0 to destroy (the two records, the paused keyword monitor; the `app` tunnel configuration in place).
 - [ ] T039 (owner) Merge PR 2 and apply prod with the reviewed counts.
 - [ ] T040 (owner) Run quickstart P1–P8, then T031 (P9–P11); record in `docs/proofs/0016-product-addresses.md`.
 
