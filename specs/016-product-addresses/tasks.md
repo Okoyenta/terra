@@ -230,3 +230,11 @@ changes no other file (quickstart P9).
 - **Then**: PR 2 (US1, US4, US5: the API addresses, the paused monitor, the budget).
 - **Proof of scale**: the trial draft PR (T031) shows the second product is one entry.
 - **Last**: the switch-on, alone, when the API serves its health page.
+
+---
+
+## Phase 12: Convergence
+
+- [X] T044 CRITICAL: give each web app CNAME in `local.web_app_records` (`stacks/global/products.tf`) the tag marker as its comment, `managed_by=terra env=prod stack=global role=web-app`, as tunnel records carry theirs; assert it in `stacks/global/tests/global.tftest.hcl` (`web_apps_lumen`); the global plan updates the two live records in place, nothing else, per Constitution X (contradicts)
+- [X] T045 CRITICAL: record that Cloudflare Pages projects carry no tags (so the marker lives on their records and the product's monitor name) in the header comment of `stacks/products.yaml` and in `stacks/global/README.md` "What it owns", citing spec 008's recorded gap, per Constitution X and plan gate 10 (partial)
+- [X] T046 Allow an empty `sites` map in `modules/pages/variables.tf` (keep the key and hostname rules) and add a run to `modules/pages/tests/pages.tftest.hcl` planning zero projects, so retiring the last product reaches the `allow-destroy` guard instead of failing validation, per spec Edge Cases "A product is retired" and FR-006 (partial)

@@ -231,6 +231,14 @@ run "web_apps_lumen" {
     ])
     error_message = "Each web app address is a proxied CNAME to its project's real *.pages.dev name (data-model.md Web app project.DNS record)."
   }
+
+  assert {
+    condition = alltrue([
+      for k in ["lumen", "lumen-staging"] :
+      local.zone_records["appliedintelligent.com"]["cname-${k}"].comment == "managed_by=terra env=prod stack=global role=web-app"
+    ])
+    error_message = "Each web app record carries the tag marker as its comment, as tunnel records do (constitution X; spec 016 T044)."
+  }
 }
 
 run "web_apps_two_products" {

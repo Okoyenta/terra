@@ -13,11 +13,12 @@ variable "sites" {
     hostname          = string
     production_branch = optional(string, "main")
   }))
-  description = "Sites keyed by Pages project name (data-model.md Site.key, Site.hostname, Site.production_branch)."
+  description = "Sites (may be empty) keyed by Pages project name (data-model.md Site.key, Site.hostname, Site.production_branch)."
 
   validation {
-    condition     = length(var.sites) >= 1 && alltrue([for k in keys(var.sites) : can(regex("^[a-z0-9][a-z0-9-]{0,57}$", k))])
-    error_message = "sites needs at least one entry, each keyed by a project name of 1-58 lower-case letters, digits or hyphens."
+    # May be empty: retiring the last product must reach the allow-destroy guard (spec 016 T046).
+    condition     = alltrue([for k in keys(var.sites) : can(regex("^[a-z0-9][a-z0-9-]{0,57}$", k))])
+    error_message = "Each site is keyed by a project name of 1-58 lower-case letters, digits or hyphens."
   }
 
   validation {

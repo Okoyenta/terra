@@ -18,6 +18,10 @@
 # are served by Cloudflare Pages, not by our servers. Ends when the monitoring plan is paid, a web app
 # moves onto our servers, or a staging address becomes customer-facing.
 #
+# Tags (constitution X): Cloudflare Pages projects cannot carry tags (the gap spec 008 recorded). Their
+# records carry the marker managed_by=terra env=prod stack=global role=web-app as a comment, and the
+# API monitor's name carries prod's marker.
+#
 # Removing or renaming an entry deletes its web app projects: the PR needs the allow-destroy label.
 
 lumen: {}

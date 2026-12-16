@@ -24,7 +24,8 @@ through `terraform_remote_state`; it reads no other stack.
   in `../products.yaml` (shared with prod), Direct Upload Pages projects `<p>` and `<p>-staging`, their
   custom domains and proxied CNAMEs to their `*.pages.dev` names. The product's API names
   (`<p>-api`, `<p>-api-staging`) are accepted as prod's tunnel names. Adding a product is one entry
-  (docs/runbook.md#product-add).
+  (docs/runbook.md#product-add). Pages projects cannot carry tags (constitution X; the gap spec 008
+  recorded): the records carry `managed_by=terra env=prod stack=global role=web-app` as their comment.
 - **R2 usage check**: `drift.yml` compares total R2 storage with `r2_usage_alert_gb` (8) every
   Monday (docs/runbook.md#r2-usage); Cloudflare has no usage alert for R2 on this plan.
 

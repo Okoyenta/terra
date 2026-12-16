@@ -81,3 +81,18 @@ run "rejects_bad_key" {
 
   expect_failures = [var.sites]
 }
+
+# Retiring the last product (spec 016 Edge Cases, T046): an empty map plans zero projects, so the
+# removal reaches the allow-destroy guard instead of failing validation.
+run "no_sites_plans_nothing" {
+  command = plan
+
+  variables {
+    sites = {}
+  }
+
+  assert {
+    condition     = length(cloudflare_pages_project.this) == 0 && length(cloudflare_pages_domain.this) == 0 && output.projects == {}
+    error_message = "An empty sites map plans no project and no domain."
+  }
+}
