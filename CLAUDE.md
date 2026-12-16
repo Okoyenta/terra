@@ -153,7 +153,8 @@ on in `site_monitors_enabled`), output `product_apis`, and a plan failure past B
 monitors (`betterstack_free_monitors`, 3 reserved in `betterstack_monitors_elsewhere`; room for 3 more
 products). Constitution X exception: staging and web app addresses get no monitor (plan.md Complexity
 Tracking). `changed-roots.sh` plans every root reading `products.yaml`; the `allow-destroy` guard also
-covers `cloudflare_pages_domain`. Owner steps: PR 1 (#101) and PR 2 applies, proofs
+covers `cloudflare_pages_domain`. Applied 2026-12-16 (#101 global 6/0/0, #102 prod 3/1/0; Pages names `lumen-49p.pages.dev`,
+`lumen-staging-aqu.pages.dev`). Owner steps: the rest of the proofs
 (`docs/proofs/0016-product-addresses.md`), the trial draft PR, then the switch-on PR. Linked work:
 `docs/fabrica/product-addresses.md` (deploys, `/health`), `docs/pons/product-addresses.md` (Caddy).
 The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
