@@ -39,6 +39,12 @@ override_resource {
 }
 
 override_resource {
+  target          = oci_core_security_list.bastion
+  override_during = plan
+  values          = { id = "ocid1.securitylist.oc1..mock-bastion" }
+}
+
+override_resource {
   target          = oci_core_default_route_table.this
   override_during = plan
   values          = { id = "ocid1.routetable.oc1..mock-default" }
@@ -164,8 +170,38 @@ run "default_security_list_empty" {
   }
 
   assert {
-    condition     = alltrue([for s in oci_core_subnet.this : s.security_list_ids == toset([oci_core_default_security_list.this.id])])
-    error_message = "Every subnet must use only the emptied default security list."
+    condition     = oci_core_subnet.this["data"].security_list_ids == toset([oci_core_default_security_list.this.id])
+    error_message = "A subnet without the bastion must use only the emptied default security list."
+  }
+
+  assert {
+    condition     = oci_core_subnet.this["app"].security_list_ids == toset([oci_core_default_security_list.this.id, oci_core_security_list.bastion.id])
+    error_message = "The bastion's subnet must add only the bastion's list to the emptied default one."
+  }
+}
+
+run "bastion_may_only_ssh_into_the_network" {
+  command = plan
+
+  assert {
+    condition     = length(oci_core_security_list.bastion.ingress_security_rules) == 0
+    error_message = "The bastion's list must let nothing in (FR-006)."
+  }
+
+  assert {
+    condition = (
+      length(oci_core_security_list.bastion.egress_security_rules) == 1
+      && alltrue([for r in oci_core_security_list.bastion.egress_security_rules :
+        r.protocol == "6" && r.destination == "10.10.0.0/16"
+        && alltrue([for o in r.tcp_options : o.min == 22 && o.max == 22])
+      ])
+    )
+    error_message = "The bastion's list may only open SSH to the network's own range (research R5)."
+  }
+
+  assert {
+    condition     = oci_core_security_list.bastion.display_name == "test-sl-bastion"
+    error_message = "The bastion's list is named <env>-sl-bastion (FR-018)."
   }
 }
 

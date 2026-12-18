@@ -174,10 +174,9 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   6. Revert the allow-list to `["192.0.2.1/32"]` by PR and apply it the same day.
   7. Record the incident: why the bastion was needed, who opened which session, and when the
      allow-list was closed again.
-- **Note**: if the session connects to the bastion but not to the server, the empty default
-  security list may be blocking the bastion's outbound traffic (spec 003 research R5, task T048).
-  The fallback is an outbound-only security list on the bastion's subnet (TCP 22 to the network's
-  range), added by PR.
+- **Note**: the bastion reaches servers through `<env>-sl-bastion` (TCP 22 out to the network's
+  range only). If a session connects to the bastion but not to the server, check that list first
+  (spec 003 research R5, T048).
 
 ## server-down
 

@@ -110,6 +110,9 @@ documentation and the `oracle/oci` provider registry docs.
   port-forwarding session to `app` and to `workers` in the server brief (tasks T048). **Fallback**
   if it fails: a security list `<env>-sl-bastion` on the bastion's subnet with one egress rule,
   TCP 22 to the network's range, and no ingress rule, added beside the empty default list.
+- **Settled 2026-12-17 (T048), on uat**: the session authenticated but its connection to the server
+  timed out. With the fallback list it worked, before and after pons's firewall. The fallback is now
+  the decision, for every network built from this module.
 - **Creating a bastion needs more than `bastion-family`** (found at the first prod apply,
   2026-12-07: `CreateBastion` returned `404-NotAuthorizedOrNotFound` twice; the limit was 5 with 0
   used). Oracle's [Bastion policy reference](https://docs.oracle.com/en-us/iaas/Content/Bastion/Reference/bastionpolicyreference.htm):
