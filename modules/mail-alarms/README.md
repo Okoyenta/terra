@@ -16,7 +16,7 @@ through the mail service they watch.
 
 | Name | Version |
 | ---- | ------- |
-| oci | 9.16.0 |
+| oci | 10.0.0 |
 
 ## Resources
 

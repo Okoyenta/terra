@@ -18,7 +18,7 @@ creates no user, key or share link: the S3 keys are bootstrap's and reach pons t
 
 | Name | Version |
 | ---- | ------- |
-| oci | 9.16.0 |
+| oci | 10.0.0 |
 
 ## Resources
 
