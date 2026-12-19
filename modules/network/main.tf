@@ -149,6 +149,28 @@ resource "oci_core_route_table" "this" {
   freeform_tags = local.tags
 }
 
+# The bastion's private endpoint cannot join an NSG, and the default list is empty, so without this
+# no session reaches a server (spec 003 research R5, proved on uat 2026-12-17, T048). Out only, and
+# only SSH inside the network; replies are allowed because the rule is stateful. No ingress rule.
+resource "oci_core_security_list" "bastion" {
+  compartment_id = var.compartment_id
+  vcn_id         = oci_core_vcn.this.id
+  display_name   = "${var.env}-sl-bastion"
+
+  egress_security_rules {
+    protocol    = "6"
+    destination = var.cidr
+    description = "Bastion to servers, SSH only"
+
+    tcp_options {
+      min = 22
+      max = 22
+    }
+  }
+
+  freeform_tags = local.tags
+}
+
 resource "oci_core_subnet" "this" {
   for_each = var.subnets
 
@@ -160,7 +182,10 @@ resource "oci_core_subnet" "this" {
   prohibit_public_ip_on_vnic = true
   prohibit_internet_ingress  = true
   route_table_id             = oci_core_route_table.this[each.key].id
-  security_list_ids          = [oci_core_default_security_list.this.id]
+  security_list_ids = concat(
+    [oci_core_default_security_list.this.id],
+    each.key == var.bastion_subnet_key ? [oci_core_security_list.bastion.id] : [],
+  )
 
   freeform_tags = local.tags
 }

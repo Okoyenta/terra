@@ -14,8 +14,8 @@ records, always-HTTPS and TLS 1.2, and `drift.yml` plans it weekly. Spec 003
 and a closed bastion `prodbastion`; `drift.yml` plans prod too and `plan.yml` has the
 `allow-destroy` guard. Its apply and proofs are owner steps. The region allows one NAT gateway and
 prod holds it; uat/dev egress is open for their briefs (a hub NAT is impossible in OCI, research
-R1). Whether a bastion session works with the empty default list is proved with the first server
-(T048). Spec 004 (`specs/004-prod-servers`) is in code: modules `server`, `tunnel`, `access`,
+R1). A bastion session needs `<env>-sl-bastion` (TCP 22 out to the network only) beside the empty
+default list: proved on uat on 2026-12-17 (T048). Spec 004 (`specs/004-prod-servers`) is in code: modules `server`, `tunnel`, `access`,
 `uptime-monitor`; prod's `servers.tf` (`app` and `workers`, 1 core and 6 GB each) with the free-tier
 validation; one tunnel per server whose token lives only in the prod vault
 (`server-<role>-tunnel-token`, read at first boot by the instance); Access policies `prod-people` and

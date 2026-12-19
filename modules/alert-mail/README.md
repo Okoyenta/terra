@@ -16,7 +16,7 @@ credential and no alarm.
 
 | Name | Version |
 | ---- | ------- |
-| oci | 9.16.0 |
+| oci | 10.0.0 |
 
 ## Resources
 

@@ -17,7 +17,7 @@ images are removed by the `registry-cleanup.yml` workflow, not by this module.
 
 | Name | Version |
 | ---- | ------- |
-| oci | 9.16.0 |
+| oci | 10.0.0 |
 
 ## Resources
 

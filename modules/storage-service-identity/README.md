@@ -17,7 +17,7 @@ statement per named bucket, only in the environment's compartment.
 
 | Name | Version |
 | ---- | ------- |
-| oci | 9.16.0 |
+| oci | 10.0.0 |
 
 ## Resources
 
