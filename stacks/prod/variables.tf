@@ -97,7 +97,11 @@ variable "availability_domain_offset" {
 variable "site_monitors_enabled" {
   type        = map(bool)
   description = "Full hostname => true to switch that public address's outside monitor on. Missing = off (paused). Each address is switched on by itself once it serves, in a one-line PR (spec 014 FR-008); a key that is not a monitored address fails the plan. Replaced sites_monitored (spec 004 FR-022)."
-  default     = {}
+  # Both serve pons's holding page since 2026-12-19 (pons spec 002).
+  default = {
+    "appliedintelligent.com"         = true
+    "staging.appliedintelligent.com" = true
+  }
 
   # A misspelt key would otherwise be ignored and leave its monitor silently paused.
   validation {

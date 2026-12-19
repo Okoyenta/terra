@@ -257,6 +257,8 @@ run "servers_as_planned" {
 run "over_cores" {
   command = plan
   variables {
+    # Its own servers serve neither site, so no switch can name them.
+    site_monitors_enabled = {}
     servers = {
       app     = { ocpus = 2, memory_gb = 6, boot_gb = 50, subnet = "app", db_client = true }
       workers = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "data", db_client = true }
@@ -268,6 +270,8 @@ run "over_cores" {
 run "over_memory" {
   command = plan
   variables {
+    # Its own servers serve neither site, so no switch can name them.
+    site_monitors_enabled = {}
     servers = {
       app     = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "app", db_client = true }
       workers = { ocpus = 1, memory_gb = 7, boot_gb = 50, subnet = "data", db_client = true }
@@ -280,6 +284,8 @@ run "over_memory" {
 run "over_disk" {
   command = plan
   variables {
+    # Its own servers serve neither site, so no switch can name them.
+    site_monitors_enabled = {}
     servers = {
       app     = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "app", db_client = true }
       workers = { ocpus = 1, memory_gb = 6, boot_gb = 151, subnet = "data", db_client = true }
@@ -291,6 +297,8 @@ run "over_disk" {
 run "boot_too_small" {
   command = plan
   variables {
+    # Its own servers serve neither site, so no switch can name them.
+    site_monitors_enabled = {}
     servers = {
       app = { ocpus = 1, memory_gb = 6, boot_gb = 49, subnet = "app" }
     }
@@ -302,6 +310,8 @@ run "bad_ratio" {
   command = plan
   variables {
     free_memory_gb = 24
+    # Its own servers serve neither site, so no switch can name them.
+    site_monitors_enabled = {}
     servers = {
       app = { ocpus = 1, memory_gb = 65, boot_gb = 50, subnet = "app" }
     }
@@ -312,6 +322,8 @@ run "bad_ratio" {
 run "duplicate_hostname" {
   command = plan
   variables {
+    # Its own servers serve neither site, so no switch can name them.
+    site_monitors_enabled = {}
     servers = {
       app = {
         ocpus  = 1, memory_gb = 6, boot_gb = 50, subnet = "app"
@@ -332,6 +344,8 @@ run "raised_limits_allow" {
   variables {
     free_ocpus     = 4
     free_memory_gb = 24
+    # Its own servers serve neither site, so no switch can name them.
+    site_monitors_enabled = {}
     servers = {
       app     = { ocpus = 2, memory_gb = 12, boot_gb = 50, subnet = "app", db_client = true }
       workers = { ocpus = 2, memory_gb = 12, boot_gb = 50, subnet = "data", db_client = true }
@@ -351,6 +365,8 @@ run "third_server_derives" {
   variables {
     free_ocpus     = 4
     free_memory_gb = 24
+    # Its own servers serve neither site, so no switch can name them.
+    site_monitors_enabled = {}
     servers = {
       app     = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "app", db_client = true }
       workers = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "data", db_client = true }
@@ -493,12 +509,12 @@ run "monitors_paused" {
 
   assert {
     condition = module.site_monitors.paused == {
-      "appliedintelligent.com"           = true
-      "staging.appliedintelligent.com"   = true
+      "appliedintelligent.com"           = false
+      "staging.appliedintelligent.com"   = false
       "auth.appliedintelligent.com"      = true
       "lumen-api.appliedintelligent.com" = true
     }
-    error_message = "Each monitored address has one outside monitor, paused until it is served (FR-018, FR-022; spec 014 FR-008, FR-010; spec 016 FR-008)."
+    error_message = "Each monitored address has one outside monitor, paused until it is served; the main and staging sites serve pons's holding page (FR-018, FR-022; spec 014 FR-008, FR-010; spec 016 FR-008)."
   }
 }
 
@@ -590,6 +606,8 @@ run "product_label_clash" {
   command = plan
 
   variables {
+    # Its own servers serve neither site, so no switch can name them.
+    site_monitors_enabled = {}
     servers = {
       app = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "app" }
       workers = {
@@ -606,6 +624,8 @@ run "product_server_missing" {
   command = plan
 
   variables {
+    # Its own servers serve neither site, so no switch can name them.
+    site_monitors_enabled = {}
     servers = {
       workers = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "data" }
     }
@@ -696,6 +716,8 @@ run "monitor_only_on_public_routes" {
   command = plan
 
   variables {
+    # Its own servers serve neither site, so no switch can name them.
+    site_monitors_enabled = {}
     servers = {
       app = { ocpus = 1, memory_gb = 6, boot_gb = 50, subnet = "app" }
       workers = {
