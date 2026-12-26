@@ -79,13 +79,16 @@ Everyday credentials gain: `terraform-ci` `manage repos in compartment ai:prod`;
 
 An image is **kept** if any of:
 
+0. its digest is named, for that repository, by pons's version files: now, or before the entry's last change
+   (`scripts/pons-protected.py`; pons's `contracts/registry-cleanup.md`, owner's decision of 2026-12-24);
 1. it carries a deploy label;
 2. it is among the 5 newest **labelled** images by created time;
 3. it is labelled and younger than 30 days;
 4. it is unlabelled and younger than 7 days, or the repository holds an image index, or the media type
    is unknown (V7).
 
-Everything else is deleted. Repositories not under `fabrica/` are never touched. A run that would
+Everything else is deleted. Repositories not under `fabrica/` are never touched. If pons's version files
+cannot be read, the run is a dry run and warns. A run that would
 delete more than 20 images, or every labelled image of a repository, stops without deleting and fails
 (guard against a bad listing). Dry run prints the same decisions and deletes nothing.
 

@@ -41,6 +41,7 @@ out. Empty cells are still to be done.
 | 14 | Rotate each token; old token after rotation | no failed push or fetch during; old token refused | |
 | 15 | Plan of a branch adding one app | 1 repository added, nothing else | |
 | 16 | Plan of a branch removing `pons-test` | blocked without `allow-destroy` | |
+| 17 | `registry-cleanup.yml` dry run once pons's version files name `pons-test` versions | every digest pons names is kept ("named by pons"), including one older than 30 days and outside the newest 5; pons's `scripts/versions.py --protected` lists the same digests | |
 
 ## Verify items (research.md)
 

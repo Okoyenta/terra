@@ -37,13 +37,15 @@ fail() {
 }
 
 run() { # fixture, extra args...; sets $code, $out, $deleted (sorted short ids, space separated)
+  # The list pons's version files protect: $PROTECTED's lines, none by default.
   local fixture="$1"
   shift
   : > "$work/log"
+  printf '%s' "${PROTECTED:-}" > "$work/protected"
   set +e
   out="$(PATH="$work:$PATH" FIXTURE="$fixtures/$fixture" STUB_LOG="$work/log" NOW="2026-12-15T00:00:00Z" \
     KEEP_NEWEST="${KEEP_NEWEST:-5}" MIN_AGE_DAYS="${MIN_AGE_DAYS:-30}" UNLABELLED_DAYS="${UNLABELLED_DAYS:-7}" \
-    MAX_DELETIONS="${MAX_DELETIONS:-20}" bash "$script" "$@" ocid1.compartment.oc1..mockprod 2>&1)"
+    MAX_DELETIONS="${MAX_DELETIONS:-20}" bash "$script" --protected "$work/protected" "$@" ocid1.compartment.oc1..mockprod 2>&1)"
   code=$?
   set -e
   deleted="$(sed -n 's/^DELETE ocid1\.containerimage\.oc1\.eu-frankfurt-1\.//p' "$work/log" | sort | tr '\n' ' ')"
@@ -80,6 +82,28 @@ run main.json --dry-run
 expect "dry run deletes nothing" 0 ""
 grep -q 'r3.*delete' <<<"$out" || fail "dry run: the decisions are still printed"
 
+# --- What pons's version files name is kept (pons contract registry-cleanup.md) -----------------
+PROTECTED=$'fabrica/pons-test sha256:000000r3 prod previous\nfabrica/pons-test sha256:000000r4 staging current\n' \
+  run main.json
+expect "versions pons names are kept, however old" 0 "r5 u1 "
+grep -q 'r3.*keep.*named by pons (prod previous)' <<<"$out" || fail "pons: r3 must be kept as prod's previous version"
+grep -q 'r4.*keep.*named by pons (staging current)' <<<"$out" || fail "pons: r4 must be kept as staging's version"
+
+PROTECTED=$'other/app sha256:000000r3 prod current\n' run main.json
+expect "a name outside fabrica/ is refused" 2 ""
+PROTECTED=$'fabrica/pons-test sha256:000000r3\n' run main.json
+expect "a short line is refused" 2 ""
+PROTECTED=$'fabrica/other sha256:000000r3 prod current\n' run main.json
+expect "the same digest in another repository protects nothing here" 0 "r3 r4 r5 u1 "
+
+: > "$work/log"
+set +e
+out="$(PATH="$work:$PATH" FIXTURE="$fixtures/main.json" STUB_LOG="$work/log" NOW="2026-12-15T00:00:00Z" \
+  bash "$script" ocid1.compartment.oc1..mockprod 2>&1)"
+code=$?
+set -e
+[[ "$code" == 2 && ! -s "$work/log" ]] || fail "no --protected list: the run must not start (exit $code)"
+
 # --- Guards ---------------------------------------------------------------------------------------
 run many.json
 expect "more than MAX_DELETIONS stops without deleting" 1 ""
@@ -100,6 +124,12 @@ n="$(sed -n 's/^ *KEEP_NEWEST: *"\{0,1\}\([0-9]*\)"\{0,1\}$/\1/p' <<<"$wf")"
 [[ -n "$n" && "$n" -ge 5 ]] || fail "workflow: KEEP_NEWEST must be at least 5 (got '$n')"
 d="$(sed -n "s/^ *MIN_AGE_DAYS: \${{ inputs.min_age_days || '\([0-9]*\)' }}$/\1/p" <<<"$wf")"
 [[ -n "$d" && "$d" -ge 30 ]] || fail "workflow: the scheduled MIN_AGE_DAYS must be at least 30 (got '$d')"
+grep -q 'scripts/pons-protected.py' <<<"$wf" || fail "workflow: pons's version files are not read"
+grep -q 'repository: Okoyenta/pons' <<<"$wf" || fail "workflow: pons's repository is not checked out"
+grep -qF "PONS_READ: \${{ steps.pons.outcome == 'success' }}" <<<"$wf" &&
+  grep -qF 'if [[ "$PONS_READ" != true ]]; then' <<<"$wf" &&
+  grep -A2 -F 'if [[ "$PONS_READ" != true ]]; then' <<<"$wf" | grep -qF 'args+=(--dry-run)' ||
+  fail "workflow: a run that could not read pons's files must not delete"
 for label in prod prod-previous staging staging-previous; do
   grep -qE "^readonly DEPLOY_LABELS=.*\"$label\"" "$script" || fail "script: deploy label $label is not kept"
 done
