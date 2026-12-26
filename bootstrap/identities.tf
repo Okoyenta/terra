@@ -285,16 +285,19 @@ locals {
     # no `request.operation`, so the earlier exclusions (`request.operation != 'DeleteContainerImage'`
     # ...) made the push statement false and Oracle refused every push (proof run 2026-12-26). This is
     # research V3's fallback, a recorded exception (plan.md Complexity Tracking), the owner's decision.
-    # Read and update are granted together in the push statement, as Oracle's documented push policy
-    # does: with update alone in it (read in its own statement), every push was still refused ---
+    # Oracle also refused every push with `request.permission` conditions (update alone, then read and
+    # update together, #110, #111); without any condition the push worked (diagnostic #112, reverted by
+    # #114). So the push statement is limited by repository name only: under fabrica/* the publisher can
+    # also delete a repository or make one public (owner's decision; research V3, third result). It still
+    # cannot create one in ai:prod, nor touch anything outside fabrica/* ---
     "registry-publish" = {
       description = "Publishes fabrica's app images to fabrica/* in ai:prod; token in the prod vault as registry-publish, copied by the owner into fabrica."
       api         = false
       statements = [
         # Login and pull.
         "Allow group GROUP to read repos in compartment ai:prod where target.repo.name = /fabrica*/",
-        # Push and label moves (and, unavoidably, version deletes): a push needs read and update together.
-        "Allow group GROUP to manage repos in compartment ai:prod where all {target.repo.name = /fabrica*/, any {request.permission = 'REPOSITORY_READ', request.permission = 'REPOSITORY_UPDATE'}}",
+        # Push and label moves, limited by name only (see above).
+        "Allow group GROUP to manage repos in compartment ai:prod where target.repo.name = /fabrica*/",
       ]
     }
 

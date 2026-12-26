@@ -98,6 +98,11 @@ documentation; each has a check on the first real run (V1–V8) and a fallback.
   every push is still refused, also 13 minutes after the apply. Oracle's documented narrow push policy
   grants `REPOSITORY_READ` and `REPOSITORY_UPDATE` in one statement (`any {...}`); the push statement
   now does the same. Same rights as before; not yet proved.
+- **V3, third result (2026-12-26)**: still refused after #111's apply. A temporary unconditioned
+  `manage repos in compartment ai:prod` (#112, about 9 minutes, reverted by #114) let the push of
+  `fabrica/pons-test:proof-1` through at once. Registry-protocol pushes are evidently not matched by
+  `request.permission` conditions. The push statement keeps `target.repo.name = /fabrica*/` only; under
+  `fabrica/*` the publisher can then also delete a repository or make it public (owner's decision).
 - **Repository auto-creation**: Oracle creates a repository on first push only if the tenancy setting
   "create repository on first push" is on, and then in the **root** compartment. It is off by default.
   terra does not manage it (a tenancy-wide setting no stack owns); the publish identity lacks

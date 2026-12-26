@@ -71,6 +71,10 @@ After #111's bootstrap apply (run 51949399266, 0/1/0) pushes were still refused 
 5 minutes later). Diagnostic: the push statement is briefly `manage repos in compartment ai:prod`
 with no conditions, for one test push, then reverted by the next PR whatever the result.
 
+Result: under #112's grant (apply run 51953596233, 13:32 UTC) the push of `fabrica/pons-test:proof-1`
+succeeded at 13:33; #114 reverted it (apply run 51955674172, 13:40). Next: the push statement limited
+by `target.repo.name` only.
+
 ## Verify items (research.md)
 
 | # | Question | Result | Consequence |
