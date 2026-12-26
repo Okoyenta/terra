@@ -93,6 +93,11 @@ documentation; each has a check on the first real run (V1–V8) and a fallback.
   REPOSITORY_CREATE, DELETE or MANAGE (no new repository, no repository delete, never public); only
   `fabrica/*`; the clean-up keeps what pons runs and would roll back to (pons's version files), and a
   deleted image is restorable for 48 hours.
+- **V3, second result (2026-12-26, after #110's apply)**: with read in its own statement and
+  `request.permission = 'REPOSITORY_UPDATE'` alone in the push statement, both logins list tags but
+  every push is still refused, also 13 minutes after the apply. Oracle's documented narrow push policy
+  grants `REPOSITORY_READ` and `REPOSITORY_UPDATE` in one statement (`any {...}`); the push statement
+  now does the same. Same rights as before; not yet proved.
 - **Repository auto-creation**: Oracle creates a repository on first push only if the tenancy setting
   "create repository on first push" is on, and then in the **root** compartment. It is off by default.
   terra does not manage it (a tenancy-wide setting no stack owns); the publish identity lacks

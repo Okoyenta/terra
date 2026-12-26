@@ -63,6 +63,10 @@ Complexity Tracking). Valid results of this run:
 
 Rerun the whole script after the fixed policy is applied.
 
+After #110's bootstrap apply (run 51946221584, 0/1/0) the publisher still could not push (rerun plus
+three single-push retries over 13 minutes); both logins listed `fabrica/pons-test`. The push statement
+now grants read and update together (research V3, second result).
+
 ## Verify items (research.md)
 
 | # | Question | Result | Consequence |
