@@ -67,6 +67,10 @@ After #110's bootstrap apply (run 51946221584, 0/1/0) the publisher still could 
 three single-push retries over 13 minutes); both logins listed `fabrica/pons-test`. The push statement
 now grants read and update together (research V3, second result).
 
+After #111's bootstrap apply (run 51949399266, 0/1/0) pushes were still refused (rerun, and a retry
+5 minutes later). Diagnostic: the push statement is briefly `manage repos in compartment ai:prod`
+with no conditions, for one test push, then reverted by the next PR whatever the result.
+
 ## Verify items (research.md)
 
 | # | Question | Result | Consequence |
