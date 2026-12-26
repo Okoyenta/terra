@@ -20,7 +20,7 @@ pons.
 | Name | Version |
 | ---- | ------- |
 | cloudflare | 5.30.0 |
-| oci | 10.0.0 |
+| oci | 10.1.0 |
 | time | 0.14.2 |
 
 ## Resources

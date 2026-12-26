@@ -29,7 +29,7 @@ in place, so the address stays the same. Rotate with `apply.yml` `replace` on
 | Name | Version |
 | ---- | ------- |
 | betteruptime | >= 0.22 |
-| oci | 10.0.0 |
+| oci | 10.1.0 |
 
 ## Resources
 
