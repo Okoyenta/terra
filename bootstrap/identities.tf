@@ -293,10 +293,8 @@ locals {
       statements = [
         # Login and pull.
         "Allow group GROUP to read repos in compartment ai:prod where target.repo.name = /fabrica*/",
-        # TEMPORARY DIAGNOSTIC (2026-12-26, owner-approved): no conditions, to learn whether the conditions
-        # are why every push is refused. Gives create, delete and make-public on every repository in
-        # ai:prod. Reverted by the next PR straight after one test push, whatever the result.
-        "Allow group GROUP to manage repos in compartment ai:prod",
+        # Push and label moves (and, unavoidably, version deletes): a push needs read and update together.
+        "Allow group GROUP to manage repos in compartment ai:prod where all {target.repo.name = /fabrica*/, any {request.permission = 'REPOSITORY_READ', request.permission = 'REPOSITORY_UPDATE'}}",
       ]
     }
 
