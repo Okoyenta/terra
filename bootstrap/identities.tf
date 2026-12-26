@@ -279,17 +279,20 @@ locals {
   # the same permission (REPOSITORY_UPDATE), so deletes are refused by operation name.
 
   registry_identities = {
-    # --- Publishing: fabrica's release job pushes versions and moves deploy labels; it cannot delete,
-    # create a repository or make one public. If the operation exclusions do not hold (research V3),
-    # the proof records it and the owner decides (plan.md Complexity Tracking) ---
+    # --- Publishing: fabrica's release job pushes versions and moves deploy labels; it cannot create
+    # a repository, delete one or make one public. It CAN delete versions: Oracle gives a push and a
+    # version delete the same permission, REPOSITORY_UPDATE, and the registry protocol's requests carry
+    # no `request.operation`, so the earlier exclusions (`request.operation != 'DeleteContainerImage'`
+    # ...) made the push statement false and Oracle refused every push (proof run 2026-12-26). This is
+    # research V3's fallback, a recorded exception (plan.md Complexity Tracking), the owner's decision ---
     "registry-publish" = {
       description = "Publishes fabrica's app images to fabrica/* in ai:prod; token in the prod vault as registry-publish, copied by the owner into fabrica."
       api         = false
       statements = [
-        # Login and pull. Kept apart from the push statement: a registry login has no operation, so
-        # `request.operation != ...` made the single statement false and Oracle refused the login.
+        # Login and pull.
         "Allow group GROUP to read repos in compartment ai:prod where target.repo.name = /fabrica*/",
-        "Allow group GROUP to manage repos in compartment ai:prod where all {target.repo.name = /fabrica*/, request.permission = 'REPOSITORY_UPDATE', request.operation != 'DeleteContainerImage', request.operation != 'RemoveContainerVersion', request.operation != 'RestoreContainerImage'}",
+        # Push and label moves (and, unavoidably, version deletes).
+        "Allow group GROUP to manage repos in compartment ai:prod where all {target.repo.name = /fabrica*/, request.permission = 'REPOSITORY_UPDATE'}",
       ]
     }
 

@@ -84,6 +84,15 @@ documentation; each has a check on the first real run (V1–V8) and a fallback.
   exception in Complexity Tracking ("the publishing credential can delete versions; Oracle keeps a
   deleted image restorable for 48 hours and pons runs by fingerprint"), and return FR-007's "MUST NOT
   delete" to the owner for a decision before PR 2 merges.
+- **V3 result (2026-12-26, `scripts/registry-proof.sh`)**: the exclusions break the push. With token 2
+  the publisher logs in, but every push is refused (`DENIED: ... not authorized` on
+  `POST /v2/<namespace>/fabrica/pons-test/blobs/uploads/`): a registry-protocol request carries no
+  `request.operation`, so each `request.operation != ...` condition is false and so is the whole `all`.
+  The same cause the split of #97 guessed for the login. The fallback applies: the push statement keeps
+  `target.repo.name` and `request.permission = 'REPOSITORY_UPDATE'` only. What still holds: no
+  REPOSITORY_CREATE, DELETE or MANAGE (no new repository, no repository delete, never public); only
+  `fabrica/*`; the clean-up keeps what pons runs and would roll back to (pons's version files), and a
+  deleted image is restorable for 48 hours.
 - **Repository auto-creation**: Oracle creates a repository on first push only if the tenancy setting
   "create repository on first push" is on, and then in the **root** compartment. It is off by default.
   terra does not manage it (a tenancy-wide setting no stack owns); the publish identity lacks
