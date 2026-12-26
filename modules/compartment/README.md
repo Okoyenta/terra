@@ -16,7 +16,7 @@ One OCI compartment, protected from deletion (`enable_delete = false`) and tagge
 
 | Name | Version |
 | ---- | ------- |
-| oci | 10.0.0 |
+| oci | 10.1.0 |
 
 ## Resources
 

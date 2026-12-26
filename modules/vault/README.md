@@ -16,7 +16,7 @@ scheduled (at least 7 days) and can be cancelled: see `docs/runbook.md#vault-del
 
 | Name | Version |
 | ---- | ------- |
-| oci | 10.0.0 |
+| oci | 10.1.0 |
 
 ## Resources
 

@@ -24,7 +24,7 @@ alarm warns at 70% of the 50 GB. Rotation: `docs/runbook.md#mysql-admin-rotate`.
 
 | Name | Version |
 | ---- | ------- |
-| oci | 10.0.0 |
+| oci | 10.1.0 |
 | random | 3.9.1 |
 
 ## Resources
