@@ -4,12 +4,18 @@
 # identity, which may delete images under fabrica/ and nothing else. Oracle's own retention policy is
 # console-only and cannot keep "the newest 5", so this script is the rule.
 #
-#   usage: scripts/registry-cleanup.sh [--dry-run] <compartment_id>
+#   usage: scripts/registry-cleanup.sh [--dry-run] --protected <file> <compartment_id>
 #   needs: OCI CLI (profile from OCI_CLI_PROFILE), jq
 #   settings (environment): KEEP_NEWEST (>= 5), MIN_AGE_DAYS (>= 0), UNLABELLED_DAYS (>= 1),
 #                           MAX_DELETIONS (>= 1); NOW (ISO time, tests only)
 #
+# <file> is scripts/pons-protected.py's output: "<repository> <digest> <environment> current|previous" per line,
+# the versions pons's version files name now and before their last change (pons contract registry-cleanup.md).
+# It may be empty. Without it the run does not start: the workflow passes --dry-run instead when pons's files
+# could not be read, so that such a run deletes nothing.
+#
 # Per repository under fabrica/, an image is KEPT if any of:
+#   0. its digest is named in <file> for that repository (pons runs it, or would roll back to it);
 #   1. it carries a deploy label (DEPLOY_LABELS);
 #   2. it is among the KEEP_NEWEST newest labelled images;
 #   3. it is labelled and younger than MIN_AGE_DAYS;
@@ -30,18 +36,29 @@ readonly DEPLOY_LABELS='["prod","prod-previous","staging","staging-previous"]'
 readonly PREFIX="fabrica/"
 readonly INDEX_TYPES='["application/vnd.oci.image.index.v1+json","application/vnd.docker.distribution.manifest.list.v2+json"]'
 
-dry_run=false
-if [[ "${1:-}" == "--dry-run" ]]; then
-  dry_run=true
-  shift
-fi
-compartment="${1:-}"
-
 usage() {
-  echo "usage: scripts/registry-cleanup.sh [--dry-run] <compartment_id>; $1 (runbook registry-cleanup-failed)" >&2
+  echo "usage: scripts/registry-cleanup.sh [--dry-run] --protected <file> <compartment_id>; $1 (runbook registry-cleanup-failed)" >&2
   exit 2
 }
+
+dry_run=false
+protected_file=""
+while [[ "${1:-}" == --* ]]; do
+  case "$1" in
+    --dry-run) dry_run=true; shift ;;
+    --protected) protected_file="${2:-}"; shift 2 || usage "--protected needs a file" ;;
+    *) usage "unknown option $1" ;;
+  esac
+done
+compartment="${1:-}"
 [[ "$compartment" == ocid1.compartment.* ]] || usage "the compartment OCID is required"
+[[ -n "$protected_file" && -r "$protected_file" ]] || usage "--protected <file> (scripts/pons-protected.py's list) is required"
+# Lines of "<repository> <digest> <environment> <kind>"; anything else stops the run.
+protected="$(tr -d '\r' < "$protected_file" | jq -R -s -c '
+  [split("\n")[] | select(length > 0) | split(" ")
+   | if length == 4 and (.[0] | startswith("fabrica/")) and (.[1] | test("^sha256:[0-9a-z]+$"))
+     then {repo: .[0], digest: .[1], why: "\(.[2]) \(.[3])"} else error("bad line") end]')" ||
+  usage "the --protected file has a line that is not \"<repository> <digest> <environment> <kind>\""
 keep_newest="${KEEP_NEWEST:-5}"
 min_age="${MIN_AGE_DAYS:-30}"
 unlabelled_days="${UNLABELLED_DAYS:-7}"
@@ -70,7 +87,7 @@ done
 
 # 2. Decide (data-model.md Clean-up rule). Ages in days from NOW.
 decisions="$(jq -c \
-  --arg now "$now" --argjson deploy "$DEPLOY_LABELS" --argjson index_types "$INDEX_TYPES" \
+  --arg now "$now" --argjson deploy "$DEPLOY_LABELS" --argjson index_types "$INDEX_TYPES" --argjson protected "$protected" \
   --argjson keep "$keep_newest" --argjson min_age "$min_age" --argjson unlabelled "$unlabelled_days" '
   def ts: sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601;
   ($now | ts) as $t
@@ -88,7 +105,9 @@ decisions="$(jq -c \
       | ([$repo[] | .media] | any(. != null and (. as $m | $index_types | index($m)))) as $has_index
       | $repo[]
       | . + (
-          if (.labels | any(. as $l | $deploy | index($l))) then {decision: "keep", reason: "deploy label"}
+          (. as $img | [$protected[] | select(.repo == $img.repo and .digest == $img.digest) | .why]) as $named
+          | if ($named | length > 0) then {decision: "keep", reason: "named by pons (\($named | unique | join(", ")))"}
+          elif (.labels | any(. as $l | $deploy | index($l))) then {decision: "keep", reason: "deploy label"}
           elif (.id as $i | $newest | index($i)) then {decision: "keep", reason: "newest \($keep)"}
           elif (.labels | length > 0) and .age < $min_age then {decision: "keep", reason: "younger than \($min_age) days"}
           elif (.labels | length > 0) then {decision: "delete", reason: "labelled, \(.age) days old, not in use"}

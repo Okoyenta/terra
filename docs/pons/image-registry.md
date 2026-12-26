@@ -37,5 +37,18 @@ delete, or reach anything else in the cloud. Servers reach the registry through 
 
 fabrica moves the deploy labels `prod`, `prod-previous`, `staging` and `staging-previous` with every deploy
 and rollback ([../fabrica/image-registry.md](../fabrica/image-registry.md)). The daily clean-up never
-removes a version with a deploy label, the newest 5 of each app, or anything younger than 30 days. So
-the version a server runs, and the one it would roll back to, survive however long ago they were fetched.
+removes a version with a deploy label, the newest 5 of each app, or anything younger than 30 days.
+
+It also keeps every version pons's version files name (decided by the owner on 2026-12-24; pons's
+`specs/006-release-pipeline/contracts/registry-cleanup.md`). For each of `environments/staging/versions.yml`
+and `environments/prod/versions.yml` on pons's `main` (public, read without a token):
+
+1. every `images.<image>.digest` in the file now;
+2. per image, the digest the entry held immediately before its current value, in the file's
+   first-parent history. An entry that has never changed has none.
+
+The repository of `<image>` is `fabrica/<image>`. `scripts/pons-protected.py` reads them; pons's
+`scripts/versions.py --protected` prints the same set. If pons's files cannot be read, the clean-up deletes
+nothing that run and warns. So the version a server runs, and the one a revert would roll back to, survive
+however long ago they were fetched, whether or not anyone moved a label. A change to this rule or to the
+files' form is a linked pull request in both repositories.

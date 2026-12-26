@@ -1,7 +1,9 @@
 # Daily clean-up of fabrica's app images and the object storage warning (spec 015 US5, US7; research
 # R5, R8). Oracle's own retention policy is console-only and cannot keep the newest versions, so
-# scripts/registry-cleanup.sh is the rule: versions with a deploy label, the newest 5, and anything
-# younger than 30 days are kept (data-model.md Clean-up rule). The run holds only the registry-cleanup
+# scripts/registry-cleanup.sh is the rule: versions pons's version files name (now and before their last
+# change, read from pons's public repository), versions with a deploy label, the newest 5, and anything
+# younger than 30 days are kept (data-model.md Clean-up rule). If pons's files cannot be read, the run
+# deletes nothing and warns (pons contract registry-cleanup.md "Failure rule"). The run holds only the registry-cleanup
 # credential: delete images under fabrica/, read the two media bucket sizes, publish to topics in
 # ai/prod. No Terraform runs here. A failed run fails visibly; GitHub notifies the schedule's last
 # editor (runbook registry-cleanup-failed); the storage warning also goes to prod-alerts.
@@ -81,13 +83,41 @@ jobs:
             exit 1
           fi
 
+      # pons is public: no token. Its main's whole history, for the version before each entry's last change.
+      - name: Check out pons's version files
+        id: pons-checkout
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Okoyenta/pons
+          ref: main
+          path: pons
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: List the versions pons runs and would roll back to
+        id: pons
+        continue-on-error: true
+        if: steps.pons-checkout.outcome == 'success'
+        run: |
+          set -o pipefail
+          python3 scripts/pons-protected.py pons main | tee "$RUNNER_TEMP/protected.txt"
+
       - name: Clean up images
         id: cleanup
+        env:
+          PONS_READ: ${{ steps.pons.outcome == 'success' }}
         run: |
           set -o pipefail
           args=()
           [[ "$DRY_RUN" == true ]] && args+=(--dry-run)
-          scripts/registry-cleanup.sh "${args[@]}" "$PROD_COMPARTMENT_ID" | tee "$RUNNER_TEMP/cleanup.txt"
+          if [[ "$PONS_READ" != true ]]; then
+            echo "::warning::pons's version files could not be read: this run deletes nothing (runbook registry-cleanup-failed)."
+            args+=(--dry-run)
+            : > "$RUNNER_TEMP/protected.txt"
+          fi
+          scripts/registry-cleanup.sh "${args[@]}" --protected "$RUNNER_TEMP/protected.txt" "$PROD_COMPARTMENT_ID" \
+            | tee "$RUNNER_TEMP/cleanup.txt"
 
       # Runs even if the clean-up stopped, so a full store is still reported.
       - name: Check storage
@@ -103,7 +133,11 @@ jobs:
           {
             echo "### registry clean-up${DRY_RUN/true/ (dry run)}"
             echo
-            echo "Rule: keep deploy labels, the newest ${KEEP_NEWEST}, labelled versions younger than ${MIN_AGE_DAYS} days, unlabelled younger than ${UNLABELLED_DAYS} days."
+            if [[ "${{ steps.pons.outcome }}" != success ]]; then
+              echo "**pons's version files could not be read: nothing was deleted.**"
+              echo
+            fi
+            echo "Rule: keep the versions pons names, deploy labels, the newest ${KEEP_NEWEST}, labelled versions younger than ${MIN_AGE_DAYS} days, unlabelled younger than ${UNLABELLED_DAYS} days."
             echo
             echo '| repository | labels | fingerprint | image | decision | reason |'
             echo '|---|---|---|---|---|---|'

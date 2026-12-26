@@ -733,6 +733,10 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
     Oracle's status page. If a delete was refused, research V4 failed: record it in the proof.
   - `Set the variable PROD_COMPARTMENT_ID`: set it on the `registry-cleanup` environment
     (`docs/github-settings.md`).
+  - `pons's version files could not be read: this run deletes nothing` (a warning, the run passes): GitHub
+    could not reach `Okoyenta/pons`, or `scripts/pons-protected.py` refused a file (its line names which).
+    Nothing is lost; old images stay one more day. If it repeats, check pons's `environments/*/versions.yml`
+    on `main` with `scripts/pons-protected.py <pons checkout> main`, and tell pons's owner.
 - **Never** lower `KEEP_NEWEST` below 5 or the scheduled `MIN_AGE_DAYS` below 30, or drop a deploy label
   from `scripts/registry-cleanup.sh`: `scripts/tests/registry-cleanup.test.sh` fails, and an image in
   use could go (spec 015 FR-011, FR-014).
