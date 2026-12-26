@@ -42,6 +42,27 @@ out. Empty cells are still to be done.
 | 15 | Plan of a branch adding one app | 1 repository added, nothing else | |
 | 16 | Plan of a branch removing `pons-test` | blocked without `allow-destroy` | |
 
+## Run of 2026-12-26 (`scripts/registry-proof.sh`, owner-approved, from the owner's laptop)
+
+Both secrets were read with the owner's profile (no local `pons` profile; proof 10 covers who may read
+them). On Windows the script needed `tar --force-local` and `mkdir` without `-m 700`, in a local copy.
+
+The publisher's login succeeded, but every push was refused (`DENIED: ... not authorized`), so nothing
+was published and every case that needs a published version is **not proved** by this run: 1, 4, 7
+and 12 (and 2, 3, 5, 6, whose "refused" says nothing while all pushes are refused). Cause and fix:
+research V3 result; the push statement drops its operation exclusions (owner's decision, plan.md
+Complexity Tracking). Valid results of this run:
+
+| Case | Expected | Actual |
+|---|---|---|
+| 8 fetcher pushes, moves a label, deletes | refused | refused (3 of 3) |
+| 9 anonymous list and fetch | refused | refused (2 of 2) |
+| 11 credential types | auth token; auth token; API key | as expected |
+| 2 tenancy setting "create repository on first push" | false | **true** (research R4 said off by default; the publisher still lacks REPOSITORY_CREATE) |
+| V8 registry addresses seen from `prod-app` | recorded | 147.154.141.197, 147.154.178.110 |
+
+Rerun the whole script after the fixed policy is applied.
+
 ## Verify items (research.md)
 
 | # | Question | Result | Consequence |
