@@ -116,8 +116,8 @@ check "stop when STOPPED with a short suppression: no instance action" bash -c "
 
 setup STOPPED
 run_script stop
-check "nightly stop when STOPPED with no suppression: one created, exit 0" bash -c "[[ $rc == 0 ]]"
-check "nightly stop when STOPPED with no suppression: 89 days" suppressions_are "2027-03-09T22:00:00Z "
+check "stop when STOPPED with no suppression: one created, exit 0" bash -c "[[ $rc == 0 ]]"
+check "stop when STOPPED with no suppression: 89 days" suppressions_are "2027-03-09T22:00:00Z "
 
 setup STOPPED "sup-old 2027-03-01T00:00:00Z"
 run_script start
@@ -200,7 +200,8 @@ envs="$(grep -E '^\s*environment:' "$repo/.github/workflows/dev.yml" 2>/dev/null
 out="$envs"
 check "dev.yml uses only the dev-operator environment" bash -c "[[ '$envs' == 'dev-operator' ]]"
 check "dev.yml reads no repository secret outside its environment" bash -c "! grep -qE 'secrets\.(CLOUDFLARE|TF_|OCI_CI|BETTERUPTIME)' $repo/.github/workflows/dev.yml"
-check "dev.yml stops dev at 22:00 UTC" grep -qE "cron: *\"0 22 \* \* \*\"" "$repo/.github/workflows/dev.yml"
+# The owner runs dev non-stop (spec 010, session 2026-12-28): no scheduled stop.
+check "dev.yml has no schedule" bash -c "! grep -qE '^\s*schedule:' $repo/.github/workflows/dev.yml"
 
 # The workflows run these scripts directly: they must be committed executable (a Windows checkout
 # drops the bit; the first dev apply failed with "Permission denied", 2026-12-11).

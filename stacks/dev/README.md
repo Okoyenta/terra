@@ -23,8 +23,8 @@ everyday credential, like prod. Cost: 0 USD within the free allowance.
 
 ## Start and stop
 
-dev is **stopped by default**. Start and stop it with the `dev` workflow (Actions, `dev`, from
-`main`); it is stopped every night at 22:00 UTC. Whether it runs is never configuration: plans,
+dev runs non-stop since 2026-12-28. Start and stop it with the `dev` workflow (Actions, `dev`, from
+`main`); there is no nightly stop. Whether it runs is never configuration: plans,
 applies and the drift check never start or stop it. A deliberate stop suppresses the
 `dev-dev-down` alarm first. See `docs/runbook.md#dev-power`.
 

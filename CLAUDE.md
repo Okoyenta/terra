@@ -75,9 +75,9 @@ alarms, except create/delete/move, to suppress `dev-dev-down`; pons reads `pons-
 unchanged, VCN 10.30.0.0/16 with its own NAT, server `dev-dev` 1 core/6 GB/50 GB, tunnel with
 `ssh-dev`, `code.appliedintelligent.com` (T3 Code) and `vscode.appliedintelligent.com` (VS Code,
 code-server) behind Access, `dev-alerts`; `dev.yml` start/stop
-buttons and the 22:00 UTC stop through `scripts/dev-power.sh` with the `dev-operator` credential;
+buttons (no nightly stop since 2026-12-28: dev runs non-stop) through `scripts/dev-power.sh` with the `dev-operator` credential;
 `apply.yml` stops a newly created dev server after its first boot via `scripts/dev-first-boot.sh`;
-`drift.yml` plans dev). dev is **stopped by default** and its running state is never configuration
+`drift.yml` plans dev). dev's running state is never configuration
 (the server module never sets `state`). Cost 0 USD. Owner steps: the bootstrap and global applies,
 the `DEV_COMPARTMENT_ID` variable on the `dev-operator` environment, the dev apply, the proofs
 (`docs/proofs/0010-dev-server.md`). Linked pons work: the `dev` role serving T3 Code (3773) and

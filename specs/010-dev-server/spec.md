@@ -28,6 +28,14 @@ free allowance is confirmed. The 1 USD budget alert is expected to fire in month
   public site, no outside monitor) apply to `vscode.appliedintelligent.com`. pons's side:
   `docs/pons/dev-role.md`.
 
+### Session 2026-12-28
+
+- Q: Should dev keep stopping every night at 22:00 UTC? → A: No. The owner runs dev non-stop:
+  prod (2 cores, 12 GB), dev (1, 6) and a uat run (1, 6) fit the 4-core, 24 GB allowance exactly,
+  so dev running costs 0 USD. FR-010 and User Story 3 are withdrawn and the schedule removed. Given
+  up: the guard against billing if the allowance or the sizes change; the stop button stays. A dev
+  stopped by hand keeps its down alarm quiet for 89 days, and nothing renews that by itself.
+
 ### Session 2026-12-10
 
 - Q: At what time is dev stopped every night? → A: 22:00 UTC (FR-010).
@@ -107,7 +115,7 @@ try to read a prod and a uat secret; both are refused. Record the results in `do
 
 ---
 
-### User Story 3 - dev is stopped every night (Priority: P1)
+### User Story 3 - dev is stopped every night (Priority: P1) — withdrawn 2026-12-28 (dev runs non-stop)
 
 If the owner forgets to press stop, a scheduled run stops dev every night at a set time. A
 forgotten session never runs all month.
@@ -311,7 +319,7 @@ a test fails.
 - **FR-009**: A dev start/stop workflow MUST start or stop the dev server when the owner presses a
   button, and report the final state and, after a start, the hostnames to open. A button pressed on
   a server already in that state MUST succeed without change.
-- **FR-010**: The same workflow MUST stop the dev server every night at 22:00 UTC, succeeding without change when dev is already stopped.
+- **FR-010**: *Withdrawn 2026-12-28 (session 2026-12-28): dev runs non-stop; no scheduled stop.* Was: the same workflow MUST stop the dev server every night at 22:00 UTC, succeeding without change when dev is already stopped.
 - **FR-011**: The start/stop workflow MUST use only the `dev-operator` credential (spec 001 FR-014, amended by
   this feature: power actions on dev instances, reading dev alarms, and suppressing dev alarms),
   run only from `main`, and receive no other credential. Runs on dev (start, stop, nightly, apply)

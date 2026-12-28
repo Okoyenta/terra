@@ -15,7 +15,7 @@ is a linked change in both repositories.
 | Network | private IP in 10.30.1.0/24 only; no public IP; outbound internet through dev's NAT gateway; **no path to prod, MySQL or the AI PostgreSQL** |
 | SSH for pons | `ssh-dev.appliedintelligent.com` through Cloudflare Access with the `dev-ci` service token, read from the dev vault secret `pons-access-ci` (output `access_ci_secret_id`) by the cloud identity `pons-uat-dev`. Login key: `pons-ci-uat-dev`. See [credentials.md](credentials.md) |
 | Already installed | `cloudflared` as a service (cloud-init). **Do not manage, reconfigure or remove it**: it carries every route below |
-| Power | **stopped by default**. Started and stopped by the `dev` workflow; stopped every night at 22:00 UTC. pons must start dev before a run (`dev` workflow, start) and every service must come back by itself after a boot |
+| Power | **runs non-stop** since 2026-12-28 (no nightly stop); started and stopped only by the `dev` workflow's buttons. pons must check dev is running before a run, or start it (`dev` workflow, start) and every service must come back by itself after a boot |
 
 terra outputs for pons (`terraform -chdir=stacks/dev output`): `server_private_ips`, `inventory_tags`,
 `ssh_hostnames`, `code_hostname`, `vscode_hostname`, `tunnel_token_secret_ids` (ids only),
@@ -76,8 +76,8 @@ cannot open them. Each must listen on **127.0.0.1 only**: never `0.0.0.0`, never
   `dev-dev-memory` alarm fires at 90 % for 15 minutes.
 - **Disk 50 GB**, the free-tier size every server now has; it cannot grow without cost. Keep caches
   (`~/.npm`, `~/.cache`) trimmed.
-- **Nightly stop at 22:00 UTC**: a soft stop (ACPI shutdown). Unsaved editor buffers can be lost;
-  code-server keeps open files' state, but agents mid-run are killed.
+- **Stop button**: a soft stop (ACPI shutdown). Unsaved editor buffers can be lost; code-server keeps
+  open files' state, but agents mid-run are killed. There is no nightly stop since 2026-12-28.
 
 ## Checks for the role
 
