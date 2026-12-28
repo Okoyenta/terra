@@ -198,7 +198,7 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   `uat-alerts` topic (spec 005 FR-013). Check whether a uat run is going (the `uat` workflow); if
   none is, ignore it, the reaper will remove any leftover. Never act on prod for a uat alarm.
 - **dev**: `dev-dev-down` arrives on the low-priority `dev-alerts` topic (spec 010 FR-015). A stop
-  by the `dev` workflow or the 22:00 UTC run suppresses the alarm first, so this email means dev
+  by the `dev` workflow suppresses the alarm first, so this email means dev
   stopped or hung **without** the button: an OS crash, `poweroff` on the server, OCI maintenance, or
   a start whose server never reported. Read the instance state (compartment `ai/dev`); if it is
   stopped and you do not need it, press **stop** in the `dev` workflow to restore the suppression
@@ -922,22 +922,23 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
 
 ## dev-power
 
-How the dev server is started and stopped (spec 010). It is **stopped by default**.
+How the dev server is started and stopped (spec 010). Since 2026-12-28 it runs non-stop: nothing
+stops it but the stop button.
 
 - **Start**: Actions, `dev`, Run workflow from `main`, action `start`. The run ends with dev running
   and lists `https://vscode.appliedintelligent.com` (VS Code), `https://code.appliedintelligent.com`
   (T3 Code) and `ssh-dev.appliedintelligent.com`; all ask
   for the Cloudflare login.
-- **Stop**: the same with action `stop`, when you are done. Every night at 22:00 UTC a scheduled run
-  stops dev anyway; to keep working, press start again (there is no way to skip the nightly stop).
-  Unsaved work in an editor on the server can be lost at the nightly stop.
+- **Stop**: the same with action `stop`. There is no nightly stop (removed 2026-12-28, spec 010
+  session 2026-12-28): dev runs until someone presses stop.
 - **Credential**: the `dev-operator` key in the `dev-operator` environment (accepts `main` only). It
   can start and stop dev instances and manage dev alarms (never move them), nothing else (spec 001 FR-014 as amended).
   The environment also holds the variable `DEV_COMPARTMENT_ID`, the OCID of `ai/dev`
   (`terraform -chdir=stacks/dev output -raw compartment_id`, or bootstrap's `compartment_ids.dev`);
   it is not a secret.
 - **Quiet stops**: before stopping, the script suppresses the `dev-dev-down` alarm for 89 days (OCI
-  allows at most 90); the nightly run renews it while dev stays stopped. A start keeps it for 10 minutes after dev
+  allows at most 90). Nothing renews it while dev stays stopped: after 89 days stopped, press stop
+  once more, or the alarm may email that dev is down. A start keeps it for 10 minutes after dev
   runs, while the agent's first metrics arrive, then removes it. OCI allows one suppression per alarm
   and cannot change one, so a renewal is delete-then-create: a gap of seconds in which a stray down
   email is possible but unlikely. The alarm itself never changes, so
@@ -950,10 +951,8 @@ How the dev server is started and stopped (spec 010). It is **stopped by default
 
 ## dev-power-failed
 
-- **When**: a `dev` run failed (GitHub emails whoever pressed the button, or the last editor of the
-  22:00 UTC schedule), or `apply.yml`'s step "Stop the new dev server after its first boot" failed.
-- **Means**: dev may be in the wrong state: running when it should be stopped (the nightly stop
-  failed), or not running when you wanted it.
+- **When**: a `dev` run failed (GitHub emails whoever pressed the button), or `apply.yml`'s step "Stop the new dev server after its first boot" failed.
+- **Means**: dev may be in the wrong state: running when it should be stopped, or not running when you wanted it.
 - **Do**:
   1. Read the run's error. Exit 3, "no Arm capacity": OCI has no free A1 capacity right now; try
      start again later. Exit 2, "expected one dev-dev instance" or "one dev-dev-down alarm": the dev
@@ -964,9 +963,6 @@ How the dev server is started and stopped (spec 010). It is **stopped by default
      check the bootstrap rights for `dev-operator` with `scope-proof.yml`.
   4. After the first-boot step failed with "tunnel not healthy": the server was stopped anyway;
      follow `tunnel-down` after starting it.
-  5. If a nightly stop keeps failing, stop dev by button until it is fixed; the tenancy budget alert
-     is the backstop. GitHub disables scheduled workflows after 60 days without repository activity;
-     any push re-enables them.
 
 ## server-replace
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Start or stop the dev server (spec 010 FR-008 to FR-012, FR-016; contracts/dev-power.md). Used by
-# dev.yml (buttons and the 22:00 UTC stop) with the dev-operator credential, and by apply.yml after a
+# dev.yml (the start and stop buttons) with the dev-operator credential, and by apply.yml after a
 # dev apply creates the server (research R2).
 #
 #   usage: scripts/dev-power.sh start|stop
@@ -12,7 +12,8 @@
 #
 # A deliberate stop must not raise "down" (FR-016): before stopping, the script suppresses the
 # dev-dev-down alarm for 89 days (OCI allows at most 90 days from now); a stop on a stopped dev renews
-# it when under 30 days remain, so the nightly run keeps it alive. A start removes it once dev has
+# it when under 30 days remain (no run renews it by itself since the nightly stop was removed on
+# 2026-12-28: a dev left stopped past 89 days needs one more press of stop). A start removes it once dev has
 # run for a grace period (10 minutes), while the agent's first samples arrive. OCI allows one
 # alarm-wide suppression per alarm and cannot update one (found 2026-12-11), so a renewal deletes the
 # old one and creates the new one at once: a gap of seconds. The alarm itself is never changed, so

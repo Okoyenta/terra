@@ -1,13 +1,12 @@
 # The dev buttons (spec 010 US1, US3, US5; contracts/dev-power.md). The owner starts or stops the dev
-# server by hand from `main`, and a scheduled run stops it every night at 22:00 UTC (clarification
-# Q1). The run holds only the dev-operator credential: power actions on dev instances and the
+# server by hand from `main`. There is no nightly stop since 2026-12-28: the owner runs dev non-stop
+# (spec 010, session 2026-12-28). The run holds only the dev-operator credential: power actions on dev instances and the
 # suppression on dev's down alarm, nothing else (spec 001 FR-014 as amended by spec 010; FR-011). No
 # Terraform runs here: the running state is never configuration (constitution I, research R1).
-# A failed run fails visibly; GitHub notifies the actor, or the schedule's last editor (runbook
-# dev-power-failed).
+# A failed run fails visibly; GitHub notifies the actor (runbook dev-power-failed).
 name: dev
 
-run-name: dev ${{ inputs.action || 'stop (nightly)' }}
+run-name: dev ${{ inputs.action }}
 
 on:
   workflow_dispatch:
@@ -17,13 +16,11 @@ on:
         type: choice
         options: [start, stop]
         required: true
-  schedule:
-    - cron: "0 22 * * *" # 22:00 UTC every night: stop (spec 010 FR-010)
 
 permissions:
   contents: read
 
-# Shared with apply.yml for dev: start, stop, the nightly stop and dev applies never overlap.
+# Shared with apply.yml for dev: start, stop and dev applies never overlap.
 concurrency:
   group: tfstate-dev
   cancel-in-progress: false
@@ -36,7 +33,7 @@ jobs:
     # Accepts `main` only; holds the dev-operator key and the (non-secret) ai/dev compartment OCID.
     environment: dev-operator
     env:
-      ACTION: ${{ inputs.action || 'stop' }}
+      ACTION: ${{ inputs.action }}
       DEV_COMPARTMENT_ID: ${{ vars.DEV_COMPARTMENT_ID }}
       OCI_CLI_PROFILE: CI
       # The CLI warns on every call that the key file carries no OCI_API_KEY label; noise only.
@@ -86,7 +83,7 @@ jobs:
               echo "- VS Code: https://vscode.appliedintelligent.com (Cloudflare login)"
               echo "- T3 Code: https://code.appliedintelligent.com (Cloudflare login)"
               echo "- SSH: ssh-dev.appliedintelligent.com (cloudflared access ssh)"
-              echo "- dev stops by itself at 22:00 UTC; press stop when done."
+              echo "- dev runs until someone presses stop."
             fi
             if [[ "${{ steps.power.outcome }}" == failure ]]; then
               echo
