@@ -15,6 +15,10 @@ terra change per site: terra does the routing once per domain, and pons decides 
 - One registry repository for site images rebuilt for arm64 by fabrica (for example `fabrica/sites`),
   readable by the existing fetch-only login, so pons can run them by digest.
 - Adding a domain is one entry and one reviewed pull request.
+- Static sites published to Cloudflare Pages (pons brief 9, `on: pages`): each needs a Pages project and
+  its custom domain, whose record wins over the wildcard. Either terra makes them from a list, or terra
+  gives pons's sites workflow a token limited to Pages that makes them per site (a constitution
+  amendment here and in pons). Open; decided with pons brief 9.
 
 **In scope:** everything above; a runbook entry for adding a domain; a proof that an unused name on each
 domain reaches Caddy and that the existing names are unchanged.
