@@ -1,7 +1,7 @@
 # Brief 17: The dev server runs fabrica's checks (contract change)
 
 ## Goal
-Let pons put a CI runner for fabrica on the dev server (pons brief 9), so fabrica can be private without
+Let pons put a CI runner for fabrica on the dev server (pons brief 10), so fabrica can be private without
 paying for CI, and write down the rules that keep every credential that can push or publish off dev.
 
 ## What
@@ -16,9 +16,9 @@ paying for CI, and write down the rules that keep every credential that can push
   port is added.
 
 **In scope:** the contract changes above.
-**Out of scope:** installing the runner (pons brief 9); fabrica's workflows (fabrica); making fabrica
+**Out of scope:** installing the runner (pons brief 10); fabrica's workflows (fabrica); making fabrica
 private (the owner); a runner for pons or terra, which are public and must never get one.
-**Needed by:** pons brief 9.
+**Needed by:** pons brief 10.
 **Open questions:**
 - How the runner is registered: by the owner by hand once, or from a registration token in a new
   `pons-*` secret in the dev vault. A vault secret means a new secret here and a way to renew it; by hand
