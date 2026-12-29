@@ -15,10 +15,10 @@ terra change per site: terra does the routing once per domain, and pons decides 
 - One registry repository for site images rebuilt for arm64 by fabrica (for example `fabrica/sites`),
   readable by the existing fetch-only login, so pons can run them by digest.
 - Adding a domain is one entry and one reviewed pull request.
-- Static sites published to Cloudflare Pages (pons brief 9, `on: pages`): each needs a Pages project and
-  its custom domain, whose record wins over the wildcard. Either terra makes them from a list, or terra
-  gives pons's sites workflow a token limited to Pages that makes them per site (a constitution
-  amendment here and in pons). Open; decided with pons brief 9.
+- A token limited to Cloudflare Pages on our account, stored for fabrica's sites workflow only, which
+  creates a Pages project and its custom domain the first time a static site appears (pons brief 9,
+  `on: pages`). The custom domain's record wins over the wildcard. This hands Pages projects for hosted
+  sites to that workflow: a constitution amendment here and in pons, decided by the owner on 29 Dec 2026.
 
 **In scope:** everything above; a runbook entry for adding a domain; a proof that an unused name on each
 domain reaches Caddy and that the existing names are unchanged.
@@ -26,16 +26,19 @@ domain reaches Caddy and that the existing names are unchanged.
 (pons brief 9, in Caddy); sites only the team may open, which still need an Access app each; mail
 records.
 **Needed by:** pons brief 9.
-**Open questions:**
-- **Adding the zone.** Whether terra creates each new domain's Cloudflare zone, or the owner adds it by
-  hand and terra adopts it, as `appliedintelligent.com` was.
+**Decided (the owner, 29 Dec 2026), for the spec to confirm:**
+- **Adding the zone.** The owner adds each new domain to Cloudflare by hand; terra adopts it, as
+  `appliedintelligent.com` was, and gives it the wildcard and the apex in one entry.
+- **Exposure.** The wildcard on `appliedintelligent.com` is accepted: unknown names get Caddy's
+  not-found page, and existing names keep their own records and Access apps.
+- **Monitors.** Hosted sites get no outside monitors; the free plan's 10 stay for product APIs. pons
+  alerts on their health inside.
+- **Team-only sites** come later, with an Access app each from terra.
+
+**Still open:**
 - **Certificates.** Cloudflare's free certificate covers a domain and one level of subdomain
   (`*.<domain>`), not deeper names such as `a.b.<domain>`. Sites stay one level deep, or the deeper
   names cost money.
-- **Exposure.** Every unused name on the domain now reaches `app`'s Caddy, which answers not-found for
-  names it does not know. Whether that is acceptable for `appliedintelligent.com`, or sites there should
-  use a separate domain.
-- **Monitors.** Whether hosted sites get outside monitors; the free plan has 10 (brief 16 counts them).
 
 ## Why
 The owner will add more domains to Cloudflare and host sites that are not fabrica products. A terra
