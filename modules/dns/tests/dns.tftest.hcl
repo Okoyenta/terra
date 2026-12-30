@@ -184,3 +184,63 @@ run "rejects_unknown_owning_stack" {
 
   expect_failures = [var.records_owned_elsewhere]
 }
+
+# Spec 017 FR-006, research R5: a domain's wildcard is accepted like any other prod name, only as a
+# tunnel CNAME and only when listed.
+run "tunnel_wildcard_at_owned_name_passes" {
+  command = plan
+
+  variables {
+    records_owned_elsewhere = { "*.example.com" = "prod" }
+    live_record_keys = [
+      "A example.com 192.0.2.1",
+      "MX example.com mx.example.net",
+      "CNAME *.example.com 0b4c3c1e-7a1d-4c3e-9f55-2f1f9c1d2e3f.cfargotunnel.com",
+    ]
+  }
+}
+
+run "wildcard_to_another_target_fails" {
+  command = plan
+
+  variables {
+    records_owned_elsewhere = { "*.example.com" = "prod" }
+    live_record_keys = [
+      "A example.com 192.0.2.1",
+      "MX example.com mx.example.net",
+      "CNAME *.example.com attacker.example.net",
+    ]
+  }
+
+  expect_failures = [output.record_ids]
+}
+
+run "unlisted_wildcard_fails" {
+  command = plan
+
+  variables {
+    live_record_keys = [
+      "A example.com 192.0.2.1",
+      "MX example.com mx.example.net",
+      "CNAME *.example.com 0b4c3c1e-7a1d-4c3e-9f55-2f1f9c1d2e3f.cfargotunnel.com",
+    ]
+  }
+
+  expect_failures = [output.record_ids]
+}
+
+# An owned wildcard accepts the wildcard record itself, not every name under it.
+run "owned_wildcard_does_not_cover_other_names" {
+  command = plan
+
+  variables {
+    records_owned_elsewhere = { "*.example.com" = "prod" }
+    live_record_keys = [
+      "A example.com 192.0.2.1",
+      "MX example.com mx.example.net",
+      "CNAME stray.example.com 0b4c3c1e-7a1d-4c3e-9f55-2f1f9c1d2e3f.cfargotunnel.com",
+    ]
+  }
+
+  expect_failures = [output.record_ids]
+}

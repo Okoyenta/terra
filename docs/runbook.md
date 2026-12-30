@@ -376,8 +376,8 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
 ## product-add
 
 - **Add a product**: one entry in `stacks/products.yaml`, `<p>: {}` (spec 016). Name: 2–30 lower-case
-  letters, digits and single hyphens, starting with a letter, not ending in `-api` or `-staging`, and
-  none of its four names already in the zone (both plans check). The PR plans global and prod:
+  letters, digits and single hyphens, starting with a letter, not ending in `-api` or `-staging`, not
+  starting with `site-`, and none of its four names already in the zone (both plans check). The PR plans global and prod:
   - global: 6 to add (projects `<p>` and `<p>-staging`, their domains, their CNAMEs);
   - prod: 3 to add (the `<p>-api` and `<p>-api-staging` records, the paused `<p>-api` monitor) and the
     `app` tunnel's configuration in place.

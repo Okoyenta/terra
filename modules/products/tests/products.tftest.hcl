@@ -210,3 +210,23 @@ run "rejects_a_list" {
   }
   expect_failures = [var.products]
 }
+
+# Spec 017 FR-019: names starting with site- are kept for hosted static sites' projects.
+run "rejects_site_prefix" {
+  command = plan
+  variables {
+    products = { "site-blog" = {} }
+  }
+  expect_failures = [var.products]
+}
+
+run "allows_names_that_only_resemble_the_prefix" {
+  command = plan
+  variables {
+    products = { sites = {}, siteblog = {} }
+  }
+  assert {
+    condition     = length(output.labels) == 8
+    error_message = "Only the exact prefix site- is refused."
+  }
+}

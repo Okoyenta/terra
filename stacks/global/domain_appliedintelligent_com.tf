@@ -4,18 +4,10 @@
 # spec 004: the apex is now prod's route to the app tunnel. On 2026-12-14 the owner confirmed that admin,
 # auth, dash, lab, www (old servers) and the main and stage delegations (old AWS zones) are unused, and
 # they were removed too. `customer` still answers and stays. Since spec 014, prod reuses `auth` (and
-# adds `auth-admin`) for the shared login service, on the app tunnel.
+# adds `auth-admin`) for the shared login service, on the app tunnel. The zone id is in
+# stacks/domains.yaml and the settings, the same for every domain, in domains.tf (spec 017).
 locals {
   domain_appliedintelligent_com = {
-    zone_id   = "03ae8100378edd2e7c4174de49984350"
-    zone_type = "full"
-    # Switched on in the secure-transport change (spec 002 US3); adopted as off / 1.0.
-    settings = {
-      always_use_https = "on"
-      min_tls_version  = "1.2"
-    }
-    # Registered at Spaceship, not Cloudflare Registrar: not verified here (plan.md exception E3).
-    registration = null
     # Tunnel hostnames owned by the prod stack (spec 004 R6, FR-014). global's guard accepts only a
     # CNAME to <uuid>.cfargotunnel.com at these names; any other record there still fails.
     records_owned_elsewhere = {

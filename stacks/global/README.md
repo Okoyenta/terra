@@ -43,25 +43,26 @@ through `terraform_remote_state`; it reads no other stack.
 
 ## Adopting a new domain
 
-1. Run `scripts/cloudflare-inventory.sh` with a read-only token; save the output under
-   `docs/proofs/`.
-2. If the zone is new to the account, add it to `stacks/domains.yaml` and apply bootstrap
-   first, so the everyday token can write it.
-3. Write `domain_<name_with_underscores>.tf` from the inventory, exactly as live (copy
-   `domain_appliedintelligent_com.tf`). Add it to `local.domains` in `domains.tf`. Set
-   `registration`, or add the domain to `registration_exceptions` with a row in plan.md Complexity
-   Tracking.
-4. `imports.tf` picks the new zone, records and settings up by itself. The PR plan must read
-   `<1 + records + 2> to import, 0 to add, 0 to change, 0 to destroy`.
-5. Change settings (HTTPS, TLS) in a separate, later PR.
+A domain is one entry in [`stacks/domains.yaml`](../domains.yaml), read by bootstrap, this stack and prod
+(spec 017). Its header lists the attributes.
+
+1. Prepare the pull request first: from the moment the owner adds the zone at Cloudflare, every global plan
+   fails until its entry is merged.
+2. Add the domain at Cloudflare and take its zone id. If it already holds records, list them with
+   `scripts/cloudflare-inventory.sh` (read-only token) and put them in the entry, exactly as live.
+3. Apply bootstrap first, so the everyday token can write the zone, then global, then prod.
+4. `imports.tf` picks the zone, records and settings up by itself. The global plan must read
+   `<1 + records + 2> to import, 0 to add, 0 to destroy`; it may change the two settings to always HTTPS and
+   TLS 1.2, the same for every domain.
+5. Deleting an entry fails the plan, because zones cannot be destroyed from code: set `retired: true`.
 
 ## Recording an exception
 
 - **A live record that cannot stay in code**: add its key `"<type> <name> <content>"` to
-  `unmanaged_record_exceptions` in that domain's `domain_*.tf` locals, with a row in plan.md Complexity
+  `unmanaged_record_exceptions` in that domain's `domain_*.tf` locals (listed in `local.domain_details`), with a row in plan.md Complexity
   Tracking.
-- **A registration that cannot be read**: add the domain to `registration_exceptions`, with a row
-  in Complexity Tracking.
+- **A registration that cannot be read**: leave `registration` out of the domain's entry; it is then in
+  `registration_exceptions`, unchecked.
 
 ## Outputs for other stacks
 
@@ -101,6 +102,7 @@ addresses and `*.pages.dev` names.
 | dns | ../../modules/dns | n/a |
 | domains | ../../modules/domains | n/a |
 | products | ../../modules/products | n/a |
+| site\_domains | ../../modules/site-domains | n/a |
 | uat\_access | ../../modules/access | n/a |
 | uat\_alerts | ../../modules/alert-topic | n/a |
 | uat\_tunnel | ../../modules/tunnel | n/a |
@@ -125,6 +127,7 @@ addresses and `*.pages.dev` names.
 | cloudflare\_read\_token | Read-only global-plan token, used only to read registration settings (spec 002 research.md R6). | `string` | n/a | yes |
 | region | Home region identifier, for example eu-frankfurt-1. | `string` | n/a | yes |
 | tenancy\_ocid | OCID of the tenancy (the root compartment); the budget covers all of it. | `string` | n/a | yes |
+| domains\_file | Path, relative to this stack, of the domains list shared with bootstrap and prod (spec 017 research R1). Leave the default; tests set fixtures. | `string` | `"../domains.yaml"` | no |
 | oci\_profile | Profile in ~/.oci/config used to authenticate; CI writes the CI profile. | `string` | `"DEFAULT"` | no |
 | products\_file | Path, relative to this stack, of the products list shared with prod (spec 016 research R1). Leave the default; tests set fixtures. | `string` | `"../products.yaml"` | no |
 | r2\_usage\_alert\_gb | Total R2 storage, in GB, above which the weekly drift run fails and opens an issue (spec 008 FR-016, research R4). The free tier is 10 GB. | `number` | `8` | no |

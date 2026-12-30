@@ -70,6 +70,17 @@ variable "r2_usage_alert_gb" {
 }
 
 # Tests point it at fixtures (spec 016 research R11); CI never sets it.
+variable "domains_file" {
+  type        = string
+  description = "Path, relative to this stack, of the domains list shared with bootstrap and prod (spec 017 research R1). Leave the default; tests set fixtures."
+  default     = "../domains.yaml"
+
+  validation {
+    condition     = endswith(var.domains_file, ".yaml")
+    error_message = "domains_file must be a .yaml file."
+  }
+}
+
 variable "products_file" {
   type        = string
   description = "Path, relative to this stack, of the products list shared with prod (spec 016 research R1). Leave the default; tests set fixtures."
