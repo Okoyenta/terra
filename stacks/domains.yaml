@@ -22,3 +22,6 @@
 # stacks/prod/servers.tf, so apex stays off here.
 appliedintelligent.com:
   zone_id: 03ae8100378edd2e7c4174de49984350
+# TRIAL ONLY, never merged: a made-up domain (spec 017 SC-004).
+second.example:
+  zone_id: fedcba9876543210fedcba9876543210
