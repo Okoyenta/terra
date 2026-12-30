@@ -93,6 +93,7 @@ mock_provider "betteruptime" {
 }
 
 variables {
+  domains_file          = "tests/fixtures/domains-one.yaml"
   tenancy_ocid          = "ocid1.tenancy.oc1..mock"
   region                = "eu-frankfurt-1"
   cloudflare_account_id = "0123456789abcdef0123456789abcdef"

@@ -65,6 +65,7 @@ mock_provider "random" {
 mock_provider "http" {}
 
 variables {
+  domains_file          = "tests/fixtures/domains-one.yaml"
   tenancy_ocid          = "ocid1.tenancy.oc1..mock"
   region                = "eu-frankfurt-1"
   alert_email           = "owner@example.com"
