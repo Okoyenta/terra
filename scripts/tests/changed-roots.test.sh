@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# changed-roots.sh plans every root that reads the shared products list when it changes (spec 016
-# research R2), and plan.yml's global guard covers the Pages projects and their domains (research
+# changed-roots.sh plans every root that reads a shared list (stacks/products.yaml, spec 016 research
+# R2; stacks/domains.yaml, spec 017 research R1) when that list changes, and plan.yml's global guard covers the Pages projects and their domains (research
 # R6). The script runs on a throwaway git repository with stub roots.
 #   usage: bash scripts/tests/changed-roots.test.sh
 set -euo pipefail
@@ -17,12 +17,17 @@ git init -q
 git config user.email test@example.invalid
 git config user.name test
 git config core.autocrlf false
-mkdir -p scripts stacks/global stacks/prod stacks/dev
+mkdir -p scripts bootstrap stacks/global stacks/prod stacks/dev
 cp "$script" scripts/changed-roots.sh
 # Two roots read the list, one does not; a comment naming the file must not count.
 echo 'locals { p = yamldecode(file("${path.module}/../products.yaml")) }' > stacks/global/products.tf
 echo 'locals { p = yamldecode(file("${path.module}/../products.yaml")) }' > stacks/prod/products.tf
-echo '# not products.yaml' > stacks/dev/main.tf
+printf '# not products.yaml\n# not domains.yaml\n' > stacks/dev/main.tf
+# bootstrap and prod read the domains list; global reads only the products list here, so each list must
+# select its own readers.
+echo 'variable "domains_file" { default = "../stacks/domains.yaml" }' > bootstrap/variables.tf
+echo 'variable "domains_file" { default = "../domains.yaml" }' > stacks/prod/variables.tf
+echo 'a.example: {}' > stacks/domains.yaml
 echo 'lumen: {}' > stacks/products.yaml
 git add -A && git commit -qm base
 
@@ -38,6 +43,10 @@ expect() {
 printf 'lumen: {}\ndemo: {}\n' > stacks/products.yaml
 git commit -qam "add a product"
 expect "products list change" '["global", "prod"]'
+
+printf 'a.example: {}\nb.example: {}\n' > stacks/domains.yaml
+git commit -qam "add a domain"
+expect "domains list change" '["bootstrap", "prod"]'
 
 echo '# change' >> stacks/dev/main.tf
 git commit -qam "dev only"

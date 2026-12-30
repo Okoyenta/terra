@@ -39,13 +39,14 @@ variable "cloudflare_account_id" {
   }
 }
 
-variable "everyday_zone_ids" {
-  type        = list(string)
-  description = "Cloudflare zone ids the everyday token may manage (DNS, zone settings)."
+variable "domains_file" {
+  type        = string
+  description = "The domains list, relative to this root (spec 017 research R1): the everyday token manages its zones (DNS, zone settings). Tests point it at a fixture; CI never sets it."
+  default     = "../stacks/domains.yaml"
 
   validation {
-    condition     = length(var.everyday_zone_ids) > 0 && alltrue([for z in var.everyday_zone_ids : can(regex("^[0-9a-f]{32}$", z))])
-    error_message = "everyday_zone_ids must list at least one 32-character hex zone id."
+    condition     = endswith(var.domains_file, ".yaml")
+    error_message = "domains_file must be a .yaml file."
   }
 }
 
@@ -70,7 +71,7 @@ variable "everyday_account_permissions" {
 
 variable "everyday_zone_permissions" {
   type        = list(string)
-  description = "Zone-level permission groups for the everyday token, applied to everyday_zone_ids."
+  description = "Zone-level permission groups for the everyday token, applied to every zone in the domains list."
   default = [
     "DNS Write",
     "Zone Settings Write",

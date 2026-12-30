@@ -12,9 +12,6 @@ oci_profile = "DEFAULT"
 # Cloudflare account that owns every issued token.
 cloudflare_account_id = "0123456789abcdef0123456789abcdef"
 
-# Zones the everyday token may manage.
-everyday_zone_ids = ["0123456789abcdef0123456789abcdef"]
-
 # Who receives bootstrap's alarms.
 alert_email = "owner@example.com"
 

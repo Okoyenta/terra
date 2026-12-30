@@ -140,6 +140,7 @@ the state as above.
 | identity | ../modules/ci-identity | n/a |
 | mysql\_identity | ../modules/mysql-identity | n/a |
 | server\_identity | ../modules/server-identity | n/a |
+| site\_domains | ../modules/site-domains | n/a |
 | state\_store | ../modules/state-store | n/a |
 | storage\_service\_identity | ../modules/storage-service-identity | n/a |
 | vault | ../modules/vault | n/a |
@@ -156,14 +157,14 @@ the state as above.
 | ---- | ----------- | ---- | ------- | :------: |
 | alert\_email | Address that receives bootstrap's alarms (confirm the subscription from the email). | `string` | n/a | yes |
 | cloudflare\_account\_id | Cloudflare account id that owns the issued tokens. | `string` | n/a | yes |
-| everyday\_zone\_ids | Cloudflare zone ids the everyday token may manage (DNS, zone settings). | `list(string)` | n/a | yes |
 | region | Home region identifier, for example eu-frankfurt-1. Chosen once, before the first run; it cannot change. | `string` | n/a | yes |
 | tenancy\_ocid | OCID of the tenancy (the root compartment). | `string` | n/a | yes |
 | alert\_mail\_credentials | Labels of the alert mail credentials, one or two; the last is delivered to pons. CI passes the repository variable ALERT\_MAIL\_CREDENTIALS (docs/runbook.md#alert-mail-rotate). Never reuse a label. | `list(string)` | <pre>[<br/>  "1"<br/>]</pre> | no |
 | alert\_mail\_sender | The one address alert mail is sent from. Equal to alert\_mail\_sender in stacks/global/alert-mail.tf, which creates it (scripts/tests/alert-mail.test.sh compares them). | `string` | `"monitoring@alerts.appliedintelligent.com"` | no |
 | cloudflare\_permission\_group\_ids | Optional map of Cloudflare permission group name to id. Leave null (normal use) to look ids up by name. | `map(string)` | `null` | no |
+| domains\_file | The domains list, relative to this root (spec 017 research R1): the everyday token manages its zones (DNS, zone settings). Tests point it at a fixture; CI never sets it. | `string` | `"../stacks/domains.yaml"` | no |
 | everyday\_account\_permissions | Account-level permission groups for the everyday token; extended by PR as each brief needs more. | `list(string)` | <pre>[<br/>  "Cloudflare Tunnel Write",<br/>  "Access: Apps and Policies Write",<br/>  "Access: Service Tokens Write",<br/>  "Workers R2 Storage Write",<br/>  "Pages Write",<br/>  "Notifications Write"<br/>]</pre> | no |
-| everyday\_zone\_permissions | Zone-level permission groups for the everyday token, applied to everyday\_zone\_ids. | `list(string)` | <pre>[<br/>  "DNS Write",<br/>  "Zone Settings Write",<br/>  "Zone Write"<br/>]</pre> | no |
+| everyday\_zone\_permissions | Zone-level permission groups for the everyday token, applied to every zone in the domains list. | `list(string)` | <pre>[<br/>  "DNS Write",<br/>  "Zone Settings Write",<br/>  "Zone Write"<br/>]</pre> | no |
 | global\_plan\_account\_permissions | Account-level permission groups for the read-only global-plan token (spec 002 FR-020). Read groups only. The prod groups let every everyday plan refresh tunnels, Access and notifications; none reveals a tunnel credential (spec 004 R4, R13). | `list(string)` | <pre>[<br/>  "Registrar Domains Read",<br/>  "Cloudflare Tunnel Read",<br/>  "Access: Apps and Policies Read",<br/>  "Access: Service Tokens Read",<br/>  "Notifications Read",<br/>  "Workers R2 Storage Read",<br/>  "Pages Read"<br/>]</pre> | no |
 | global\_plan\_zone\_permissions | Zone-level permission groups for the read-only global-plan token, applied to every zone in the account. | `list(string)` | <pre>[<br/>  "Zone Read",<br/>  "DNS Read",<br/>  "Zone Settings Read"<br/>]</pre> | no |
 | oci\_profile | Profile in ~/.oci/config used to authenticate: the owner's profile on the first run, the CI profile afterwards. | `string` | `"DEFAULT"` | no |
