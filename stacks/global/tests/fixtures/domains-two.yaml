@@ -1,0 +1,13 @@
+# The real domain plus a made-up one with its apex routed and one record to adopt (spec 017 SC-004).
+appliedintelligent.com:
+  zone_id: 03ae8100378edd2e7c4174de49984350
+second.example:
+  zone_id: fedcba9876543210fedcba9876543210
+  apex: true
+  records:
+    txt-check:
+      id: 0a1b2c3d4e5f60718293a4b5c6d7e8f9
+      name: second.example
+      type: TXT
+      content: '"hello"'
+      ttl: 1

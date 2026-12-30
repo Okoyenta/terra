@@ -199,8 +199,9 @@ run "product_api_names_are_prod_s" {
     condition = local.zone_owned_elsewhere["appliedintelligent.com"] == merge(local.domain_appliedintelligent_com.records_owned_elsewhere, {
       "lumen-api.appliedintelligent.com"         = "prod"
       "lumen-api-staging.appliedintelligent.com" = "prod"
+      "*.appliedintelligent.com"                 = "prod"
     })
-    error_message = "global accepts exactly lumen-api and lumen-api-staging as prod's, besides the fixed list (spec 016 FR-005)."
+    error_message = "global accepts exactly lumen-api, lumen-api-staging (spec 016 FR-005) and the wildcard (spec 017 FR-006) as prod's, besides the fixed list."
   }
 }
 
@@ -262,8 +263,9 @@ run "web_apps_two_products" {
     condition = setsubtract(keys(local.zone_owned_elsewhere["appliedintelligent.com"]), keys(local.domain_appliedintelligent_com.records_owned_elsewhere)) == toset([
       "lumen-api.appliedintelligent.com", "lumen-api-staging.appliedintelligent.com",
       "demo-api.appliedintelligent.com", "demo-api-staging.appliedintelligent.com",
+      "*.appliedintelligent.com",
     ])
-    error_message = "A second entry adds exactly its two API names as prod's."
+    error_message = "A second entry adds exactly its two API names as prod's, beside the domain's wildcard."
   }
 }
 

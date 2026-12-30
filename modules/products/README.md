@@ -13,7 +13,8 @@ research R1, R3). Per product `<p>` under `zone_name`:
 
 `products` is typed `any` and its attribute names are validated, because an object type with
 optional attributes would silently drop a misspelt one. Names: 2–30 lower-case letters, digits and
-single hyphens, starting with a letter, not ending in `-api` or `-staging`.
+single hyphens, starting with a letter, not ending in `-api` or `-staging`, not starting with `site-`
+(kept for hosted static sites, spec 017).
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements

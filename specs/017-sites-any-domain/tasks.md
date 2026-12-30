@@ -67,7 +67,7 @@ research R1, R2).
 
 **Checkpoint**: `scripts/run-tests.sh`, every `scripts/tests/*.test.sh` and `pre-commit run --all-files` pass.
 
-- [ ] T012 Open PR 1 "Take the everyday Cloudflare token's zones from one domains list (no spend)" for `bootstrap/`, and read its plan: **no resource changes** (V1). A change to the `everyday` token stops the work: the list and the secret differ.
+- [X] T012 Open PR 1 "Take the everyday Cloudflare token's zones from one domains list (no spend)" for `bootstrap/`, and read its plan: **no resource changes** (V1). A change to the `everyday` token stops the work: the list and the secret differ.
 - [ ] T013 **(owner)** Merge PR 1, apply bootstrap if the plan asks for it, then delete the secret `TF_VAR_EVERYDAY_ZONE_IDS` from the environments listed in `docs/github-settings.md`.
 
 ---
@@ -82,19 +82,19 @@ objects; with the real list, global's plan is empty.
 
 ### Tests for User Story 3
 
-- [ ] T014 [US3] In `stacks/global/tests/global.tftest.hcl`, with a new fixture `stacks/global/tests/fixtures/domains-two.yaml` (the second domain has `apex: true` and one record), add runs:
+- [X] T014 [US3] In `stacks/global/tests/global.tftest.hcl`, with a new fixture `stacks/global/tests/fixtures/domains-two.yaml` (the second domain has `apex: true` and one record), add runs:
   1. Real list: `*.appliedintelligent.com` is accepted as prod's; every record, setting and accepted name from before is unchanged.
   2. Fixture: `module.dns` has both zones, the second with always HTTPS on, TLS 1.2 and its one record; its wildcard and apex are accepted as prod's.
   3. Fixture: a domain with no `registration` is a registration exception (`data-model.md` Domain entry.registration).
   4. The import maps hold the second domain's zone, 2 settings and 1 record.
-- [ ] T015 [P] [US3] In `modules/dns/tests/` add runs proving the unchanged guard: a live `CNAME *.<zone>` to a tunnel passes when listed in `records_owned_elsewhere`; one to any other target fails; an unlisted wildcard fails.
-- [ ] T016 [P] [US3] In `modules/products/tests/products.tftest.hcl`, add `rejects_site_prefix` (`site-blog`) and a run showing `sites` and `siteblog` are accepted.
+- [X] T015 [P] [US3] In `modules/dns/tests/` add runs proving the unchanged guard: a live `CNAME *.<zone>` to a tunnel passes when listed in `records_owned_elsewhere`; one to any other target fails; an unlisted wildcard fails.
+- [X] T016 [P] [US3] In `modules/products/tests/products.tftest.hcl`, add `rejects_site_prefix` (`site-blog`) and a run showing `sites` and `siteblog` are accepted.
 
 ### Implementation for User Story 3
 
-- [ ] T017 [US3] In `stacks/global/variables.tf` add `domains_file` (default `"../domains.yaml"`). In `stacks/global/domains.tf` call `module "site_domains"` and build `local.domains` from it, merged with the detail in `domain_appliedintelligent_com.tf`; take that file's `zone_id` from the list; fix the settings at always HTTPS and TLS 1.2; derive `registration_exceptions` from entries without `registration`; add `accepted_names` to `zone_owned_elsewhere` as prod's. Update `imports.tf` only if the shape requires it. No resource address may change. T014 and T015 pass.
-- [ ] T018 [P] [US3] In `modules/products/variables.tf`, refuse names starting with `site-` and say why in the message; update its README and the naming rule in `stacks/products.yaml`'s header. T016 passes.
-- [ ] T019 [US3] Regenerate `stacks/global/README.md`.
+- [X] T017 [US3] In `stacks/global/variables.tf` add `domains_file` (default `"../domains.yaml"`). In `stacks/global/domains.tf` call `module "site_domains"` and build `local.domains` from it, merged with the detail in `domain_appliedintelligent_com.tf`; take that file's `zone_id` from the list; fix the settings at always HTTPS and TLS 1.2; derive `registration_exceptions` from entries without `registration`; add `accepted_names` to `zone_owned_elsewhere` as prod's. Update `imports.tf` only if the shape requires it. No resource address may change. T014 and T015 pass.
+- [X] T018 [P] [US3] In `modules/products/variables.tf`, refuse names starting with `site-` and say why in the message; update its README and the naming rule in `stacks/products.yaml`'s header. T016 passes.
+- [X] T019 [US3] Regenerate `stacks/global/README.md`.
 
 **Checkpoint**: all suites pass.
 

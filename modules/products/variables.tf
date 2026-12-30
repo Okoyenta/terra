@@ -12,9 +12,9 @@ variable "products" {
   validation {
     condition = try(alltrue([
       for p in keys(var.products) :
-      can(regex("^[a-z][a-z0-9]*(-[a-z0-9]+)*$", p)) && length(p) >= 2 && length(p) <= 30 && !endswith(p, "-api") && !endswith(p, "-staging")
+      can(regex("^[a-z][a-z0-9]*(-[a-z0-9]+)*$", p)) && length(p) >= 2 && length(p) <= 30 && !endswith(p, "-api") && !endswith(p, "-staging") && !startswith(p, "site-")
     ]), false)
-    error_message = "Each product name must be 2-30 lower-case letters, digits and single hyphens, start with a letter, and not end in -api or -staging (spec 016 research R3); check: ${try(join(", ", [for p in keys(var.products) : p if !(can(regex("^[a-z][a-z0-9]*(-[a-z0-9]+)*$", p)) && length(p) >= 2 && length(p) <= 30 && !endswith(p, "-api") && !endswith(p, "-staging"))]), "the list")}."
+    error_message = "Each product name must be 2-30 lower-case letters, digits and single hyphens, start with a letter, not end in -api or -staging (spec 016 research R3), and not start with site-, kept for hosted static sites (spec 017); check: ${try(join(", ", [for p in keys(var.products) : p if !(can(regex("^[a-z][a-z0-9]*(-[a-z0-9]+)*$", p)) && length(p) >= 2 && length(p) <= 30 && !endswith(p, "-api") && !endswith(p, "-staging") && !startswith(p, "site-"))]), "the list")}."
   }
 
   validation {

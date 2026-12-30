@@ -22,6 +22,8 @@
 # records carry the marker managed_by=terra env=prod stack=global role=web-app as a comment, and the
 # API monitor's name carries prod's marker.
 #
+# Names may not start with site-: those are kept for hosted static sites (spec 017 FR-019).
+#
 # Removing or renaming an entry deletes its web app projects: the PR needs the allow-destroy label.
 
 lumen: {}
