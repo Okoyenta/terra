@@ -1,0 +1,4 @@
+# Our first domain alone. The tests use this instead of ../domains.yaml, so that adding a real domain
+# never needs a test change (spec 017 SC-004, found by the trial in #122).
+appliedintelligent.com:
+  zone_id: 03ae8100378edd2e7c4174de49984350
