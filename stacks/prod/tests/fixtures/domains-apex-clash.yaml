@@ -1,0 +1,4 @@
+# The apex is already an exact route of app (servers.tf), so routing it here again must fail.
+appliedintelligent.com:
+  zone_id: 03ae8100378edd2e7c4174de49984350
+  apex: true

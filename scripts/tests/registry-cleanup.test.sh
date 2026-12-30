@@ -104,6 +104,12 @@ code=$?
 set -e
 [[ "$code" == 2 && ! -s "$work/log" ]] || fail "no --protected list: the run must not start (exit $code)"
 
+# --- Site images are held (spec 017 FR-012, research R8) ------------------------------------------
+# 8 fabrica/sites images, all 61 days old, more than the newest 5; 6 pons-test images follow the rule.
+run sites.json
+expect "fabrica/sites is never cleaned; other repositories are" 0 "p1 "
+[[ "$(grep -c 'fabrica/sites.*keep.*held' <<<"$out")" == 8 ]] || fail "sites: all 8 images must be kept as held"
+
 # --- Guards ---------------------------------------------------------------------------------------
 run many.json
 expect "more than MAX_DELETIONS stops without deleting" 1 ""

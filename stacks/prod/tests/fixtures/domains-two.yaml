@@ -1,0 +1,9 @@
+# The real domain, a made-up one with its apex routed and a retired one (spec 017 US1, US3).
+appliedintelligent.com:
+  zone_id: 03ae8100378edd2e7c4174de49984350
+second.example:
+  zone_id: fedcba9876543210fedcba9876543210
+  apex: true
+retired.example:
+  zone_id: 0a1b2c3d4e5f60718293a4b5c6d7e8f9
+  retired: true

@@ -22,6 +22,10 @@ plan; a plan that destroys or replaces anything needs the `allow-destroy` label.
   appliedintelligent.com: the apex, `staging` and `auth` (public, app server), `auth-admin` (owner
   only, app server; spec 014), `ssh-app`, `ssh-workers` (owner and CI) and `grafana` (owner, workers
   server). Each tunnel has a tunnel-down alert.
+- **Sites on any domain** (`modules/site-domains`, `site-domains.tf`, spec 017): for each domain in
+  `../domains.yaml` (shared with bootstrap and global), `*.<domain>` on the `app` tunnel, public, to
+  Caddy, and the domain itself if `apex` is set. Exact names always win. No outside monitor. Output
+  `site_domains` for pons. Adding a domain is one entry (docs/runbook.md#domain-add).
 - **Access** (`modules/access`): policies `prod-people` (the owner's email) and `prod-ci` (service
   token `prod-ci`, credentials in the vault as `pons-access-ci`, with an expiry alert).
 - **Site monitors** (`modules/uptime-monitor`): Better Stack checks of the public addresses (the
@@ -89,6 +93,7 @@ its disk: follow runbook `server-replace` (back up first).
 | products | ../../modules/products | n/a |
 | registry | ../../modules/registry | n/a |
 | server | ../../modules/server | n/a |
+| site\_domains | ../../modules/site-domains | n/a |
 | site\_monitors | ../../modules/uptime-monitor | n/a |
 | tunnel | ../../modules/tunnel | n/a |
 
@@ -118,6 +123,7 @@ its disk: follow runbook `server-replace` (back up first).
 | betterstack\_free\_heartbeats | Heartbeats included in Better Stack's free plan. The plan fails if prod's heartbeats (monitoring plus backups) exceed it (spec 013 FR-015). | `number` | `10` | no |
 | betterstack\_free\_monitors | Monitors included in Better Stack's free plan (data-model.md Monitor budget.betterstack\_free\_monitors). The plan fails if prod's site and product monitors plus betterstack\_monitors\_elsewhere exceed it (spec 016 FR-010, research R8). | `number` | `10` | no |
 | betterstack\_monitors\_elsewhere | Better Stack monitors prod cannot see, counted against the free plan (data-model.md Monitor budget.betterstack\_monitors\_elsewhere): 3 reserved for the company site and two blogs (spec 008 PR 2b, global). | `number` | `3` | no |
+| domains\_file | Path, relative to this stack, of the domains list shared with bootstrap and global (spec 017 research R1). Leave the default; tests set fixtures. | `string` | `"../domains.yaml"` | no |
 | free\_memory\_gb | Free Arm memory in GB across prod servers (constitution II). Raise only after an invoice confirms a larger free allowance. | `number` | `12` | no |
 | free\_ocpus | Free Arm cores across prod servers (constitution II). Raise only after an invoice confirms a larger free allowance. | `number` | `2` | no |
 | free\_storage\_gb | Free boot and block volume GB across always-on servers (constitution II). | `number` | `200` | no |
@@ -156,6 +162,7 @@ its disk: follow runbook `server-replace` (back up first).
 | server\_ids | Server OCIDs by role. |
 | server\_private\_ips | Private IP of each server, by role. |
 | service\_gateway\_id | OCID of the prod service gateway. |
+| site\_domains | Domain => names routed to the web proxy on app: *.<domain>, and <domain> itself when routed. A name with its own record is not among them. |
 | subnet\_ids | Prod subnet OCIDs by name (app, data). |
 | tunnel\_ids | Cloudflare tunnel UUIDs by role. |
 | tunnel\_token\_secret\_ids | Vault secret OCIDs of the tunnel tokens by role (never the tokens). |

@@ -21,6 +21,9 @@ refuses its deletes is research V3, proved in `docs/proofs/0015-app-image-regist
 
 ## What fabrica must do
 
+This is for the apps. The shared repository of hosted sites, `fabrica/sites`, has its own rules for labels:
+[hosted-sites.md](hosted-sites.md).
+
 1. Publish **single-platform `linux/arm64`** images with no attached attestations or SBOM manifests
    (buildx: `--platform linux/arm64 --provenance=false --sbom=false`). Every server is arm64, and the
    clean-up keeps unlabelled image parts it cannot identify, so a multi-part image wastes storage.

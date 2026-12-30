@@ -35,6 +35,9 @@ delete, or reach anything else in the cloud. Servers reach the registry through 
 
 ## What pons relies on
 
+`fabrica/sites`, shared by all hosted sites, is held: the clean-up deletes nothing in it until pons's sites
+file can say which fingerprints are in use ([hosted-sites.md](hosted-sites.md)). The rest is for the apps.
+
 fabrica moves the deploy labels `prod`, `prod-previous`, `staging` and `staging-previous` with every deploy
 and rollback ([../fabrica/image-registry.md](../fabrica/image-registry.md)). The daily clean-up never
 removes a version with a deploy label, the newest 5 of each app, or anything younger than 30 days.

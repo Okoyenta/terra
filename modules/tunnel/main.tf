@@ -13,6 +13,9 @@ locals {
 
   hostnames = { for label, r in var.routes : label => (label == "@" ? var.zone_name : "${label}.${var.zone_name}") }
 
+  # Domains whose own name is routed too (spec 017).
+  apexes = { for d, w in var.wildcards : d => w if w.apex }
+
   # Run token format documented by Cloudflare: account tag, tunnel id and secret (research R4).
   token = base64encode(jsonencode({
     a = var.account_id
@@ -44,6 +47,11 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "this" {
         hostname = local.hostnames[label]
         service  = var.routes[label].service
       }],
+      # The first rule that matches wins, so a domain's own rules follow every exact name. This is why "*"
+      # is not a route label: it sorts before all of them and would take auth, staging and ssh-<role>
+      # (spec 017 research R7).
+      [for d in sort(keys(local.apexes)) : { hostname = d, service = local.apexes[d].service }],
+      [for d in sort(keys(var.wildcards)) : { hostname = "*.${d}", service = var.wildcards[d].service }],
       # Anything else that reaches the tunnel is refused.
       [{ service = "http_status:404" }],
     )
@@ -55,6 +63,32 @@ resource "cloudflare_dns_record" "this" {
 
   zone_id = var.zone_id
   name    = local.hostnames[each.key]
+  type    = "CNAME"
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.this.id}.cfargotunnel.com"
+  proxied = true
+  ttl     = 1
+  comment = local.tag_marker
+}
+
+# Every name of a listed domain that has no record of its own (spec 017). Public by design: an Access
+# application matches exact names only, and a protected name keeps its own record and application.
+resource "cloudflare_dns_record" "wildcard" {
+  for_each = var.wildcards
+
+  zone_id = each.value.zone_id
+  name    = "*.${each.key}"
+  type    = "CNAME"
+  content = "${cloudflare_zero_trust_tunnel_cloudflared.this.id}.cfargotunnel.com"
+  proxied = true
+  ttl     = 1
+  comment = local.tag_marker
+}
+
+resource "cloudflare_dns_record" "apex" {
+  for_each = local.apexes
+
+  zone_id = each.value.zone_id
+  name    = each.key
   type    = "CNAME"
   content = "${cloudflare_zero_trust_tunnel_cloudflared.this.id}.cfargotunnel.com"
   proxied = true

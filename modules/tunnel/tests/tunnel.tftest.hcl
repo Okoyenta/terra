@@ -167,6 +167,113 @@ run "rejects_a_bad_access_value" {
   expect_failures = [var.routes]
 }
 
+# --- Spec 017: a domain's wildcard and apex, after every exact name (FR-002 to FR-005, research R7) ---
+
+run "no_wildcards_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(cloudflare_dns_record.wildcard) == 0 && length(cloudflare_dns_record.apex) == 0 && output.wildcard_hostnames == {}
+    error_message = "Without wildcards the tunnel holds only its exact routes (uat, dev and workers)."
+  }
+}
+
+run "wildcards_come_after_every_exact_name" {
+  command = plan
+
+  variables {
+    routes = {
+      "@"       = { service = "http://localhost:80", access = "public" }
+      "auth"    = { service = "http://localhost:80", access = "public" }
+      "ssh-app" = { service = "ssh://localhost:22", access = "people-and-ci" }
+      "zeta"    = { service = "http://localhost:81", access = "public" }
+    }
+    wildcards = {
+      "example.com"    = { zone_id = "fedcba9876543210fedcba9876543210", apex = false, service = "http://localhost:80" }
+      "second.example" = { zone_id = "0123456789abcdef0123456789abcdef", apex = true, service = "http://localhost:80" }
+    }
+  }
+
+  # The tunnel uses the first rule that matches, so this order is what keeps exact names working.
+  assert {
+    condition = jsonencode([for r in cloudflare_zero_trust_tunnel_cloudflared_config.this.config.ingress : r.hostname]) == jsonencode([
+      "example.com", "auth.example.com", "ssh-app.example.com", "zeta.example.com",
+      "second.example",
+      "*.example.com", "*.second.example",
+      null,
+    ])
+    error_message = "Ingress order: exact names, routed domains, wildcards, then the catch-all (data-model.md Ingress order)."
+  }
+
+  assert {
+    condition     = cloudflare_zero_trust_tunnel_cloudflared_config.this.config.ingress[7].service == "http_status:404"
+    error_message = "The catch-all stays last."
+  }
+
+  assert {
+    condition = (
+      toset(keys(cloudflare_dns_record.wildcard)) == toset(["example.com", "second.example"]) &&
+      toset(keys(cloudflare_dns_record.apex)) == toset(["second.example"]) &&
+      cloudflare_dns_record.wildcard["second.example"].name == "*.second.example" &&
+      cloudflare_dns_record.wildcard["second.example"].zone_id == "0123456789abcdef0123456789abcdef" &&
+      cloudflare_dns_record.apex["second.example"].name == "second.example" &&
+      cloudflare_dns_record.apex["second.example"].zone_id == "0123456789abcdef0123456789abcdef"
+    )
+    error_message = "Each domain gets its wildcard record in its own zone, and its apex only when asked."
+  }
+
+  assert {
+    condition = alltrue([
+      for r in concat(values(cloudflare_dns_record.wildcard), values(cloudflare_dns_record.apex)) :
+      r.type == "CNAME" && r.content == "0b4c3c1e-7a1d-4c3e-9f55-2f1f9c1d2e3f.cfargotunnel.com" && r.proxied == true && r.ttl == 1 &&
+      r.comment == "managed_by=terra env=prod stack=prod role=app"
+    ])
+    error_message = "Wildcard and apex records are proxied CNAMEs to the tunnel, with the tag marker."
+  }
+
+  assert {
+    condition     = output.public_hostnames == tolist(["auth.example.com", "example.com", "zeta.example.com"]) && toset(keys(output.access_app_ids)) == toset(["ssh-app"])
+    error_message = "Wildcards add no outside monitor (public_hostnames) and no Access application (FR-013, FR-014)."
+  }
+
+  assert {
+    condition     = output.wildcard_hostnames == { "example.com" = ["*.example.com"], "second.example" = ["*.second.example", "second.example"] }
+    error_message = "wildcard_hostnames lists what each domain routes here."
+  }
+}
+
+run "rejects_a_wildcard_as_a_route" {
+  command = plan
+  variables {
+    routes = { "*" = { service = "http://localhost:80", access = "public" } }
+  }
+  expect_failures = [var.routes]
+}
+
+run "rejects_a_wildcard_off_the_server" {
+  command = plan
+  variables {
+    wildcards = { "example.com" = { zone_id = "fedcba9876543210fedcba9876543210", apex = false, service = "http://10.10.1.5:80" } }
+  }
+  expect_failures = [var.wildcards]
+}
+
+run "rejects_a_wildcard_zone_id" {
+  command = plan
+  variables {
+    wildcards = { "example.com" = { zone_id = "nope", apex = false, service = "http://localhost:80" } }
+  }
+  expect_failures = [var.wildcards]
+}
+
+run "rejects_a_wildcard_domain" {
+  command = plan
+  variables {
+    wildcards = { "*.example.com" = { zone_id = "fedcba9876543210fedcba9876543210", apex = false, service = "http://localhost:80" } }
+  }
+  expect_failures = [var.wildcards]
+}
+
 # --- US4: Access in front of every non-public hostname ------------------------------------------
 
 run "access_apps_per_non_public_route" {

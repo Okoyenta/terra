@@ -98,8 +98,8 @@ objects; with the real list, global's plan is empty.
 
 **Checkpoint**: all suites pass.
 
-- [ ] T020 [US3] Open PR 2 "Adopt domains from the shared list and accept prod's wildcard (no spend)" for `stacks/global/`, and read the plans: global and prod show **no resource changes**.
-- [ ] T021 [US3] **(owner)** Merge PR 2 and apply global, before PR 3's apply.
+- [X] T020 [US3] Open PR 2 "Adopt domains from the shared list and accept prod's wildcard (no spend)" for `stacks/global/`, and read the plans: global and prod show **no resource changes**.
+- [X] T021 [US3] **(owner)** Merge PR 2 before PR 3's apply. Merged as #120 on the owner's word; its plan was empty, so there was nothing to apply.
 
 ---
 
@@ -111,21 +111,21 @@ research R7, R9).
 **Independent Test**: the ingress order test passes with a wildcard present, and tunnels without wildcards plan
 exactly as before.
 
-- [ ] T022 [US2] Create branch `017-sites-any-domain-3-prod` from `main` after PR 2, for `stacks/prod/`.
+- [X] T022 [US2] Create branch `017-sites-any-domain-3-prod` from `main` after PR 2, for `stacks/prod/`.
 
 ### Tests for User Story 2
 
-- [ ] T023 [US2] In `modules/tunnel/tests/tunnel.tftest.hcl` add runs:
+- [X] T023 [US2] In `modules/tunnel/tests/tunnel.tftest.hcl` add runs:
   1. Default `wildcards`: ingress, records and outputs equal today's.
   2. Two domains, one with `apex`: ingress is exactly exact routes, apexes, wildcards, `http_status:404` (`data-model.md` "Ingress order"), with `auth` and `ssh-<role>` among the exact routes.
   3. Wildcards create no Access application, and `public_hostnames` does not contain them.
   4. `expect_failures`: a service that is not on localhost; a malformed zone id or domain.
-- [ ] T024 [P] [US2] Write `scripts/tests/address-baseline.test.sh` with a stub `curl`: sorted output, redirect host without path or query, a line for a name that does not answer, and a non-zero exit on empty input.
+- [X] T024 [P] [US2] Write `scripts/tests/address-baseline.test.sh` with a stub `curl`: sorted output, redirect host without path or query, a line for a name that does not answer, and a non-zero exit on empty input.
 
 ### Implementation for User Story 2
 
-- [ ] T025 [US2] In `modules/tunnel/` add input `wildcards` and output `wildcard_hostnames` per `data-model.md` "Tunnel wildcard", with separate proxied CNAME resources for wildcards and apexes carrying the tag marker, and the ingress order above. Comment why `*` must not go in `routes` (it sorts first). Regenerate the README. T023 passes.
-- [ ] T026 [P] [US2] Write `scripts/address-baseline.sh` per research R9: names on standard input, parallel requests with a time limit, output `name status redirect-host`. T024 passes.
+- [X] T025 [US2] In `modules/tunnel/` add input `wildcards` and output `wildcard_hostnames` per `data-model.md` "Tunnel wildcard", with separate proxied CNAME resources for wildcards and apexes carrying the tag marker, and the ingress order above. Comment why `*` must not go in `routes` (it sorts first). Regenerate the README. T023 passes.
+- [X] T026 [P] [US2] Write `scripts/address-baseline.sh` per research R9: names on standard input, parallel requests with a time limit, output `name status redirect-host`. T024 passes.
 
 **Checkpoint**: the tunnel, uat (in global), dev and prod suites pass with no wildcard wired yet.
 
@@ -139,7 +139,7 @@ exactly as before.
 
 ### Tests for User Story 1
 
-- [ ] T027 [US1] In `stacks/prod/tests/prod.tftest.hcl`, with a fixture `stacks/prod/tests/fixtures/domains-two.yaml`, add runs:
+- [X] T027 [US1] In `stacks/prod/tests/prod.tftest.hcl`, with a fixture `stacks/prod/tests/fixtures/domains-two.yaml`, add runs:
   1. Real list: `app`'s tunnel has the wildcard to `http://localhost:80`; `workers` has none; the outside monitors are the same as before.
   2. Fixture with a second domain and `apex: true`: only its wildcard and apex are added, with the zone id from the entry.
   3. A retired domain has no route.
@@ -147,8 +147,8 @@ exactly as before.
 
 ### Implementation for User Story 1
 
-- [ ] T028 [US1] Create `stacks/prod/site-domains.tf`: `domains_file` in `variables.tf`, `module "site_domains"`, and in `outputs.tf` the output `site_domains` with the apex clash precondition. In `main.tf` pass `wildcards` to `module.tunnel` for the server `local.product_server` only, with service `http://localhost:80`. T027 passes.
-- [ ] T029 [US1] Regenerate `stacks/prod/README.md`.
+- [X] T028 [US1] Create `stacks/prod/site-domains.tf`: `domains_file` in `variables.tf`, `module "site_domains"`, and in `outputs.tf` the output `site_domains` with the apex clash precondition. In `main.tf` pass `wildcards` to `module.tunnel` for the server `local.product_server` only, with service `http://localhost:80`. T027 passes.
+- [X] T029 [US1] Regenerate `stacks/prod/README.md`.
 
 **Checkpoint**: the prod suite passes.
 
@@ -164,13 +164,13 @@ keeps it.
 
 ### Tests for User Story 4
 
-- [ ] T030 [P] [US4] In `scripts/tests/registry-cleanup.test.sh`, add a case: 7 labelled and 1 unlabelled `fabrica/sites` images, all 60 days old, none named by pons, are all kept as "held", while another repository's rules are unchanged.
-- [ ] T031 [US4] In `stacks/prod/tests/prod.tftest.hcl`, extend `registry_one_private_repository` (rename it) to expect `fabrica/pons-test` and `fabrica/sites`, both private. Check `scripts/tests/registry.test.sh` still holds.
+- [X] T030 [P] [US4] In `scripts/tests/registry-cleanup.test.sh`, add a case: 7 labelled and 1 unlabelled `fabrica/sites` images, all 60 days old, none named by pons, are all kept as "held", while another repository's rules are unchanged.
+- [X] T031 [US4] In `stacks/prod/tests/prod.tftest.hcl`, extend `registry_one_private_repository` (rename it) to expect `fabrica/pons-test` and `fabrica/sites`, both private. Check `scripts/tests/registry.test.sh` still holds.
 
 ### Implementation for User Story 4
 
-- [ ] T032 [P] [US4] In `scripts/registry-cleanup.sh`, add the held list `["fabrica/sites"]` as the first keep rule, and describe it and its end condition in the header. T030 passes.
-- [ ] T033 [US4] In `stacks/prod/registry.tf`, add `sites` to `apps` with a one-line description. T031 passes.
+- [X] T032 [P] [US4] In `scripts/registry-cleanup.sh`, add the held list `["fabrica/sites"]` as the first keep rule, and describe it and its end condition in the header. T030 passes.
+- [X] T033 [US4] In `stacks/prod/registry.tf`, add `sites` to `apps` with a one-line description. T031 passes.
 
 **Checkpoint**: `scripts/run-tests.sh`, every `scripts/tests/*.test.sh` and `pre-commit run --all-files` pass.
 
@@ -178,10 +178,10 @@ keeps it.
 
 ## Phase 7: Polish, delivery and proofs (PR 3)
 
-- [ ] T034 [P] In `docs/runbook.md` add `domain-add` and `domain-retire` per contracts/stacks.md, including that global plans fail between adding a zone and merging its entry; add the listed domains to `unmanaged-dns` and the hold to the registry entries (FR-015).
-- [ ] T035 [P] Write `docs/pons/hosted-sites.md` and `docs/fabrica/hosted-sites.md` from contracts/handover.md, and add the hold to `docs/pons/image-registry.md` and `docs/fabrica/image-registry.md` (FR-016).
-- [ ] T036 [P] Create `docs/proofs/0017-sites-any-domain.md` with one empty row per step of quickstart.md, and the list of existing names to compare (from global's accepted names, the products and the zone's records).
-- [ ] T037 [P] Update `CLAUDE.md`, item 12 in `terra Infrastructure Repository Build Guide.md`, and `brainstorm/18-brainstorm-sites-on-any-domain.md` (static sites moved to a later spec; research R3).
+- [X] T034 [P] In `docs/runbook.md` add `domain-add` and `domain-retire` per contracts/stacks.md, including that global plans fail between adding a zone and merging its entry; add the listed domains to `unmanaged-dns` and the hold to the registry entries (FR-015).
+- [X] T035 [P] Write `docs/pons/hosted-sites.md` and `docs/fabrica/hosted-sites.md` from contracts/handover.md, and add the hold to `docs/pons/image-registry.md` and `docs/fabrica/image-registry.md` (FR-016).
+- [X] T036 [P] Create `docs/proofs/0017-sites-any-domain.md` with one empty row per step of quickstart.md, and the list of existing names to compare (from global's accepted names, the products and the zone's records).
+- [X] T037 [P] Update `CLAUDE.md`, item 12 in `terra Infrastructure Repository Build Guide.md`, and `brainstorm/18-brainstorm-sites-on-any-domain.md` (static sites moved to a later spec; research R3).
 - [ ] T038 Open PR 3 "Route every unused subdomain to app and add the site image repository (no spend)" for `stacks/prod/`. The prod plan adds 1 record and 1 repository and changes `app`'s tunnel configuration in place; global and dev show no changes. Anything else stops the work.
 - [ ] T039 Open a draft PR from a scratch branch that adds only a made-up second domain to `stacks/domains.yaml`: bootstrap, global and prod are selected. Record the plans in `docs/proofs/0017-sites-any-domain.md` (global is expected to fail on the import), then close it unmerged (SC-004).
 - [ ] T040 **(owner)** Save the `scripts/address-baseline.sh` output and the MX and TXT records, then merge PR 3 and apply prod (quickstart step 4).
