@@ -20,7 +20,7 @@ locals {
         },
         {
           permission_groups = var.everyday_zone_permissions
-          resources         = { for z in var.everyday_zone_ids : "com.cloudflare.api.account.zone.${z}" => "*" }
+          resources         = { for z in module.site_domains.zone_ids : "com.cloudflare.api.account.zone.${z}" => "*" }
         },
       ]
       # Read-only token for every everyday plan and drift run, global and prod alike (spec 002
@@ -63,6 +63,14 @@ locals {
       ]
     },
   )
+}
+
+# The domains list, shared with global and prod (spec 017 research R1, R2): a domain added there is a
+# zone the everyday token may manage, with no second list to update.
+module "site_domains" {
+  source = "../modules/site-domains"
+
+  domains = yamldecode(file("${path.module}/${var.domains_file}"))
 }
 
 module "cloudflare_token" {

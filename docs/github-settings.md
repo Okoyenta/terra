@@ -47,10 +47,9 @@ counts typed when it was started.
 **OCI set** = `OCI_USER_OCID`, `OCI_FINGERPRINT`, `OCI_PRIVATE_KEY`, `OCI_TENANCY_OCID`,
 `OCI_REGION`, `OCI_NAMESPACE`.
 
-**Bootstrap variables** (stored as environment **secrets**, not variables: the workflows read `secrets.*`) = `TF_VAR_CLOUDFLARE_ACCOUNT_ID`, `TF_VAR_EVERYDAY_ZONE_IDS` (JSON list,
-for example `["abc…"]`), `TF_VAR_ALERT_EMAIL`. `TF_VAR_EVERYDAY_ZONE_IDS` MUST list every zone in
-the Cloudflare account (take it from `scripts/cloudflare-inventory.sh`), or the everyday token
-cannot apply the zones the global stack adopts (spec 002 FR-019).
+**Bootstrap variables** (stored as environment **secrets**, not variables: the workflows read `secrets.*`) = `TF_VAR_CLOUDFLARE_ACCOUNT_ID`,
+`TF_VAR_ALERT_EMAIL`. The zones the everyday token may manage come from `stacks/domains.yaml` (spec 017);
+the old secret `TF_VAR_EVERYDAY_ZONE_IDS` is no longer read and can be deleted.
 
 **Everyday variables** (also environment **secrets**) = `TF_VAR_CLOUDFLARE_ACCOUNT_ID`, `TF_VAR_ALERT_EMAIL` (the budget's
 recipient). The `global-plan` token is read-only (every zone in the account and Registrar, read):

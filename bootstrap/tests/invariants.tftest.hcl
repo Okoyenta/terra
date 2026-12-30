@@ -39,7 +39,7 @@ variables {
   tenancy_ocid          = "ocid1.tenancy.oc1..mock"
   region                = "eu-frankfurt-1"
   cloudflare_account_id = "0123456789abcdef0123456789abcdef"
-  everyday_zone_ids     = ["fedcba9876543210fedcba9876543210"]
+  domains_file          = "tests/fixtures/domains-two.yaml"
   alert_email           = "owner@example.com"
 }
 
@@ -280,6 +280,27 @@ run "rejects_registrar_on_everyday_token" {
   }
 
   expect_failures = [var.everyday_account_permissions]
+}
+
+# Spec 017 FR-008, FR-020: the everyday token's zones are exactly the listed domains' (retired ones
+# included, they stay managed), and the list adds no credential.
+run "everyday_zones_follow_the_domains_list" {
+  command = plan
+
+  assert {
+    condition = local.cloudflare_tokens["everyday"][1].resources == {
+      "com.cloudflare.api.account.zone.0123456789abcdef0123456789abcdef" = "*"
+      "com.cloudflare.api.account.zone.fedcba9876543210fedcba9876543210" = "*"
+    }
+    error_message = "The everyday token must cover exactly the zones of stacks/domains.yaml."
+  }
+
+  assert {
+    condition = toset(keys(module.cloudflare_token)) == toset([
+      "everyday", "global-plan", "bootstrap-plan", "pages-deploy", "r2-backup-prod", "r2-backup-staging",
+    ])
+    error_message = "The set of Cloudflare tokens changed: spec 017 adds none (FR-020)."
+  }
 }
 
 # Spec 004 research R13: every everyday plan and drift run (global and prod) refreshes tunnels,

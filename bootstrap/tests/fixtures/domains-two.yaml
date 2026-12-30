@@ -1,0 +1,6 @@
+# Two made-up domains; the retired one stays managed, so the everyday token still covers it.
+active.example:
+  zone_id: fedcba9876543210fedcba9876543210
+retired.example:
+  zone_id: 0123456789abcdef0123456789abcdef
+  retired: true

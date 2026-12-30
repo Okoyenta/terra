@@ -45,7 +45,7 @@ through `terraform_remote_state`; it reads no other stack.
 
 1. Run `scripts/cloudflare-inventory.sh` with a read-only token; save the output under
    `docs/proofs/`.
-2. If the zone is new to the account, add its id to `TF_VAR_EVERYDAY_ZONE_IDS` and apply bootstrap
+2. If the zone is new to the account, add it to `stacks/domains.yaml` and apply bootstrap
    first, so the everyday token can write it.
 3. Write `domain_<name_with_underscores>.tf` from the inventory, exactly as live (copy
    `domain_appliedintelligent_com.tf`). Add it to `local.domains` in `domains.tf`. Set

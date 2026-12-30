@@ -1,0 +1,24 @@
+# The domains list: one entry per domain on Cloudflare, the only place a domain is added (spec 017;
+# runbook domain-add). Read by bootstrap, stacks/global and stacks/prod through modules/site-domains.
+#
+#   zone_id       required; the zone's id at Cloudflare, quoted if it is all digits
+#   apex          true routes the domain itself to the web proxy on app too (default false)
+#   retired       true removes the routes and keeps the zone (default false)
+#   records       existing records to adopt: modules/dns attributes plus each record's id
+#   registration  auto_renew, locked and privacy_mode, for a domain registered at Cloudflare; left out,
+#                 the registration is not checked
+#
+# Each domain gets *.<domain> on app's tunnel, public, to Caddy. A name with its own record always wins.
+# Names are one level deep: the free certificate does not cover a.b.<domain>.
+#
+# Apply order: bootstrap (the everyday token may manage the zone), global (adopts it), prod (routes it).
+# Deleting an entry fails the plan while the zone exists: set retired: true instead.
+#
+# Constitution X exception (spec 017 plan.md Complexity Tracking): sites under a wildcard get no outside
+# monitor, because the free plan's 10 are for product APIs; pons alerts on their health from inside.
+# Ends when the monitoring plan is paid or a hosted site becomes business-critical.
+
+# Its records are in stacks/global/domain_appliedintelligent_com.tf. Its apex is an exact route of app in
+# stacks/prod/servers.tf, so apex stays off here.
+appliedintelligent.com:
+  zone_id: 03ae8100378edd2e7c4174de49984350
