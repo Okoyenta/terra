@@ -171,6 +171,13 @@ until pons's sites file can be read. Product names may not start with `site-`. A
 global #120 needed no apply (empty plans). Owner steps: the prod apply and the proofs
 (`docs/proofs/0017-sites-any-domain.md`, `scripts/address-baseline.sh` before and after). Static sites on Pages
 are a later spec (research R3). Linked work: `docs/pons/hosted-sites.md`, `docs/fabrica/hosted-sites.md`.
+Spec 018 (`specs/018-dev-ci-runner`) is documents only: dev's contract lets pons install one CI runner for
+fabrica on dev (pons brief 10). The walls (`docs/pons/dev-role.md`, W1 to W7) include two a separate user does
+not close: the editors' local ports (code-server has no password) and the server's cloud identity, which can
+read dev's tunnel token. Only the runner's registration and a `contents: read` job token are allowed there
+(`docs/pons/credentials.md`); fabrica's job rules are `docs/fabrica/ci-runner.md`. The owner registers it by
+hand, after making fabrica private; never from uat, and never for pons or terra, which are public. Linked
+work: pons brief 10, fabrica's workflows.
 The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the
