@@ -1048,18 +1048,70 @@ run "alert_mail_alarms_go_to_prod_alerts" {
   }
 }
 
-# --- Spec 015: one private repository and its handover (US4, FR-017) ---
+# --- Spec 017: every unused subdomain reaches app's web proxy (US1, US3) --------------------------
 
-run "registry_one_private_repository" {
+run "wildcard_on_app_only" {
   command = plan
 
   assert {
     condition = (
-      length(module.registry.repositories) == 1 &&
-      output.registry_repositories == { pons-test = "mockns/fabrica/pons-test" } &&
+      module.tunnel["app"].wildcard_hostnames == { "appliedintelligent.com" = ["*.appliedintelligent.com"] } &&
+      module.tunnel["workers"].wildcard_hostnames == {}
+    )
+    error_message = "app, and only app, serves the wildcard; the apex stays an exact route (spec 017 FR-002, FR-003)."
+  }
+
+  assert {
+    condition     = output.site_domains == { "appliedintelligent.com" = ["*.appliedintelligent.com"] }
+    error_message = "site_domains tells pons which domains reach its web proxy."
+  }
+
+  assert {
+    condition = toset(keys(module.site_monitors.paused)) == toset([
+      "appliedintelligent.com", "staging.appliedintelligent.com", "auth.appliedintelligent.com", "lumen-api.appliedintelligent.com",
+    ])
+    error_message = "The wildcard adds no outside monitor (spec 017 FR-013)."
+  }
+}
+
+run "second_domain_is_one_entry" {
+  command = plan
+
+  variables {
+    domains_file = "tests/fixtures/domains-two.yaml"
+  }
+
+  assert {
+    condition = module.tunnel["app"].wildcard_hostnames == {
+      "appliedintelligent.com" = ["*.appliedintelligent.com"]
+      "second.example"         = ["*.second.example", "second.example"]
+    }
+    error_message = "A second entry adds its wildcard and apex, without global's state; a retired one has no route (spec 017 SC-004)."
+  }
+}
+
+run "rejects_an_apex_that_is_an_exact_route" {
+  command = plan
+
+  variables {
+    domains_file = "tests/fixtures/domains-apex-clash.yaml"
+  }
+
+  expect_failures = [output.site_domains]
+}
+
+# --- Spec 015: private repositories and their handover (US4, FR-017); spec 017: site images ---
+
+run "registry_private_repositories" {
+  command = plan
+
+  assert {
+    condition = (
+      length(module.registry.repositories) == 2 &&
+      output.registry_repositories == { pons-test = "mockns/fabrica/pons-test", sites = "mockns/fabrica/sites" } &&
       output.registry_host == "ocir.eu-frankfurt-1.oci.oraclecloud.com"
     )
-    error_message = "prod holds exactly one repository, fabrica/pons-test, in Frankfurt (spec 015 FR-003)."
+    error_message = "prod holds exactly two repositories in Frankfurt: fabrica/pons-test (spec 015 FR-003) and fabrica/sites (spec 017 FR-011)."
   }
 
   assert {

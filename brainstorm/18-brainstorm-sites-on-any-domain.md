@@ -35,6 +35,12 @@ records.
   alerts on their health inside.
 - **Team-only sites** come later, with an Access app each from terra.
 
+**Changed in the spec (the owner, 30 Dec 2026; `specs/017-sites-any-domain/research.md` R3):**
+- **Static sites on Pages are a later spec.** A Pages-only token cannot create a site's DNS record, and a
+  token that can would be able to change every record of the domain, sign-in and mail included. The later
+  spec first tries Caddy on `app` forwarding to the site's `pages.dev` address, and needs amendments to
+  terra's, fabrica's and pons's constitutions.
+
 **Still open:**
 - **Certificates.** Cloudflare's free certificate covers a domain and one level of subdomain
   (`*.<domain>`), not deeper names such as `a.b.<domain>`. Sites stay one level deep, or the deeper

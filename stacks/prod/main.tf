@@ -172,6 +172,8 @@ module "tunnel" {
     each.key == local.product_server ? module.products.api_routes : {},
     { "ssh-${each.key}" = { service = "ssh://localhost:22", access = "people-and-ci" } },
   )
+  # Unused names of every listed domain, on the web server only (spec 017).
+  wildcards         = each.key == local.product_server ? local.site_wildcards : {}
   access_policy_ids = module.access.policy_ids
   vault             = local.vault
   alert_email       = var.alert_email

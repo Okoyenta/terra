@@ -201,3 +201,15 @@ locals {
     flatten([for role, s in var.servers : concat(keys(s.routes), ["ssh-${role}"])]),
   ))
 }
+
+# Sites on any domain (spec 017): the names that reach pons's Caddy without a record of their own
+# (docs/pons/hosted-sites.md). Adding a domain only adds a key.
+output "site_domains" {
+  description = "Domain => names routed to the web proxy on app: *.<domain>, and <domain> itself when routed. A name with its own record is not among them."
+  value       = { for d, w in module.site_domains.wildcards : d => concat(["*.${d}"], w.apex ? [d] : []) }
+
+  precondition {
+    condition     = length(local.apex_route_clashes) == 0
+    error_message = "apex: true in stacks/domains.yaml, but the domain itself is already an exact route in servers.tf: ${join(", ", local.apex_route_clashes)}. Remove one of the two."
+  }
+}

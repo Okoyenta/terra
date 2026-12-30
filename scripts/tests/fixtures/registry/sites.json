@@ -1,0 +1,207 @@
+[
+  {
+    "id": "ocid1.containerimage.oc1.eu-frankfurt-1.s1",
+    "repository-name": "fabrica/sites",
+    "digest": "sha256:000000s1",
+    "lifecycle-state": "AVAILABLE",
+    "time-created": "2026-10-15T00:00:00.000000+00:00",
+    "time-last-pulled": "2025-11-10T00:00:00+00:00",
+    "versions": [
+      {
+        "version": "blog1-1.0",
+        "time-created": "2025-11-10T00:00:00.000000+00:00"
+      }
+    ],
+    "media-type": "application/vnd.oci.image.manifest.v1+json"
+  },
+  {
+    "id": "ocid1.containerimage.oc1.eu-frankfurt-1.s2",
+    "repository-name": "fabrica/sites",
+    "digest": "sha256:000000s2",
+    "lifecycle-state": "AVAILABLE",
+    "time-created": "2026-10-15T00:00:00.000000+00:00",
+    "time-last-pulled": "2025-11-10T00:00:00+00:00",
+    "versions": [
+      {
+        "version": "blog2-1.0",
+        "time-created": "2025-11-10T00:00:00.000000+00:00"
+      }
+    ],
+    "media-type": "application/vnd.oci.image.manifest.v1+json"
+  },
+  {
+    "id": "ocid1.containerimage.oc1.eu-frankfurt-1.s3",
+    "repository-name": "fabrica/sites",
+    "digest": "sha256:000000s3",
+    "lifecycle-state": "AVAILABLE",
+    "time-created": "2026-10-15T00:00:00.000000+00:00",
+    "time-last-pulled": "2025-11-10T00:00:00+00:00",
+    "versions": [
+      {
+        "version": "blog3-1.0",
+        "time-created": "2025-11-10T00:00:00.000000+00:00"
+      }
+    ],
+    "media-type": "application/vnd.oci.image.manifest.v1+json"
+  },
+  {
+    "id": "ocid1.containerimage.oc1.eu-frankfurt-1.s4",
+    "repository-name": "fabrica/sites",
+    "digest": "sha256:000000s4",
+    "lifecycle-state": "AVAILABLE",
+    "time-created": "2026-10-15T00:00:00.000000+00:00",
+    "time-last-pulled": "2025-11-10T00:00:00+00:00",
+    "versions": [
+      {
+        "version": "blog4-1.0",
+        "time-created": "2025-11-10T00:00:00.000000+00:00"
+      }
+    ],
+    "media-type": "application/vnd.oci.image.manifest.v1+json"
+  },
+  {
+    "id": "ocid1.containerimage.oc1.eu-frankfurt-1.s5",
+    "repository-name": "fabrica/sites",
+    "digest": "sha256:000000s5",
+    "lifecycle-state": "AVAILABLE",
+    "time-created": "2026-10-15T00:00:00.000000+00:00",
+    "time-last-pulled": "2025-11-10T00:00:00+00:00",
+    "versions": [
+      {
+        "version": "blog5-1.0",
+        "time-created": "2025-11-10T00:00:00.000000+00:00"
+      }
+    ],
+    "media-type": "application/vnd.oci.image.manifest.v1+json"
+  },
+  {
+    "id": "ocid1.containerimage.oc1.eu-frankfurt-1.s6",
+    "repository-name": "fabrica/sites",
+    "digest": "sha256:000000s6",
+    "lifecycle-state": "AVAILABLE",
+    "time-created": "2026-10-15T00:00:00.000000+00:00",
+    "time-last-pulled": "2025-11-10T00:00:00+00:00",
+    "versions": [
+      {
+        "version": "blog6-1.0",
+        "time-created": "2025-11-10T00:00:00.000000+00:00"
+      }
+    ],
+    "media-type": "application/vnd.oci.image.manifest.v1+json"
+  },
+  {
+    "id": "ocid1.containerimage.oc1.eu-frankfurt-1.s7",
+    "repository-name": "fabrica/sites",
+    "digest": "sha256:000000s7",
+    "lifecycle-state": "AVAILABLE",
+    "time-created": "2026-10-15T00:00:00.000000+00:00",
+    "time-last-pulled": "2025-11-10T00:00:00+00:00",
+    "versions": [
+      {
+        "version": "blog7-1.0",
+        "time-created": "2025-11-10T00:00:00.000000+00:00"
+      }
+    ],
+    "media-type": "application/vnd.oci.image.manifest.v1+json"
+  },
+  {
+    "id": "ocid1.containerimage.oc1.eu-frankfurt-1.s8",
+    "repository-name": "fabrica/sites",
+    "digest": "sha256:000000s8",
+    "lifecycle-state": "AVAILABLE",
+    "time-created": "2026-10-15T00:00:00.000000+00:00",
+    "time-last-pulled": "2026-11-15T00:00:00+00:00",
+    "versions": [],
+    "media-type": "application/vnd.oci.image.manifest.v1+json"
+  },
+  {
+    "id": "ocid1.containerimage.oc1.eu-frankfurt-1.p1",
+    "repository-name": "fabrica/pons-test",
+    "digest": "sha256:000000p1",
+    "lifecycle-state": "AVAILABLE",
+    "time-created": "2026-10-01T00:00:00.000000+00:00",
+    "time-last-pulled": "2025-11-10T00:00:00+00:00",
+    "versions": [
+      {
+        "version": "v1",
+        "time-created": "2025-11-10T00:00:00.000000+00:00"
+      }
+    ],
+    "media-type": "application/vnd.oci.image.manifest.v1+json"
+  },
+  {
+    "id": "ocid1.containerimage.oc1.eu-frankfurt-1.p2",
+    "repository-name": "fabrica/pons-test",
+    "digest": "sha256:000000p2",
+    "lifecycle-state": "AVAILABLE",
+    "time-created": "2026-10-02T00:00:00.000000+00:00",
+    "time-last-pulled": "2025-11-10T00:00:00+00:00",
+    "versions": [
+      {
+        "version": "v2",
+        "time-created": "2025-11-10T00:00:00.000000+00:00"
+      }
+    ],
+    "media-type": "application/vnd.oci.image.manifest.v1+json"
+  },
+  {
+    "id": "ocid1.containerimage.oc1.eu-frankfurt-1.p3",
+    "repository-name": "fabrica/pons-test",
+    "digest": "sha256:000000p3",
+    "lifecycle-state": "AVAILABLE",
+    "time-created": "2026-10-03T00:00:00.000000+00:00",
+    "time-last-pulled": "2025-11-10T00:00:00+00:00",
+    "versions": [
+      {
+        "version": "v3",
+        "time-created": "2025-11-10T00:00:00.000000+00:00"
+      }
+    ],
+    "media-type": "application/vnd.oci.image.manifest.v1+json"
+  },
+  {
+    "id": "ocid1.containerimage.oc1.eu-frankfurt-1.p4",
+    "repository-name": "fabrica/pons-test",
+    "digest": "sha256:000000p4",
+    "lifecycle-state": "AVAILABLE",
+    "time-created": "2026-10-04T00:00:00.000000+00:00",
+    "time-last-pulled": "2025-11-10T00:00:00+00:00",
+    "versions": [
+      {
+        "version": "v4",
+        "time-created": "2025-11-10T00:00:00.000000+00:00"
+      }
+    ],
+    "media-type": "application/vnd.oci.image.manifest.v1+json"
+  },
+  {
+    "id": "ocid1.containerimage.oc1.eu-frankfurt-1.p5",
+    "repository-name": "fabrica/pons-test",
+    "digest": "sha256:000000p5",
+    "lifecycle-state": "AVAILABLE",
+    "time-created": "2026-10-05T00:00:00.000000+00:00",
+    "time-last-pulled": "2025-11-10T00:00:00+00:00",
+    "versions": [
+      {
+        "version": "v5",
+        "time-created": "2025-11-10T00:00:00.000000+00:00"
+      }
+    ],
+    "media-type": "application/vnd.oci.image.manifest.v1+json"
+  },
+  {
+    "id": "ocid1.containerimage.oc1.eu-frankfurt-1.p6",
+    "repository-name": "fabrica/pons-test",
+    "digest": "sha256:000000p6",
+    "lifecycle-state": "AVAILABLE",
+    "time-created": "2026-10-06T00:00:00.000000+00:00",
+    "time-last-pulled": "2025-11-10T00:00:00+00:00",
+    "versions": [
+      {
+        "version": "v6",
+        "time-created": "2025-11-10T00:00:00.000000+00:00"
+      }
+    ],
+    "media-type": "application/vnd.oci.image.manifest.v1+json"
+  }
+]

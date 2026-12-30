@@ -15,6 +15,8 @@ module "registry" {
 
   apps = {
     pons-test = { description = "pons's test image, used to prove fetching on production servers (pons brief 7)." }
+    # Every hosted site that runs as a program shares this one (spec 017). The clean-up holds it.
+    sites = { description = "Images of hosted sites, rebuilt for arm64 by fabrica (spec 017)." }
   }
 
   tags = local.tags

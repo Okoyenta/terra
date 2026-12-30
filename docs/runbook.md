@@ -122,7 +122,9 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   and end trigger) and list it in the domain's `unmanaged_record_exceptions`.
 - **Note**: names listed in a domain's `records_owned_elsewhere` are routed by another stack (prod's
   tunnel hostnames, spec 004). A CNAME to `<uuid>.cfargotunnel.com` there is expected and never
-  fails the guard; any other record at those names still does, and is handled as above.
+  fails the guard; any other record at those names still does, and is handled as above. The same holds for
+  `*.<domain>` of every domain in `stacks/domains.yaml` (spec 017). A new zone is adopted by its entry there
+  ([domain-add](#domain-add)).
 
 ## registrar-change
 
@@ -393,6 +395,35 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   every deployment in them), domains, records, routes and monitor, so the plan is blocked unless the
   PR carries the `allow-destroy` label and states why ([allow-destroy](#allow-destroy)).
 - **Rename**: not in place. Add the new name, move fabrica and pons to it, then remove the old one.
+
+## domain-add
+
+- **Add a domain**: one entry in `stacks/domains.yaml` (spec 017); its header lists the attributes. Every
+  unused subdomain then reaches Caddy on `app`, and the domain itself with `apex: true`. Cost 0 USD.
+- **Do**, in order:
+  1. Prepare the pull request first. From the moment the zone exists at Cloudflare, every global plan and
+     drift run fails until its entry is merged ([unmanaged-dns](#unmanaged-dns)).
+  2. Add the domain at Cloudflare (free plan) and copy its zone id into the entry. If Cloudflare imported
+     records, list them with `scripts/cloudflare-inventory.sh`; put each in the entry with its id, or delete
+     it by hand. `apex: true` needs the domain itself free of A, AAAA and CNAME records.
+  3. Read the three plans: bootstrap changes the `everyday` token in place; global imports the zone, its two
+     settings and its records; prod adds 1 record, or 2 with the apex, and changes `app`'s tunnel
+     configuration in place. Nothing may be destroyed or replaced anywhere. If
+     the `everyday` token would be **replaced**, its value changes: copy the new one to GitHub
+     (`docs/github-settings.md`) before the global apply.
+  4. Merge, then apply **bootstrap, global, prod**, in that order.
+  5. Change the name servers at the registrar if Cloudflare asks. Once the domain shows as active, open an
+     unused name on it: Caddy's not-found page, with a valid certificate.
+
+## domain-retire
+
+- **Retire a domain**: move its sites first. Set `retired: true` on its entry: prod removes its wildcard and
+  apex, the zone and its records stay. The prod plan destroys those records, so the PR needs the
+  `allow-destroy` label and states why ([allow-destroy](#allow-destroy)).
+- **Remove it completely**: only after that apply. Deleting the entry while the zone exists fails the plan,
+  because a zone cannot be destroyed from code. Delete the zone at Cloudflare by hand (its records and mail go
+  with it), then remove the entry in a pull request and apply global and bootstrap.
+- **Roll back**: remove `retired: true` and apply prod.
 
 ## monitoring-silent
 
@@ -712,7 +743,8 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
      than 30 days. Old images are removed only after 30 days; to free space at once, delete versions
      that are neither deploy-labelled nor among the newest 5 with the owner's credential:
      `oci artifacts container image delete --image-id <ocid>` (never one with `prod`, `prod-previous`,
-     `staging` or `staging-previous`).
+     `staging` or `staging-previous`). `fabrica/sites` is never cleaned (spec 017): delete there only
+     fingerprints that pons confirms no site uses.
   3. If media grew: follow [media-storage](#media-storage).
   4. If the data is real and still growing, record an ADR to pay for storage (constitution II) before
      20 GiB, in its own brief with its monthly cost.

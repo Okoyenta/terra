@@ -76,6 +76,31 @@ variable "routes" {
   }
 }
 
+variable "wildcards" {
+  type = map(object({
+    zone_id = string
+    apex    = bool
+    service = string
+  }))
+  description = "Domain => zone id, whether to route the domain itself, and the local service: every name under it without its own record comes here, public (spec 017 data-model.md Tunnel wildcard). Kept apart from routes so its rules always follow the exact ones."
+  default     = {}
+
+  validation {
+    condition     = alltrue([for d in keys(var.wildcards) : can(regex("^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}$", d))])
+    error_message = "Each wildcards key must be a lower-case domain such as example.com, without the *."
+  }
+
+  validation {
+    condition     = alltrue([for w in values(var.wildcards) : can(regex("^[0-9a-f]{32}$", w.zone_id))])
+    error_message = "Each wildcard's zone_id must be a 32-character hex Cloudflare zone id."
+  }
+
+  validation {
+    condition     = alltrue([for w in values(var.wildcards) : can(regex("^(http|https)://localhost:[0-9]+$", w.service))])
+    error_message = "Each wildcard's service must be http or https on localhost: a route never points off the server."
+  }
+}
+
 variable "access_policy_ids" {
   type = object({
     people = string

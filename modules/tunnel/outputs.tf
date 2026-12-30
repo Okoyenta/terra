@@ -20,6 +20,11 @@ output "public_hostnames" {
   value       = sort([for label, r in var.routes : local.hostnames[label] if r.access == "public"])
 }
 
+output "wildcard_hostnames" {
+  description = "Domain => names routed here for it: *.<domain>, and <domain> itself when routed. Not in public_hostnames: they get no outside monitor (spec 017 FR-013)."
+  value       = { for d, w in var.wildcards : d => concat(["*.${d}"], w.apex ? [d] : []) }
+}
+
 output "access_app_ids" {
   description = "Route label => Access application id, for the non-public routes."
   value       = { for k, a in cloudflare_zero_trust_access_application.this : k => a.id }

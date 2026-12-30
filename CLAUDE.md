@@ -157,6 +157,20 @@ covers `cloudflare_pages_domain`. Applied 2026-12-16 (#101 global 6/0/0, #102 pr
 `lumen-staging-aqu.pages.dev`). Owner steps: the rest of the proofs
 (`docs/proofs/0016-product-addresses.md`), the trial draft PR, then the switch-on PR. Linked work:
 `docs/fabrica/product-addresses.md` (deploys, `/health`), `docs/pons/product-addresses.md` (Caddy).
+Spec 017 (`specs/017-sites-any-domain`) is in code: one entry per domain in `stacks/domains.yaml`, read by
+bootstrap, global and prod through the resource-less `modules/site-domains` (typed `any`, attribute names
+validated). Bootstrap takes the everyday Cloudflare token's zones from it (the secret
+`TF_VAR_EVERYDAY_ZONE_IDS` is gone); global adopts each zone from it (always HTTPS, TLS 1.2) and accepts
+`*.<domain>` as prod's; prod routes `*.<domain>` (and the domain itself with `apex: true`) to Caddy on `app`
+(`modules/tunnel` input `wildcards`). **Never add `*` to a tunnel's `routes`**: the tunnel uses the first match
+and labels are sorted, so it would take over `auth`, `staging` and `ssh-app`. Prod takes the zone id from the
+entry, not from global's state, so one PR plans all three roots; apply bootstrap, global, prod. Deleting an
+entry fails the plan: use `retired: true` (runbook `domain-add`, `domain-retire`). Hosted sites get no outside
+monitor (constitution X exception). `fabrica/sites` holds all site images, and the clean-up never deletes there
+until pons's sites file can be read. Product names may not start with `site-`. Applied: bootstrap #119 and
+global #120 needed no apply (empty plans). Owner steps: the prod apply and the proofs
+(`docs/proofs/0017-sites-any-domain.md`, `scripts/address-baseline.sh` before and after). Static sites on Pages
+are a later spec (research R3). Linked work: `docs/pons/hosted-sites.md`, `docs/fabrica/hosted-sites.md`.
 The repo also holds the Spec Kit setup (`.specify/`, `.claude/skills/`), the
 ratified constitution (`.specify/memory/constitution.md`) and the design document
 `terra Infrastructure Repository Build Guide.md`. Work is built milestone by milestone following the
