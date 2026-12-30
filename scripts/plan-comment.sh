@@ -10,10 +10,13 @@ set -euo pipefail
 # a credential attribute, so no secret reaches a comment even if a provider forgets to mark it.
 # A value runs to its closing quote, past escaped ones (\"), and a changed value is hidden on both
 # sides of the arrow (spec 012 research R6; scripts/tests/alert-mail.test.sh).
+# Email addresses are hidden too: the repository, its comments and its logs are public
+# (scripts/tests/plan-emails.test.sh).
 redact() {
   sed -E \
     -e 's/((key|secret|token|password|passphrase|content|private_key|value)[a-z_]*"?[[:space:]]*=[[:space:]]*)"([^"\\]|\\.)*"( -> "([^"\\]|\\.)*")?/\1"(redacted)"/I' \
-    -e 's/(Bearer )[A-Za-z0-9._~+\/=-]+/\1(redacted)/g'
+    -e 's/(Bearer )[A-Za-z0-9._~+\/=-]+/\1(redacted)/g' \
+    -e 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/(email hidden)/g'
 }
 
 if [[ "${1:-}" == "--redact-only" ]]; then
