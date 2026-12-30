@@ -219,7 +219,9 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   `uat-alerts` topic (spec 005 FR-013). Check whether a uat run is going (the `uat` workflow); if
   none is, ignore it, the reaper will remove any leftover. Never act on prod for a uat alarm.
 - **dev**: `dev-dev-cpu` arrives on the low-priority `dev-alerts` topic while dev runs: usually a
-  coding agent working hard. Check it over `ssh-dev`; stop dev if it is runaway. Never act on prod.
+  coding agent working hard, or a CI job of fabrica once pons's runner is there (spec 018). Check it over
+  `ssh-dev`; cancel a runaway CI job in fabrica's Actions, and stop dev only if that does not help. Never
+  act on prod.
 
 ## server-memory
 
@@ -232,8 +234,10 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
   `uat-alerts` topic (spec 005 FR-013). Check whether a uat run is going (the `uat` workflow); if
   none is, ignore it, the reaper will remove any leftover. Never act on prod for a uat alarm.
 - **dev**: `dev-dev-memory` arrives on the low-priority `dev-alerts` topic while dev runs: usually a
-  coding agent or its tools using too much memory. Check it over `ssh-dev`; stop dev if it is
-  runaway. Never act on prod.
+  coding agent or its tools using too much memory, or a CI job of fabrica (spec 018). Check it over
+  `ssh-dev`; cancel a runaway CI job in fabrica's Actions, and stop dev only if that does not help. If CI
+  jobs cause it often, pons lowers the runner's ceiling or the job moves to GitHub's runners. Never act on
+  prod.
 
 ## tunnel-down
 
