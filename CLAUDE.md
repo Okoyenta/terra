@@ -169,8 +169,9 @@ entry fails the plan: use `retired: true` (runbook `domain-add`, `domain-retire`
 monitor (constitution X exception). `fabrica/sites` holds all site images, and the clean-up never deletes there
 until pons's sites file can be read. Product names may not start with `site-`. Applied: bootstrap #119 and
 global #120 needed no apply (empty plans). Owner steps: the prod apply and the proofs
-(`docs/proofs/0017-sites-any-domain.md`, `scripts/address-baseline.sh` before and after). Static sites on Pages
-are a later spec (research R3). Linked work: `docs/pons/hosted-sites.md`, `docs/fabrica/hosted-sites.md`.
+(`docs/proofs/0017-sites-any-domain.md`, `scripts/address-baseline.sh` before and after). Static sites
+(pons spec 009) are Pages projects `site-*` that fabrica's workflow `hosted-sites` makes and deletes; terra
+manages none of them (constitution I exception, 1.2.0). Linked work: `docs/pons/hosted-sites.md`, `docs/fabrica/hosted-sites.md`.
 Spec 018 (`specs/018-dev-ci-runner`) is documents only: dev's contract lets pons install one CI runner for
 fabrica on dev (pons brief 10). The walls (`docs/pons/dev-role.md`, W1 to W7) include two a separate user does
 not close: the editors' local ports (code-server has no password) and the server's cloud identity, which can

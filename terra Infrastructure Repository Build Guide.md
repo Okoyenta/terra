@@ -419,7 +419,7 @@ Every milestone is built. Ticks mean the code is merged and applied.
 - [x] **9. Dev stack.** Applied, stopped by default, start/stop proved (spec 010); browser checks wait for pons's `dev` role.
 - [ ] **10. Image registry.** In code (spec 015): bootstrap tokens and identities, `fabrica/pons-test`, the daily clean-up. Applies and proofs are owner steps.
 - [~] **11. Dev runs fabrica's checks.** Contract written (spec 018, documents only), needed by pons brief 10: a CI runner for fabrica on dev, its own user and memory ceiling, walled off from the editors and the server's cloud identity, no credential that can push or publish. fabrica must be private before the runner is registered.
-- [~] **12. Sites on any domain.** In code (spec 017): one entry per domain in `stacks/domains.yaml`, a wildcard route per domain to `app`'s tunnel, and the registry repository `fabrica/sites`, needed by pons brief 9. Static sites on Pages (the rest of brief 18) are a later spec.
+- [~] **12. Sites on any domain.** In code (spec 017): one entry per domain in `stacks/domains.yaml`, a wildcard route per domain to `app`'s tunnel, and the registry repository `fabrica/sites`, needed by pons brief 9. Static sites on Pages (the rest of brief 18) are made by fabrica's workflow `hosted-sites`, started by pons (pons spec 009); terra manages none of those projects (constitution I exception).
 
 ## Risks and open questions
 

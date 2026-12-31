@@ -10,6 +10,8 @@ system boundary: software on the servers belongs to `pons`, application code to 
 
 - Every OCI and Cloudflare resource MUST be defined in this repository. Nothing is created or
   changed by hand in a dashboard; the consoles are read-only.
+- Exception: for hosted sites only, Cloudflare Pages projects named `site-*` are made and deleted by
+  fabrica's workflow `hosted-sites`, started by pons. terra MUST NOT manage them or use that prefix.
 - A resource found that was created by hand MUST be adopted with an `import` block or deleted; it
   MUST NOT be left unmanaged.
 - State MUST NOT be edited by hand, and `terraform state` subcommands (`rm`, `mv`, `push`) MUST NOT
@@ -274,4 +276,4 @@ None. The one exception (applies approved by starting `apply.yml` without a requ
 owner is again the required reviewer on the `*-apply` and `identity-plan` environments, and `main`
 is protected (`docs/github-settings.md`).
 
-**Version**: 1.1.4 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-15
+**Version**: 1.2.0 | **Ratified**: 2026-12-05 | **Last Amended**: 2026-12-31
