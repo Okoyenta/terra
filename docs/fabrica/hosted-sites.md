@@ -12,4 +12,4 @@ program. The publishing login fabrica already has works on it; there is no new c
 | F2 | Label each image with the site and its version, such as `blog-1.4`, and never reuse a label. The deploy labels (`prod`, `staging`, ...) are not used here: many sites share the repository. |
 | F3 | Hand pons the fingerprint (`sha256:...`), not the label. |
 | F4 | Nothing here is cleaned up yet, so keep images small: registry and media share a free 20 GiB, with a warning at 16. |
-| F5 | Create no Pages project for hosted sites. Static sites are a later spec, and names starting with `site-` are kept for it. |
+| F5 | Static sites: the workflow `hosted-sites`, started by pons, makes and deletes the Pages projects named `site-*`, and touches no other project. It uses bootstrap's `pages_deploy_token`, which the owner copies into fabrica's environment `hosted-sites`. That token can reach every Pages project, so code of a hosted site never runs in the job that holds it. |

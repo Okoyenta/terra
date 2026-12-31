@@ -27,4 +27,4 @@ names):
 | P3 | Alert on each hosted program's health from inside. terra creates no outside monitor for hosted sites (constitution X exception, `stacks/domains.yaml`). |
 | P4 | Run site images from `fabrica/sites` by fingerprint only. |
 | P5 | When pons's sites file exists, publish its form, so the clean-up can protect the fingerprints it names, now and before the last change. Until then terra never deletes anything from `fabrica/sites`. |
-| P6 | Static sites (`on: pages`) wait for a later spec (`specs/017-sites-any-domain/research.md` R3). |
+| P6 | Static sites (`on: pages`, pons spec 009): their names arrive at Caddy like any other, and Caddy forwards each to one fixed upload in a Pages project `site-<name>`. pons holds no Pages credential; fabrica's workflow `hosted-sites` makes and deletes these projects. terra manages none of them and never names a project `site-*`. |
