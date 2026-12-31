@@ -747,8 +747,8 @@ Every alarm names its entry here (constitution X). Each entry: what fired, sever
      than 30 days. Old images are removed only after 30 days; to free space at once, delete versions
      that are neither deploy-labelled nor among the newest 5 with the owner's credential:
      `oci artifacts container image delete --image-id <ocid>` (never one with `prod`, `prod-previous`,
-     `staging` or `staging-previous`). `fabrica/sites` is never cleaned (spec 017): delete there only
-     fingerprints that pons confirms no site uses.
+     `staging` or `staging-previous`). In `fabrica/sites`, delete only fingerprints that
+     `scripts/pons-protected.py <pons checkout>` does not print.
   3. If media grew: follow [media-storage](#media-storage).
   4. If the data is real and still growing, record an ADR to pay for storage (constitution II) before
      20 GiB, in its own brief with its monthly cost.

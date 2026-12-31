@@ -36,6 +36,7 @@ repo() { # a fresh scratch pons with empty version files on main
   git -C "$work/pons" init --quiet --initial-branch=main
   printf 'images: {}\n' > "$work/pons/environments/staging/versions.yml"
   printf 'images: {}\n' > "$work/pons/environments/prod/versions.yml"
+  printf 'sites: {}\n' > "$work/pons/environments/prod/sites.yml"
   commit start
 }
 commit() {
@@ -44,6 +45,11 @@ commit() {
 }
 release() { # environment digest
   printf 'images:\n  pons-test:\n    version: "1"\n    digest: %s\n' "$2" > "$work/pons/environments/$1/versions.yml"
+}
+sites() { # name=image ...
+  local pair
+  { echo "sites:"; for pair in "$@"; do printf '  %s:\n    on: app\n    image: %s\n' "${pair%%=*}" "${pair#*=}"; done; } \
+    > "$work/pons/environments/prod/sites.yml"
 }
 expect() { # name, want (lines joined by ;)
   local got code=0
@@ -87,6 +93,25 @@ release staging "$two"; commit "staging 2 on a branch"
 git -C "$work/pons" switch --quiet main
 git -C "$work/pons" -c user.name=t -c user.email=t@example.invalid merge --quiet --no-ff --no-edit side
 expect "a merged branch counts through main's own history" "fabrica/pons-test $two staging current"
+
+# Hosted sites: the same cases as pons's tests/test_sites.py "Built".
+repo
+sites "blog=fabrica/sites@$one" "other=docker.io/a/b@$three"; commit "blog 1"
+sites "blog=fabrica/sites@$two" "other=docker.io/a/b@$three"; commit "blog 2"
+expect "a site's image now and before, and only images of ours" \
+  "fabrica/sites $two prod current;fabrica/sites $one prod previous"
+printf 'sites: {}\n' > "$work/pons/environments/prod/sites.yml"; commit "remove blog"
+expect "a removed site keeps what it held last, for a revert" "fabrica/sites $two prod previous"
+for bad in 'sites: [broken' 'sites:' 'sites: {blog: {image: "fabrica/sites:latest"}}'; do
+  repo
+  printf '%s\n' "$bad" > "$work/pons/environments/prod/sites.yml"; commit "broken sites"
+  code=0; "$python" "$script" "$work/pons" main > /dev/null 2>&1 || code=$?
+  if [[ "$code" == 1 ]]; then pass=$((pass + 1)); else fail "sites file '$bad': exit $code, want 1"; fi
+done
+repo
+git -C "$work/pons" rm --quiet environments/prod/sites.yml; commit "no sites file"
+code=0; "$python" "$script" "$work/pons" main > /dev/null 2>&1 || code=$?
+if [[ "$code" == 1 ]]; then pass=$((pass + 1)); else fail "a missing sites file: exit $code, want 1"; fi
 
 # Unreadable files: exit 1, so the workflow deletes nothing that run.
 repo
