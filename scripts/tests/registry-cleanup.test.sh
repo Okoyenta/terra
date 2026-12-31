@@ -104,11 +104,16 @@ code=$?
 set -e
 [[ "$code" == 2 && ! -s "$work/log" ]] || fail "no --protected list: the run must not start (exit $code)"
 
-# --- Site images are held (spec 017 FR-012, research R8) ------------------------------------------
-# 8 fabrica/sites images, all 61 days old, more than the newest 5; 6 pons-test images follow the rule.
+# --- Site images follow the rule, by what pons's sites file names (docs/pons/hosted-sites.md P5) ---
+# 8 fabrica/sites images, all 61 days old, more than the newest 5: many sites share the repository, so what
+# runs is often not among the newest.
 run sites.json
-expect "fabrica/sites is never cleaned; other repositories are" 0 "p1 "
-[[ "$(grep -c 'fabrica/sites.*keep.*held' <<<"$out")" == 8 ]] || fail "sites: all 8 images must be kept as held"
+sites_unnamed="$deleted"
+[[ "$(grep -o 's[0-9]' <<<"$sites_unnamed" | wc -l)" -ge 2 ]] || fail "sites: too few old images go, got '$sites_unnamed'"
+first="$(grep -o 's[0-9]' <<<"$sites_unnamed" | head -1)"
+PROTECTED="fabrica/sites sha256:000000$first prod current"$'\n' run sites.json
+expect "a site image pons names is kept, however old" 0 "${sites_unnamed/$first /}"
+grep -q "fabrica/sites.*000000$first.*keep.*named by pons (prod current)" <<<"$out" || fail "sites: the reason must name pons"
 
 # --- Guards ---------------------------------------------------------------------------------------
 run many.json

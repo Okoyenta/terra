@@ -166,8 +166,8 @@ validated). Bootstrap takes the everyday Cloudflare token's zones from it (the s
 and labels are sorted, so it would take over `auth`, `staging` and `ssh-app`. Prod takes the zone id from the
 entry, not from global's state, so one PR plans all three roots; apply bootstrap, global, prod. Deleting an
 entry fails the plan: use `retired: true` (runbook `domain-add`, `domain-retire`). Hosted sites get no outside
-monitor (constitution X exception). `fabrica/sites` holds all site images, and the clean-up never deletes there
-until pons's sites file can be read. Product names may not start with `site-`. Applied: bootstrap #119 and
+monitor (constitution X exception). `fabrica/sites` holds all site images, and the clean-up keeps
+those pons's sites file names (`scripts/pons-protected.py`). Product names may not start with `site-`. Applied: bootstrap #119 and
 global #120 needed no apply (empty plans). Owner steps: the prod apply and the proofs
 (`docs/proofs/0017-sites-any-domain.md`, `scripts/address-baseline.sh` before and after). Static sites on Pages
 are a later spec (research R3). Linked work: `docs/pons/hosted-sites.md`, `docs/fabrica/hosted-sites.md`.

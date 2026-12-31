@@ -15,9 +15,6 @@
 # could not be read, so that such a run deletes nothing.
 #
 # Per repository under fabrica/, an image is KEPT if any of:
-#   -  the repository is held (HELD_REPOSITORIES): nothing in it is ever deleted. fabrica/sites holds many
-#      sites' images, and the rules below count per repository, so they could delete one that runs. The hold
-#      ends when pons's sites file can be read for the digests in use (spec 017 research R8);
 #   0. its digest is named in <file> for that repository (pons runs it, or would roll back to it);
 #   1. it carries a deploy label (DEPLOY_LABELS);
 #   2. it is among the KEEP_NEWEST newest labelled images;
@@ -37,7 +34,6 @@ jq() { command jq "$@" | tr -d '\r'; }
 
 readonly DEPLOY_LABELS='["prod","prod-previous","staging","staging-previous"]'
 readonly PREFIX="fabrica/"
-readonly HELD_REPOSITORIES='["fabrica/sites"]'
 readonly INDEX_TYPES='["application/vnd.oci.image.index.v1+json","application/vnd.docker.distribution.manifest.list.v2+json"]'
 
 usage() {
@@ -91,7 +87,7 @@ done
 
 # 2. Decide (data-model.md Clean-up rule). Ages in days from NOW.
 decisions="$(jq -c \
-  --arg now "$now" --argjson deploy "$DEPLOY_LABELS" --argjson index_types "$INDEX_TYPES" --argjson held "$HELD_REPOSITORIES" --argjson protected "$protected" \
+  --arg now "$now" --argjson deploy "$DEPLOY_LABELS" --argjson index_types "$INDEX_TYPES" --argjson protected "$protected" \
   --argjson keep "$keep_newest" --argjson min_age "$min_age" --argjson unlabelled "$unlabelled_days" '
   def ts: sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601;
   ($now | ts) as $t
@@ -110,8 +106,7 @@ decisions="$(jq -c \
       | $repo[]
       | . + (
           (. as $img | [$protected[] | select(.repo == $img.repo and .digest == $img.digest) | .why]) as $named
-          | if (.repo as $r | $held | index($r)) then {decision: "keep", reason: "held (every image of this repository)"}
-          elif ($named | length > 0) then {decision: "keep", reason: "named by pons (\($named | unique | join(", ")))"}
+          | if ($named | length > 0) then {decision: "keep", reason: "named by pons (\($named | unique | join(", ")))"}
           elif (.labels | any(. as $l | $deploy | index($l))) then {decision: "keep", reason: "deploy label"}
           elif (.id as $i | $newest | index($i)) then {decision: "keep", reason: "newest \($keep)"}
           elif (.labels | length > 0) and .age < $min_age then {decision: "keep", reason: "younger than \($min_age) days"}
