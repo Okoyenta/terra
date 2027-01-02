@@ -420,6 +420,8 @@ Every milestone is built. Ticks mean the code is merged and applied.
 - [ ] **10. Image registry.** In code (spec 015): bootstrap tokens and identities, `fabrica/pons-test`, the daily clean-up. Applies and proofs are owner steps.
 - [~] **11. Dev runs fabrica's checks.** Contract written (spec 018, documents only), needed by pons brief 10: a CI runner for fabrica on dev, its own user and memory ceiling, walled off from the editors and the server's cloud identity, no credential that can push or publish. fabrica must be private before the runner is registered.
 - [~] **12. Sites on any domain.** In code (spec 017): one entry per domain in `stacks/domains.yaml`, a wildcard route per domain to `app`'s tunnel, and the registry repository `fabrica/sites`, needed by pons brief 9. Static sites on Pages (the rest of brief 18) are made by fabrica's workflow `hosted-sites`, started by pons (pons spec 009); terra manages none of those projects (constitution I exception).
+- [ ] **13. Customer mail sender.** Draft (brief 19): sending addresses for product mail and newsletters, apart from each other and from alerts. Needed by fabrica brief 1 and pons brief 18.
+- [ ] **14. Company tool addresses.** Draft (brief 20): one address per internal tool behind Access, added as each tool is built. Needed by pons briefs 15 and 17 to 19, and fabrica brief 2.
 
 ## Risks and open questions
 
